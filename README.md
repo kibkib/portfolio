@@ -1,43 +1,76 @@
-# About
+# Portfolio Performance Custom
 
-[Portfolio Performance](https://www.portfolio-performance.info): Track and evaluate the performance of your investment portfolio across stocks, cryptocurrencies, and other assets.
+A personal distribution maintained in [kibkib/portfolio](https://github.com/kibkib/portfolio),
+based on the official [Portfolio Performance](https://github.com/portfolio-performance/portfolio)
+project. It keeps independent patches that can be reviewed and submitted upstream separately.
 
-## Status
+Current source release: **kibkib-v0.90.0-r11**, based on official **PP 0.90.0**.
+[Download the latest release](https://github.com/kibkib/portfolio/releases/latest).
+Supported release packages are Windows x86_64 ZIP/EXE and Linux GTK x86_64 tar.gz,
+each with its own Java runtime. Read the release notes for actual platform
+qualification and limitations; [Linux first-run checks](distribution/LINUX-VALIDATION.md)
+remain required until a native desktop run is recorded.
+See [CHANGELOG](CHANGELOG.md) for release history and qualification scope.
+FULL includes the automated build/test gates and isolated installer/runtime qualification. See the release notes for additional package checks and
+platform limitations.
+Documentation-only maintenance may follow an immutable release tag on this
+branch. Existing archives and their original qualification manifests remain
+unchanged; documentation maintenance does not claim a new application build.
 
-[![Build Status](https://github.com/portfolio-performance/portfolio/workflows/CI/badge.svg)](https://github.com/portfolio-performance/portfolio/actions?query=workflow%3ACI) [![Latest Release](https://img.shields.io/github/release/buchen/portfolio.svg)](https://github.com/portfolio-performance/portfolio/releases/latest) [![Release Date](https://img.shields.io/github/release-date/buchen/portfolio?color=blue)](https://github.com/portfolio-performance/portfolio/releases/latest) [![License](https://img.shields.io/github/license/buchen/portfolio.svg)](https://github.com/portfolio-performance/portfolio/blob/master/LICENSE)
+## Active functional patches
 
-[![LOC](https://sonarcloud.io/api/project_badges/measure?project=name.abuchen.portfolio%3Aportfolio-app&metric=ncloc)](https://sonarcloud.io/dashboard?id=name.abuchen.portfolio%3Aportfolio-app) [![Bugs](https://sonarcloud.io/api/project_badges/measure?project=name.abuchen.portfolio%3Aportfolio-app&metric=bugs)](https://sonarcloud.io/project/issues?id=name.abuchen.portfolio%3Aportfolio-app&resolved=false&types=BUG) [![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=name.abuchen.portfolio%3Aportfolio-app&metric=vulnerabilities)](https://sonarcloud.io/project/issues?id=name.abuchen.portfolio%3Aportfolio-app&resolved=false&types=VULNERABILITY) [![Code Coverage](https://sonarcloud.io/api/project_badges/measure?project=name.abuchen.portfolio%3Aportfolio-app&metric=coverage)](https://sonarcloud.io/component_measures?id=name.abuchen.portfolio%3Aportfolio-app&metric=Coverage)
+This table is generated from this branch's [pinned registry](patches.yml).
+Only enabled functional patches are listed. Distribution identity changes
+are recorded separately in the registry and changelog.
 
+| Patch | Purpose and practical benefit | First included | Provenance |
+|---|---|---|---|
+| [Security performance period refresh](distribution/patches/security-performance-info-period.md) | Keeps the lower calculation pane in sync when the reporting period changes without reselecting a security. | `kibkib-v0.90.0-r2` | kibkib, with AI assistance; No upstream PR submitted |
+| [Calculation Items labels](distribution/patches/calculation-items-labels.md) | Clarifies calculation inputs and distinguishes initial and final valuations while preserving other transaction labels. | `kibkib-v0.90.0-r3` | kibkib, with AI assistance; No upstream PR submitted |
+| [Trades shared period and totals](distribution/patches/trades-shared-period.md) | Filters trades by start date in the shared Performance period and totals the selected trades by currency. | `kibkib-v0.90.0-r4` | kibkib, with AI assistance; No upstream PR submitted |
+| [Last purchase columns](distribution/patches/last-purchase-columns.md) | Shows the latest buy date, execution price and quote change in three security views, with lazy cached lookup. | `kibkib-v0.90.0-r5` | kibkib, with AI assistance; No upstream PR submitted |
+| [Money display precision](distribution/patches/money-display-precision.md) | Choose 0, 1 or 2 monetary decimal places in reports and CSV without changing input, calculations or stored amounts. | `kibkib-v0.90.0-r6` | kibkib, with AI assistance; No upstream PR submitted |
+| [Czech translation update](distribution/patches/czech-translation-update.md) | Refreshes 759 Czech translations across 19 PP contexts while retaining Custom labels and all existing functionality. | `kibkib-v0.90.0-r7` | POEditor Czech contributors (individual authors not included in the export); No upstream PR submitted |
+| [Reset dashboard widget label](distribution/patches/widget-reset-label.md) | Shows and restores the localized widget default, including selected data series, while preserving customized labels on series changes. | `kibkib-v0.90.0-r8` | kibkib, with AI assistance; No upstream PR submitted |
 
-## Links
+## Separate distribution identity
 
-* [Homepage](https://www.portfolio-performance.info)
-* [Downloads](https://github.com/portfolio-performance/portfolio/releases)
-* [Forum](https://forum.portfolio-performance.info/)
-* [Manual](https://help.portfolio-performance.info/en)
+The application is named **Portfolio Performance Custom**, with its own
+launcher, installation directory, uninstall registration, shortcuts and
+Eclipse workspace. Official and Custom installations can coexist. The
+Custom release appears in the window title, Welcome and About, including
+after upgrades that preserve an existing workspace. The official in-app
+updater is disabled; no Custom updater is active. File associations are not
+taken over automatically. Custom uses Portfolio Performance's existing XML and
+settings formats. For r9, a user reported that opening and saving one XML file
+created in official PP without making edits left that file byte for byte
+identical. This observation covers that file and the official-to-Custom direction.
 
+## Source, verification and documentation
 
-## Contributing Source Code
+- [CHANGELOG](CHANGELOG.md): functional patches, fixes and distribution changes.
+- [Patch documentation](distribution/patches/): implementation, scenarios and limitations.
+- [Registry](patches.yml): exact upstream and patch commits, order and dependencies.
+- [Upstream README](README.upstream.md), [contribution guide](CONTRIBUTING.md),
+  [official manual](https://help.portfolio-performance.info/en/).
 
-* [Development setup](CONTRIBUTING.md#development-setup)
-* [Project setup](CONTRIBUTING.md#eclipse-ide-setup)
-* [Contributing code](CONTRIBUTING.md#contributing-code)
-* [Images and Icons](CONTRIBUTING.md#images-and-icons)
-* [Translations](CONTRIBUTING.md#translations)
-* [Interactive Flex Query Importers](CONTRIBUTING.md#interactive-flex-query-importers)
-* [PDF Importers](CONTRIBUTING.md#pdf-importers)
-* [Trade Calendars](CONTRIBUTING.md#trade-calendars)
+README is generated during integration by `distribution/render_docs.py` using
+`distribution/README.template.md` and `patches.yml`. To verify a checkout:
 
+```text
+python distribution/render_docs.py --check
+```
 
-## Public GPG Key
+Patch implementations stay on independent feature branches; public documentation
+and branding belong to distribution/infrastructure changes. Manual publication
+requires separate approval. See [the infrastructure branch](https://github.com/kibkib/portfolio/tree/feature/distribution-infrastructure/distribution)
+for build procedures and internal Czech STAGE reports. Test experimental changes
+on a copy of your portfolio before using them with your working data.
 
-Fingerprint: `E46E 6F8F F02E 4C83 5690 8458 9239 277F 560C 95AC`
+## Upstream and license
 
-* [OpenPGP](https://keys.openpgp.org/search?q=0xe46e6f8ff02e4c83569084589239277f560c95ac)
-* [Ubuntu Keyserver](https://keyserver.ubuntu.com/pks/lookup?search=e46e6f8ff02e4c83569084589239277f560c95ac&fingerprint=on&op=index)
-
-
-## License
-
-Eclipse Public License
-https://www.eclipse.org/legal/epl-v10.html
+Portfolio Performance is developed by Andreas Buchen and the upstream contributors.
+Visit the [official project](https://github.com/portfolio-performance/portfolio)
+and [homepage](https://www.portfolio-performance.info/).
+This distribution retains the [Eclipse Public License v1.0](LICENSE).
+Bundled third-party components retain their own notices and licenses.
