@@ -49,6 +49,7 @@ import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.DesktopAPI;
+import name.abuchen.portfolio.ui.util.DistributionInfo;
 import name.abuchen.portfolio.util.BuildInfo;
 
 public class AboutDialog extends Dialog
@@ -99,12 +100,15 @@ public class AboutDialog extends Dialog
     private Control createAboutText(Composite parent)
     {
         var aboutText = MessageFormat.format(Messages.AboutText,
-                        PortfolioPlugin.getDefault().getBundle().getVersion().toString(), //
+                        DistributionInfo.getVersionLabel(PortfolioPlugin.getDefault().getBundle().getVersion().toString()), //
                         DateTimeFormatter.ofPattern("LLLL yyyy").format(BuildInfo.INSTANCE.getBuildTime()), //$NON-NLS-1$
                         System.getProperty("osgi.os"), //$NON-NLS-1$
                         System.getProperty("osgi.arch"), //$NON-NLS-1$
                         System.getProperty("java.vm.version"), //$NON-NLS-1$
                         System.getProperty("java.vm.vendor")); //$NON-NLS-1$
+
+        if (!DistributionInfo.getRelease().isBlank())
+            aboutText = DistributionInfo.getApplicationName() + "\n" + aboutText; //$NON-NLS-1$
 
         var area = new Composite(parent, SWT.NONE);
 
