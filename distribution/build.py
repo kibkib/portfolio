@@ -5,6 +5,7 @@ tests and runtime inspection. No installed PP or portfolio data is opened.
 """
 from __future__ import annotations
 import argparse,datetime as dt,json,os,pathlib,shutil,subprocess,sys,uuid,xml.etree.ElementTree as ET,zipfile
+from contextlib import contextmanager
 from common import Failure,commit_epoch,digest,ensure_clean,git,read,save,timestamp
 
 def custom_identity(source,registry):
@@ -18,35 +19,40 @@ def custom_identity(source,registry):
     if identity['java_version']!='21.0.5':raise Failure('Changing the bundled runtime requires separate approval')
     return identity
 
-def compile_installer(source,nsis,env,out,identity=None):
-    """Shorten Windows paths without replacing any existing drive mapping."""
-    pom=ET.parse(source/'portfolio-app/pom.xml').getroot()
-    version=pom.findtext('{http://maven.apache.org/POM/4.0.0}version')
-    if not version:raise Failure('Product version not found')
+@contextmanager
+def short_path(directory):
+    """Use the existing NSIS path-shortening mechanism also for native Java."""
     drive=None;last_error=''
     subst=str(pathlib.Path(os.environ['SystemRoot'])/'System32/subst.exe')
     try:
         for letter in 'ZYXWVUTSRQPONMLKJIHGFED':
             candidate=letter+':'
             if pathlib.Path(candidate+'/').exists():continue
-            p=subprocess.run([subst,candidate,str(source/'portfolio-product')],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
+            p=subprocess.run([subst,candidate,str(directory)],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
             if p.returncode==0:
                 drive=candidate;break
             last_error=(p.stderr or p.stdout).decode(errors='replace').strip()
-        if drive is None:raise Failure('Cannot create a free drive alias for NSIS: '+last_error)
+        if drive is None:raise Failure('Cannot create a free drive alias: '+last_error)
+        yield pathlib.Path(drive+'/')
+    finally:
+        if drive:
+            p=subprocess.run([subst,drive,'/D'],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
+            if p.returncode:raise Failure('Could not release the temporary drive alias '+drive)
+
+def compile_installer(source,nsis,env,out,identity=None):
+    pom=ET.parse(source/'portfolio-app/pom.xml').getroot()
+    version=pom.findtext('{http://maven.apache.org/POM/4.0.0}version')
+    if not version:raise Failure('Product version not found')
+    with short_path(source/'portfolio-product') as directory:
         command=[str(nsis/'makensis.exe'),'/V2','/DSOFTWARE_VERSION='+version,'installer.nsi']
         if identity:command.insert(-1,'/DCUSTOM_RELEASE='+identity['release'])
         with (out/'installer.log').open('w',encoding='utf-8') as log:
-            code=subprocess.run(command,cwd=drive+'/installer',env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW).returncode
+            code=subprocess.run(command,cwd=directory/'installer',env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW).returncode
         if code:raise Failure('NSIS failed; see installer.log')
         filename=f"{identity['launcher']}-{identity['release']}-setup.exe" if identity else f'PortfolioPerformance-{version}-setup.exe'
         artifact=source/'portfolio-product/target/products'/filename
         if not artifact.is_file():raise Failure('NSIS did not create the expected installer')
         return artifact
-    finally:
-        if drive:
-            p=subprocess.run([subst,drive,'/D'],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
-            if p.returncode:raise Failure('Could not release the temporary NSIS drive alias '+drive)
 
 def test_results(source):
     suites=[]
@@ -134,7 +140,8 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
         runtime_root=products/'name.abuchen.portfolio.distro.product/win32/win32/x86_64'
         java=runtime_root/runtime_files[0].replace('javaw.exe','java.exe')
         if not java.is_file():raise Failure('Packaged Java executable is missing from the unpacked product')
-        result['bundled_java_version']=subprocess.check_output([str(java),'-version'],stderr=subprocess.STDOUT,text=True,creationflags=subprocess.CREATE_NO_WINDOW)
+        with short_path(runtime_root) as directory:
+            result['bundled_java_version']=subprocess.check_output([str(directory/java.relative_to(runtime_root)),'-version'],stderr=subprocess.STDOUT,text=True,creationflags=subprocess.CREATE_NO_WINDOW)
         selected=[zips[0]]
         if installer:
             selected.append(compile_installer(source,nsis,env,out,identity))
