@@ -13,5 +13,7 @@
   "file_associations": "none",
   "java_feature": "name.abuchen.zulu.jre.feature",
   "java_version": "21.0.5",
-  "data_format_changes": false
+  "data_format_changes": false,
+  "archive_root": "portfolio-custom",
+  "product_id": "name.abuchen.portfolio.distro.product"
 }
