@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "tools": [
+    {
+      "name": "jdk",
+      "url": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip",
+      "sha256": "bbebea1469996b276683c9299c227b294f85c847039c82633218186a4ad4fbf2",
+      "file": "OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip",
+      "version": "21.0.13.1+2-LTS",
+      "directory": "jdk-21.0.13.1+2"
+    },
+    {
+      "name": "maven",
+      "url": "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/apache-maven-3.9.16-bin.zip",
+      "file": "apache-maven-3.9.16-bin.zip",
+      "version": "3.9.16",
+      "sha512": "ed41650d42485cfc243fad22158caf9cbb5dc408ce7a09ddb94dd42a019de929ca43065bfa450612cf12bf78b5cafa3884b96c090de326ff590448c933454af3",
+      "sha256": "5af3b743dd8b876b5c45da33b676251e5f1687712644abb4ee519ca56e1d89ce",
+      "directory": "apache-maven-3.9.16"
+    },
+    {
+      "name": "nsis",
+      "version": "3.13",
+      "url": "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.13/nsis-3.13.zip",
+      "file": "nsis-3.13.zip",
+      "sha256": "ba63dffc4410ee89193e1cb5a41989991bd77c61068da17e3156d136b7b0b3d8",
+      "checksum_source": "observed over official HTTPS download, pinned for subsequent use",
+      "directory": "nsis-3.13"
+    },
+    {
+      "name": "nsis-accesscontrol",
+      "version": "archive-9aa60f9c",
+      "url": "https://nsis.sourceforge.io/mediawiki/images/4/4a/AccessControl.zip",
+      "file": "AccessControl.zip",
+      "sha256": "9aa60f9c5c023fda2808af216514d8913d2673bc522d944ee771da032a1bdc10",
+      "checksum_source": "dgehriger fork workflow, separately hash-checked"
+    }
+  ]
+}

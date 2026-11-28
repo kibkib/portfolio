@@ -1,0 +1,14 @@
+{
+  "id": "example-a",
+  "enabled": false,
+  "status": "draft",
+  "source_branch": "feature/example-a",
+  "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
+  "tip": "REPLACE_WITH_REVIEWED_40_CHARACTER_SHA",
+  "commits": ["REPLACE_WITH_EACH_COMMIT_IN_ORIGINAL_ORDER"],
+  "order": 10,
+  "depends_on": [],
+  "conflicts_with": [],
+  "upstream_pr": null,
+  "notes": "Example schema only; not a selected or implemented PP feature."
+}

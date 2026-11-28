@@ -1,0 +1,65 @@
+"""Plan by default. --execute creates an isolated candidate; --promote is local only."""
+from __future__ import annotations
+import argparse,json,os,pathlib,subprocess,sys,uuid
+from common import Failure,ensure_clean,git,plan,read,save,timestamp
+
+def execute(repo,manifest,home,*,promote=False,controller=None):
+    repo=pathlib.Path(repo).resolve();home=pathlib.Path(home).resolve();controller=pathlib.Path(controller or repo).resolve()
+    p=plan(repo,manifest)
+    ensure_clean(repo)
+    old=git(repo,'rev-parse','refs/heads/custom')
+    worktrees=git(repo,'worktree','list','--porcelain')
+    if promote and 'branch refs/heads/custom' in worktrees:raise Failure('custom is checked out; refuse to move its ref')
+    run=home/'integrations'/uuid.uuid4().hex
+    run.mkdir(parents=True,exist_ok=False);wt=run/'source'
+    if not wt.resolve().is_relative_to(home):raise Failure('Candidate path escapes workspace')
+    result={**p,'started_at':timestamp(),'status':'running','previous_custom':old,'worktree':str(wt),'gates':[]}
+    save(run/'patches.yml',manifest)
+    save(run/'integration.json',result)
+    try:
+        git(repo,'worktree','add','--detach',wt,p['base'])
+        for index,item in enumerate(p['queue'],1):
+            git(wt,'cherry-pick','--no-commit',item['sha'])
+            if not git(wt,'diff','--cached','--name-only'):raise Failure('Patch is empty/already present: '+item['patch'])
+            git(wt,'-c','core.hooksPath='+str(run/'no-hooks'),'commit','--reuse-message='+item['sha'],extra_env={
+                'GIT_COMMITTER_NAME':'PP Integration','GIT_COMMITTER_EMAIL':'pp-integration@local.invalid',
+                'GIT_COMMITTER_DATE':f'@{p["epoch"]+index} +0000'})
+        result['candidate']=git(wt,'rev-parse','HEAD');result['tree']=git(wt,'rev-parse','HEAD^{tree}')
+        substitutions={'python':sys.executable,'controller':str(controller),'worktree':str(wt),'home':str(home),'run':str(run),'manifest':str(run/'patches.yml')}
+        for gate in manifest['gates']:
+            argv=[arg.format_map(substitutions) for arg in gate['argv']]
+            logfile=run/(gate['name']+'.log')
+            with logfile.open('w',encoding='utf-8') as log:
+                code=subprocess.run(argv,cwd=wt,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0).returncode
+            result['gates'].append({'name':gate['name'],'argv':argv,'returncode':code,'log':str(logfile)})
+            save(run/'integration.json',result)
+            if code:raise Failure('Gate failed: '+gate['name'])
+        result['generated_consumer_poms']=ensure_clean(wt)
+        if git(wt,'rev-parse','HEAD')!=result['candidate']:raise Failure('Gate changed the candidate commit')
+        if promote:
+            # Preserve the former known-good head before atomic compare-and-swap.
+            archive='refs/archive/custom/'+old
+            git(repo,'update-ref',archive,old)
+            git(repo,'update-ref','refs/heads/custom',result['candidate'],old)
+            result['promoted']=True
+        else:result['promoted']=False
+        result.update(status='passed',finished_at=timestamp());save(run/'integration.json',result)
+        # A failed run never touches this success pointer or previous artifacts.
+        save(home/'integrations/latest-success.json',{'manifest':str(run/'integration.json'),'candidate':result['candidate'],'promoted':result['promoted']})
+        return result
+    except BaseException as exc:
+        result.update(status='failed',error=str(exc),finished_at=timestamp());save(run/'integration.json',result)
+        raise
+
+if __name__=='__main__':
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--repo',type=pathlib.Path,default=pathlib.Path(__file__).resolve().parents[1])
+    parser.add_argument('--manifest',type=pathlib.Path)
+    parser.add_argument('--home',type=pathlib.Path,required=True)
+    parser.add_argument('--execute',action='store_true');parser.add_argument('--promote',action='store_true')
+    args=parser.parse_args();manifest=read(args.manifest or args.repo/'patches.yml')
+    try:
+        if args.promote and not args.execute:raise Failure('--promote requires --execute and all gates')
+        result=execute(args.repo,manifest,args.home,promote=args.promote) if args.execute else plan(args.repo,manifest)
+        print(json.dumps(result,ensure_ascii=False,indent=2))
+    except Failure as exc:print(str(exc),file=sys.stderr);sys.exit(1)

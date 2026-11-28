@@ -1,0 +1,126 @@
+"""Full Maven/Tycho verification from an unchanged candidate and pinned tools.
+
+Outputs are immutable per run. latest-success.json changes only after successful
+tests and runtime inspection. No installed PP or portfolio data is opened.
+"""
+from __future__ import annotations
+import argparse,datetime as dt,json,os,pathlib,shutil,subprocess,sys,uuid,xml.etree.ElementTree as ET,zipfile
+from common import Failure,commit_epoch,digest,ensure_clean,git,read,save,timestamp
+
+def compile_installer(source,nsis,env,out):
+    """Shorten Windows paths without replacing any existing drive mapping."""
+    pom=ET.parse(source/'portfolio-app/pom.xml').getroot()
+    version=pom.findtext('{http://maven.apache.org/POM/4.0.0}version')
+    if not version:raise Failure('Product version not found')
+    drive=None
+    subst=str(pathlib.Path(os.environ['SystemRoot'])/'System32/subst.exe')
+    try:
+        for letter in 'ZYXWVUTSRQPONMLKJIHGFED':
+            candidate=letter+':'
+            if pathlib.Path(candidate+'/').exists():continue
+            p=subprocess.run([subst,candidate,str(source/'portfolio-product')],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
+            if p.returncode==0:
+                drive=candidate;break
+        if drive is None:raise Failure('No free drive alias for the NSIS build')
+        command=[str(nsis/'makensis.exe'),'/V2','/DSOFTWARE_VERSION='+version,'installer.nsi']
+        with (out/'installer.log').open('w',encoding='utf-8') as log:
+            code=subprocess.run(command,cwd=drive+'/installer',env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW).returncode
+        if code:raise Failure('NSIS failed; see installer.log')
+        artifact=source/'portfolio-product/target/products'/f'PortfolioPerformance-{version}-setup.exe'
+        if not artifact.is_file():raise Failure('NSIS did not create the expected installer')
+        return artifact
+    finally:
+        if drive:
+            p=subprocess.run([subst,drive,'/D'],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
+            if p.returncode:raise Failure('Could not release the temporary NSIS drive alias '+drive)
+
+def test_results(source):
+    suites=[]
+    for p in source.glob('*/target/surefire-reports/TEST-*.xml'):
+        root=ET.parse(p).getroot()
+        for suite in ([root] if root.tag=='testsuite' else root.findall('testsuite')):
+            suites.append({'file':str(p.relative_to(source)),'tests':int(suite.get('tests',0)),'failures':int(suite.get('failures',0)),'errors':int(suite.get('errors',0)),'skipped':int(suite.get('skipped',0))})
+    return {'suites':suites,**{k:sum(s[k] for s in suites) for k in ['tests','failures','errors','skipped']}}
+
+def run(source,home,offline=False,installer=False,distribution_manifest=None,cache_lock=None):
+    source=pathlib.Path(source).resolve();home=pathlib.Path(home).resolve()
+    if not source.is_relative_to(home):raise Failure('Source checkout must be inside the designated workspace home')
+    ensure_clean(source)
+    if cache_lock:
+        if not offline:raise Failure('A locked cache build must run --offline')
+        from cache_lock import verify
+        verify(home/'build-cache/m2',cache_lock)
+    sha=git(source,'rev-parse','HEAD');epoch=commit_epoch(source,sha)
+    registry=read(distribution_manifest or pathlib.Path(__file__).resolve().parents[1]/'patches.yml')
+    if registry['distribution']['channel']=='baseline' and sha!=registry['upstream']['commit']:
+        raise Failure('Baseline package must use the exact official pinned commit')
+    if installer and registry['distribution']['channel']!='baseline':
+        raise Failure('Custom installer identity is not configured yet; the official installer must not package a custom product')
+    tool_lock=read(pathlib.Path(__file__).with_name('toolchains.lock.json'))
+    toolmap={t['name']:t for t in tool_lock['tools']}
+    for tool in tool_lock['tools']:
+        p=home/'toolchains'/tool['file']
+        if not p.is_file() or digest(p)!=tool['sha256']:raise Failure('Missing or modified pinned tool archive: '+tool['name'])
+    jdk=home/'toolchains'/toolmap['jdk']['directory'];maven=home/'toolchains'/toolmap['maven']['directory']
+    nsis=home/'toolchains'/toolmap['nsis']['directory']
+    out=home/'build-results'/(sha[:12]+'-'+uuid.uuid4().hex)
+    out.mkdir(parents=True,exist_ok=False)
+    env={**os.environ,'JAVA_HOME':str(jdk),'SOURCE_DATE_EPOCH':str(epoch)}
+    env['PATH']=str(jdk/'bin')+os.pathsep+str(nsis)+os.pathsep+'C:/Program Files/Git/usr/bin'+os.pathsep+env['PATH']
+    version=subprocess.check_output([str(jdk/'bin/java.exe'),'-version'],env=env,stderr=subprocess.STDOUT,text=True)
+    cmd=[str(jdk/'bin/java.exe'),'-Xmx3g','-Dfile.encoding=UTF-8','-Dmaven.home='+str(maven),'-Dmaven.multiModuleProjectDirectory='+str(source),'-Dclassworlds.conf='+str(maven/'bin/m2.conf'),'-cp',str(next((maven/'boot').glob('plexus-classworlds-*.jar'))),'org.codehaus.plexus.classworlds.launcher.Launcher','--batch-mode','--no-transfer-progress','-Dmaven.repo.local='+str(home/'build-cache/m2'),'-Dproject.build.outputTimestamp='+str(epoch),'-DforceContextQualifier='+dt.datetime.fromtimestamp(epoch,dt.timezone.utc).strftime('%Y%m%d%H%M'),'-f',str(source/'portfolio-app/pom.xml'),'clean','verify','-Ppackage-distro']
+    if offline:cmd.append('--offline')
+    result={'source_sha':sha,'source_tree':git(source,'rev-parse','HEAD^{tree}'),'started_at':timestamp(),'status':'running','source_date_epoch':epoch,'command':cmd,'java':version,'toolchain_lock_sha256':digest(pathlib.Path(__file__).with_name('toolchains.lock.json')),'artifacts':[]}
+    save(out/'patches.yml',registry);save(out/'toolchains.lock.json',tool_lock)
+    result['distribution_manifest_sha256']=digest(out/'patches.yml')
+    result['build_runner_sha256']=digest(pathlib.Path(__file__))
+    if cache_lock:
+        shutil.copy2(cache_lock,out/'dependency-cache.lock.json')
+        result['dependency_cache_lock_sha256']=digest(out/'dependency-cache.lock.json')
+    save(out/'result.json',result);print('BUILD_DIRECTORY',out,flush=True)
+    try:
+        with (out/'maven.log').open('w',encoding='utf-8') as log:
+            code=subprocess.run(cmd,cwd=source,env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0).returncode
+        result['maven_returncode']=code;result['tests']=test_results(source)
+        if code:raise Failure('Maven failed; see '+str(out/'maven.log'))
+        if result['tests']['tests']==0 or result['tests']['failures'] or result['tests']['errors']:raise Failure('No successful nonempty test evidence')
+        result['generated_consumer_poms']=ensure_clean(source)
+        if git(source,'rev-parse','HEAD')!=sha:raise Failure('Build changed the source commit')
+        products=source/'portfolio-product/target/products'
+        zips=list(products.glob('PortfolioPerformance-distro-*-win32.win32.x86_64.zip'))
+        if len(zips)!=1:raise Failure('Expected one Windows x64 distro ZIP with runtime')
+        with zipfile.ZipFile(zips[0]) as z:
+            runtime_files=[n for n in z.namelist() if n.endswith('/bin/javaw.exe')]
+            if not runtime_files:raise Failure('Packaged Java runtime not found in ZIP')
+            exe=z.read(runtime_files[0]);pe=int.from_bytes(exe[0x3c:0x40],'little')
+            if exe[:2]!=b'MZ' or int.from_bytes(exe[pe+4:pe+6],'little')!=0x8664:raise Failure('Packaged runtime is not Windows AMD64')
+            result['runtime_javaw']=runtime_files
+            if registry['distribution']['channel']!='baseline':
+                ini=z.read('portfolio/PortfolioPerformance.ini').decode('utf-8-sig').splitlines()
+                marker=ini.index('-vmargs')
+                if '-Dname.abuchen.portfolio.in-app-update=disable' not in ini[marker+1:]:raise Failure('Custom package would still accept official in-app updates')
+                if registry['distribution']['update_policy']!='disabled':raise Failure('Custom update policy must be disabled')
+                result['official_in_app_updates_disabled']=True
+        runtime_root=products/'name.abuchen.portfolio.distro.product/win32/win32/x86_64'
+        java=runtime_root/runtime_files[0].replace('javaw.exe','java.exe')
+        if not java.is_file():raise Failure('Packaged Java executable is missing from the unpacked product')
+        result['bundled_java_version']=subprocess.check_output([str(java),'-version'],stderr=subprocess.STDOUT,text=True,creationflags=subprocess.CREATE_NO_WINDOW)
+        selected=[zips[0]]
+        if installer:
+            selected.append(compile_installer(source,nsis,env,out))
+            result['installer_returncode']=0
+        for p in selected:
+            dest=out/p.name;shutil.copy2(p,dest)
+            result['artifacts'].append({'file':dest.name,'bytes':dest.stat().st_size,'sha256':digest(dest)})
+        result.update(status='passed',finished_at=timestamp());save(out/'result.json',result)
+        save(home/'build-results/latest-success.json',{'result':str(out/'result.json'),'source_sha':sha})
+        print(json.dumps({'status':'passed','tests':result['tests']['tests'],'output':str(out)},indent=2),flush=True)
+        return result
+    except BaseException as exc:
+        result.update(status='failed',error=str(exc),finished_at=timestamp());save(out/'result.json',result)
+        raise
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--home',type=pathlib.Path,required=True);p.add_argument('--source',type=pathlib.Path,required=True);p.add_argument('--offline',action='store_true');p.add_argument('--installer',action='store_true');p.add_argument('--distribution-manifest',type=pathlib.Path);p.add_argument('--cache-lock',type=pathlib.Path);args=p.parse_args()
+    try:run(args.source,args.home,args.offline,args.installer,args.distribution_manifest,args.cache_lock)
+    except Failure as exc:print(str(exc),file=sys.stderr);sys.exit(1)

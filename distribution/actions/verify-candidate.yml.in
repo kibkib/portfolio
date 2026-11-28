@@ -1,0 +1,23 @@
+# Inactive design template; no file is installed into .github/workflows.
+name: Proposed Windows candidate verification
+on:
+  workflow_dispatch:
+    inputs:
+      reviewed_candidate_sha:
+        description: Full candidate SHA approved for testing
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@REPLACE_WITH_REVIEWED_COMMIT_SHA
+        with:
+          ref: feature/distribution-infrastructure
+          fetch-depth: 0
+      # Before activation: validate SHA input, create detached worktree, bootstrap
+      # pinned tools, run integration plan and full tests, inspect bundled JRE,
+      # build NSIS, upload immutable artifacts and manifest. Publication must be
+      # a separate approved workflow/environment. Never force-push custom.

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "url": "https://github.com/portfolio-performance/portfolio.git",
+    "tag": "0.90.0",
+    "tag_object": "ef4288ed32d78a65df18764015fd7aa03ae90b3f",
+    "commit": "789cbb149c2d891d9c353dbac467a15f91e5890b"
+  },
+  "distribution": {
+    "id": "kibkib",
+    "revision": 0,
+    "channel": "baseline",
+    "update_policy": "official-baseline-unmodified",
+    "data_format_changes": false
+  },
+  "patches": [],
+  "gates": [
+    {
+      "name": "full-build-and-tests",
+      "argv": ["{python}", "{controller}/distribution/build.py", "--home", "{home}", "--source", "{worktree}", "--distribution-manifest", "{manifest}"]
+    }
+  ]
+}

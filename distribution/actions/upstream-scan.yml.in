@@ -1,0 +1,23 @@
+# Inactive template, intentionally outside .github/workflows.
+# Review and pin the action commit before activation.
+name: Proposed upstream release audit
+on:
+  workflow_dispatch:
+  # Future optional schedule: '0 6 * * 1'
+permissions:
+  contents: read
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@REPLACE_WITH_REVIEWED_COMMIT_SHA
+        with:
+          ref: feature/distribution-infrastructure
+      - name: Read latest stable metadata only
+        shell: bash
+        run: |
+          curl --fail --silent --show-error \
+            https://api.github.com/repos/portfolio-performance/portfolio/releases/latest \
+            > upstream-release-proposal.json
+      # Future: compare tag object and commit, record a proposal artifact.
+      # No push, branch update, PR creation or release publication in this job.

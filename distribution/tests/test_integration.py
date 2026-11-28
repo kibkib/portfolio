@@ -1,0 +1,88 @@
+"""Regression checks of integration isolation/promotion; synthetic Git data only."""
+import copy,json,os,pathlib,shutil,stat,sys,tempfile,unittest
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
+from common import Failure,git,plan,read,save
+from integrate import execute
+
+class IntegrationTests(unittest.TestCase):
+    def setUp(self):
+        self.area=pathlib.Path(__file__).parent/'_tmp';self.area.mkdir(exist_ok=True)
+        self.root=pathlib.Path(tempfile.mkdtemp(dir=self.area)).resolve()
+        self.repo=self.root/'repo';self.repo.mkdir();git(self.repo,'init','-b','master')
+        git(self.repo,'config','user.name','Fixture');git(self.repo,'config','user.email','fixture@local.invalid')
+        git(self.repo,'config','core.autocrlf','false')
+        (self.repo/'value.txt').write_text('base\n',encoding='utf-8');git(self.repo,'add','.');git(self.repo,'commit','-m','base')
+        self.base=git(self.repo,'rev-parse','HEAD');git(self.repo,'tag','stable');git(self.repo,'branch','custom')
+        self.manifest={'schema_version':1,'upstream':{'tag':'stable','commit':self.base},'distribution':{'data_format_changes':False},'patches':[],
+                       'gates':[{'name':'test','argv':[sys.executable,'-c','pass']}]}
+    def tearDown(self):
+        assert self.root.is_relative_to(self.area.resolve())
+        def writable(function,path,exc):
+            assert pathlib.Path(path).resolve().is_relative_to(self.root)
+            os.chmod(path,stat.S_IWRITE);function(path)
+        shutil.rmtree(self.root,onerror=writable)
+    def patch(self,id,file=None,text='feature\n',base=None,depends=None,order=1):
+        start=base or self.base;branch='feature/'+id
+        git(self.repo,'switch','-c',branch,start)
+        (self.repo/(file or (id+'.txt'))).write_text(text,encoding='utf-8');git(self.repo,'add','.');git(self.repo,'commit','-m',id)
+        tip=git(self.repo,'rev-parse','HEAD');git(self.repo,'switch','master')
+        return {'id':id,'enabled':True,'status':'reviewed','source_branch':branch,'base':start,'tip':tip,'commits':[tip],'order':order,'depends_on':depends or [],'conflicts_with':[]}
+    def test_dependency_order_is_deterministic(self):
+        a=self.patch('a',order=20);b=self.patch('b',depends=['a'],order=1)
+        self.manifest['patches']=[b,a]
+        self.assertEqual(plan(self.repo,self.manifest)['order'],['a','b'])
+    def test_missing_dependency_and_cycle_are_rejected(self):
+        a=self.patch('a',depends=['missing']);self.manifest['patches']=[a]
+        with self.assertRaises(Failure):plan(self.repo,self.manifest)
+        b=self.patch('b',depends=['a']);a['depends_on']=['b'];self.manifest['patches']=[a,b]
+        with self.assertRaises(Failure):plan(self.repo,self.manifest)
+    def test_incompatible_patches_are_rejected(self):
+        a=self.patch('a');b=self.patch('b');a['conflicts_with']=['b'];self.manifest['patches']=[a,b]
+        with self.assertRaises(Failure):plan(self.repo,self.manifest)
+    def test_moved_feature_ref_is_rejected(self):
+        a=self.patch('a');self.manifest['patches']=[a]
+        git(self.repo,'switch','feature/a');git(self.repo,'commit','--allow-empty','-m','moved');git(self.repo,'switch','master')
+        with self.assertRaises(Failure):plan(self.repo,self.manifest)
+    def test_same_queue_produces_same_commit_and_can_remove_patch(self):
+        self.manifest['patches']=[self.patch('a')]
+        one=execute(self.repo,self.manifest,self.root,promote=True)
+        two=execute(self.repo,self.manifest,self.root,promote=True)
+        self.assertEqual(one['candidate'],two['candidate'])
+        self.assertEqual(git(self.repo,'rev-parse','refs/archive/custom/'+self.base),self.base)
+        self.manifest['patches']=[]
+        empty=execute(self.repo,self.manifest,self.root,promote=True)
+        self.assertEqual(empty['candidate'],self.base)
+        self.assertEqual(git(self.repo,'rev-parse','custom'),self.base)
+    def test_conflict_preserves_last_good_ref_and_pointer(self):
+        self.manifest['patches']=[self.patch('a','value.txt','a\n'),self.patch('b','value.txt','b\n')]
+        pointer=self.root/'integrations/latest-success.json';save(pointer,{'previous':'keep'})
+        with self.assertRaises(Failure):execute(self.repo,self.manifest,self.root,promote=True)
+        self.assertEqual(git(self.repo,'rev-parse','custom'),self.base);self.assertEqual(read(pointer),{'previous':'keep'})
+    def test_failed_test_gate_preserves_custom(self):
+        self.manifest['patches']=[self.patch('a')];self.manifest['gates'][0]['argv']=[sys.executable,'-c','raise SystemExit(7)']
+        with self.assertRaises(Failure):execute(self.repo,self.manifest,self.root,promote=True)
+        self.assertEqual(git(self.repo,'rev-parse','custom'),self.base)
+    def test_build_may_not_edit_source(self):
+        self.manifest['gates'][0]['argv']=[sys.executable,'-c',"from pathlib import Path;Path('value.txt').write_text('changed')"]
+        with self.assertRaises(Failure):execute(self.repo,self.manifest,self.root,promote=True)
+        self.assertEqual(git(self.repo,'rev-parse','custom'),self.base)
+    def test_checked_out_custom_is_not_moved(self):
+        git(self.repo,'switch','custom')
+        with self.assertRaises(Failure):execute(self.repo,self.manifest,self.root,promote=True)
+    def test_expected_tycho_metadata_is_allowed(self):
+        self.manifest['gates'][0]['argv']=[sys.executable,'-c',"from pathlib import Path;Path('.tycho-consumer-pom.xml').write_text('<project/>')"]
+        result=execute(self.repo,self.manifest,self.root)
+        self.assertEqual(result['generated_consumer_poms'],['.tycho-consumer-pom.xml'])
+    def test_unexpected_build_output_in_source_is_rejected(self):
+        self.manifest['gates'][0]['argv']=[sys.executable,'-c',"from pathlib import Path;Path('unexpected.txt').write_text('unexpected')"]
+        with self.assertRaises(Failure):execute(self.repo,self.manifest,self.root,promote=True)
+    def test_gate_may_not_replace_candidate_commit(self):
+        self.manifest['gates'][0]['argv']=['git','-c','commit.gpgsign=false','commit','--allow-empty','-m','unexpected']
+        with self.assertRaises(Failure):execute(self.repo,self.manifest,self.root,promote=True)
+        self.assertEqual(git(self.repo,'rev-parse','custom'),self.base)
+    def test_enabled_patch_cannot_use_unprotected_baseline_channel(self):
+        self.manifest['patches']=[self.patch('a')]
+        self.manifest['distribution']['channel']='baseline'
+        with self.assertRaises(Failure):plan(self.repo,self.manifest)
+
+if __name__=='__main__':unittest.main()
