@@ -1,127 +1,115 @@
-# Windows installer definition for an Eclipse based application
-
-# required (if not uncomment below) input parameters:
-!define APPNAME "Portfolio Performance"
-!define EXECUTABLENAME "PortfolioPerformance"
-!define APPEXE "PortfolioPerformance.exe"
-!define APPINI "PortfolioPerformance.ini"
-!define FOLDER_NAME "PortfolioPerformance"
+# Per-user Custom distribution. No file/protocol associations or shared settings.
+Unicode true
+RequestExecutionLevel user
+!include LogicLib.nsh
+!ifndef CUSTOM_RELEASE
+  !error "CUSTOM_RELEASE must be the reviewed distribution release tag"
+!endif
+!define APPNAME "Portfolio Performance Custom"
+!define APPID "kibkib.pp.custom"
+!define EXECUTABLENAME "PortfolioPerformanceCustom"
+!define FOLDER_NAME "PortfolioPerformanceCustom"
 !define INPUT_DIR "..\target\products\name.abuchen.portfolio.distro.product\win32\win32\x86_64\portfolio"
-!define INSTDIR "$LOCALAPPDATA\Programs\${FOLDER_NAME}"
-!define INSTALLSIZE 177818 # size (in kB)
-!define PUBLISHER "Andreas Buchen"
+!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
+!define MARKER "pp-custom-install.ini"
 
-!include nsDialogs.nsh
-
-OutFile "..\target\products\${EXECUTABLENAME}-${SOFTWARE_VERSION}-setup.exe"
-Name "${APPNAME}"
-
-BrandingText " "
-
-ChangeUI all "${NSISDIR}\Contrib\UIs\sdbarker_tiny.exe"
-
-Icon ".\install.ico"
-ShowInstDetails nevershow
-InstProgressFlags smooth
+OutFile "..\target\products\${EXECUTABLENAME}-${CUSTOM_RELEASE}-setup.exe"
+Name "${APPNAME} ${CUSTOM_RELEASE}"
+BrandingText "${APPNAME}"
+Icon "install.ico"
+ShowInstDetails show
 ManifestDPIAware true
-
-InstallDir "${INSTDIR}"
-
-Page directory
+InstallDir "$LOCALAPPDATA\Programs\${FOLDER_NAME}"
+Page directory "" "" ValidateDirectory
 Page instfiles
+UninstPage uninstConfirm
+UninstPage instfiles
 
-Section
+Function .onInit
+  SetShellVarContext current
+  SetRegView 64
+FunctionEnd
 
-  Var /GLOBAL APPNAMEFULL
-  StrCpy $APPNAMEFULL "${APPNAME}"
+# Check the selected directory and existing Custom registration, also with /S /D.
+Function ValidateDirectory
+  GetFullPathName $INSTDIR "$INSTDIR"
+  StrCmp $INSTDIR "$LOCALAPPDATA\Programs\PortfolioPerformance" unsafe
+  IfFileExists "$INSTDIR\PortfolioPerformance.exe" unsafe
+  IfFileExists "$INSTDIR\PortfolioPerformance.ini" unsafe
+  ReadRegStr $R0 HKCU "${UNINSTALL_KEY}" "InstallLocation"
+  StrCmp $R0 "" checkdirectory
+  StrCmp $R0 $INSTDIR checkdirectory
+  IfFileExists "$R0\${EXECUTABLENAME}.exe" unsafe
+checkdirectory:
+  IfFileExists "$INSTDIR\${MARKER}" checkmarker
+  IfFileExists "$INSTDIR\*.*" unsafe safe
+checkmarker:
+  ReadINIStr $R0 "$INSTDIR\${MARKER}" "identity" "id"
+  StrCmp $R0 "${APPID}" safe unsafe
+unsafe:
+  MessageBox MB_ICONSTOP "Choose a new empty folder or an existing ${APPNAME} installation. Official PP and other nonempty folders are protected." /SD IDOK
+  SetErrorLevel 2
+  Abort
+safe:
+FunctionEnd
 
-  # output
-  SetOutPath $INSTDIR
-
-  # uninstall previous version
-  IfFileExists "$INSTDIR\uninstall.exe" 0 noprevious
-  ExecWait '"$INSTDIR\uninstall.exe" /S _?=$INSTDIR'
-  noprevious:
-
-  # all files
-  #SetOverWrite try
-  File /r "${INPUT_DIR}\*"
-
-  # uninstall.exe
-  WriteUninstaller "$INSTDIR\uninstall.exe"
-
-  AccessControl::GrantOnFile "$INSTDIR" "(BU)" "GenericRead + GenericWrite + Delete"
-  Pop $0
-  ${If} $0 == error
-    Pop $0
-    DetailPrint `AccessControl error: $0`
+Section "${APPNAME}"
+  Call ValidateDirectory
+  IfFileExists "$INSTDIR\uninstall.exe" 0 install
+  ExecWait '"$INSTDIR\uninstall.exe" /S _?=$INSTDIR' $R0
+  ${If} $R0 != 0
+    SetErrorLevel 3
+    Abort "Could not uninstall the previous Custom installation"
   ${EndIf}
-
-  # shortcuts
-  CreateDirectory  "$SMPROGRAMS\$APPNAMEFULL"
-  CreateShortCut   "$SMPROGRAMS\$APPNAMEFULL\$APPNAMEFULL.lnk" "$INSTDIR\${APPEXE}"
-  WriteINIStr      "$SMPROGRAMS\$APPNAMEFULL\$APPNAMEFULL Website.URL" "InternetShortcut" "URL" "https://www.portfolio-performance.info"
-  WriteINIStr      "$SMPROGRAMS\$APPNAMEFULL\$APPNAMEFULL Forum.URL" "InternetShortcut" "URL" "https://forum.portfolio-performance.info"
-  CreateShortCut   "$SMPROGRAMS\$APPNAMEFULL\Uninstall $APPNAMEFULL.lnk" "$INSTDIR\uninstall.exe"
-
-  # register uninstaller
-  # see http://nsis.sourceforge.net/A_simple_installer_with_start_menu_shortcut_and_uninstaller
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$APPNAMEFULL" "DisplayName" "$APPNAMEFULL"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$APPNAMEFULL" "UninstallString" "$\"$INSTDIR\uninstall.exe$\""
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$APPNAMEFULL" "QuietUninstallString" "$\"$INSTDIR\uninstall.exe$\" /S"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$APPNAMEFULL" "InstallLocation" "$\"$INSTDIR$\""
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$APPNAMEFULL" "DisplayIcon" "$\"$INSTDIR\${APPEXE}$\""
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$APPNAMEFULL" "DisplayVersion" "${SOFTWARE_VERSION}"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$APPNAMEFULL" "Publisher" "${PUBLISHER}"
-  # there is no option for modifying or repairing the install
-  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$APPNAMEFULL" "NoModify" 1
-  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$APPNAMEFULL" "NoRepair" 1
-  # set the INSTALLSIZE constant (!defined at the top of this script) so Add/Remove Programs can accurately report the size
-  WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$APPNAMEFULL" "EstimatedSize" ${INSTALLSIZE}
-
+install:
+  SetOutPath "$INSTDIR"
+  File /r "${INPUT_DIR}\*"
+  WriteINIStr "$INSTDIR\${MARKER}" "identity" "id" "${APPID}"
+  WriteINIStr "$INSTDIR\${MARKER}" "identity" "release" "${CUSTOM_RELEASE}"
+  WriteUninstaller "$INSTDIR\uninstall.exe"
+  CreateDirectory "$SMPROGRAMS\${APPNAME}"
+  CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXECUTABLENAME}.exe" "" "$INSTDIR\${EXECUTABLENAME}.exe"
+  CreateShortCut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\uninstall.exe"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${APPNAME}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${CUSTOM_RELEASE}"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "kibkib; based on Portfolio Performance by Andreas Buchen"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\${EXECUTABLENAME}.exe"
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '$\"$INSTDIR\uninstall.exe$\"'
+  WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '$\"$INSTDIR\uninstall.exe$\" /S'
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
+  WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
 SectionEnd
+
+Function un.onInit
+  SetShellVarContext current
+  SetRegView 64
+  GetFullPathName $INSTDIR "$INSTDIR"
+  ReadINIStr $R0 "$INSTDIR\${MARKER}" "identity" "id"
+  StrCmp $R0 "${APPID}" checkofficial unsafe
+checkofficial:
+  IfFileExists "$INSTDIR\PortfolioPerformance.exe" unsafe safe
+unsafe:
+  SetErrorLevel 2
+  Abort "This is not an owned Custom installation"
+safe:
+FunctionEnd
 
 Section "Uninstall"
-
-  # all files but not workspace
-  RMDir /r $INSTDIR\configuration
-  RMDir /r $INSTDIR\features
-  RMDir /r $INSTDIR\p2
-  RMDir /r $INSTDIR\plugins
-  Delete $INSTDIR\artifacts.xml
-  Delete $INSTDIR\${APPEXE}
-  Delete $INSTDIR\${APPINI}
-
-  # remove uninstaller from the registry
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
-
-  # remove shortcuts
+  # Ownership checked above. The workspace outside INSTDIR is retained.
+  RMDir /r "$INSTDIR\configuration"
+  RMDir /r "$INSTDIR\features"
+  RMDir /r "$INSTDIR\p2"
+  RMDir /r "$INSTDIR\plugins"
+  Delete "$INSTDIR\artifacts.xml"
+  Delete "$INSTDIR\${EXECUTABLENAME}.exe"
+  Delete "$INSTDIR\${EXECUTABLENAME}.ini"
+  ReadRegStr $R0 HKCU "${UNINSTALL_KEY}" "InstallLocation"
+  StrCmp $R0 $INSTDIR 0 keepregistration
+  DeleteRegKey HKCU "${UNINSTALL_KEY}"
   RMDir /r "$SMPROGRAMS\${APPNAME}"
-#  Delete "$SMPROGRAMS\${APPNAME}"
-  Delete "$DESKTOP\${APPNAME}.lnk"
-
-  # remove uninstaller
-  Delete $INSTDIR\uninstall.exe
-
-  # remove install directory if empty
-  # see http://nsis.sourceforge.net/Delete_dir_only_if_empty
-  StrCpy $0 "$INSTDIR"
-  Call un.DeleteDirIfEmpty
-
+keepregistration:
+  Delete "$INSTDIR\${MARKER}"
+  Delete "$INSTDIR\uninstall.exe"
+  RMDir "$INSTDIR"
 SectionEnd
-
-
-Function un.DeleteDirIfEmpty
-  FindFirst $R0 $R1 "$0\*.*"
-  strcmp $R1 "." 0 NoDelete
-   FindNext $R0 $R1
-   strcmp $R1 ".." 0 NoDelete
-    ClearErrors
-    FindNext $R0 $R1
-    IfErrors 0 NoDelete
-     FindClose $R0
-     Sleep 1000
-     RMDir "$0"
-  NoDelete:
-   FindClose $R0
-FunctionEnd
