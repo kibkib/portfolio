@@ -12,7 +12,7 @@ def compile_installer(source,nsis,env,out):
     pom=ET.parse(source/'portfolio-app/pom.xml').getroot()
     version=pom.findtext('{http://maven.apache.org/POM/4.0.0}version')
     if not version:raise Failure('Product version not found')
-    drive=None
+    drive=None;last_error=''
     subst=str(pathlib.Path(os.environ['SystemRoot'])/'System32/subst.exe')
     try:
         for letter in 'ZYXWVUTSRQPONMLKJIHGFED':
@@ -21,7 +21,8 @@ def compile_installer(source,nsis,env,out):
             p=subprocess.run([subst,candidate,str(source/'portfolio-product')],capture_output=True,creationflags=subprocess.CREATE_NO_WINDOW)
             if p.returncode==0:
                 drive=candidate;break
-        if drive is None:raise Failure('No free drive alias for the NSIS build')
+            last_error=(p.stderr or p.stdout).decode(errors='replace').strip()
+        if drive is None:raise Failure('Cannot create a free drive alias for NSIS: '+last_error)
         command=[str(nsis/'makensis.exe'),'/V2','/DSOFTWARE_VERSION='+version,'installer.nsi']
         with (out/'installer.log').open('w',encoding='utf-8') as log:
             code=subprocess.run(command,cwd=drive+'/installer',env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW).returncode
@@ -74,6 +75,11 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
     save(out/'patches.yml',registry);save(out/'toolchains.lock.json',tool_lock)
     result['distribution_manifest_sha256']=digest(out/'patches.yml')
     result['build_runner_sha256']=digest(pathlib.Path(__file__))
+    result['python_version']=sys.version
+    result['git_version']=subprocess.check_output(['git','--version'],text=True).strip()
+    runner=out/'runner';runner.mkdir()
+    for name in ['build.py','common.py','cache_lock.py']:
+        shutil.copy2(pathlib.Path(__file__).with_name(name),runner/name)
     if cache_lock:
         shutil.copy2(cache_lock,out/'dependency-cache.lock.json')
         result['dependency_cache_lock_sha256']=digest(out/'dependency-cache.lock.json')
@@ -81,7 +87,11 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
     try:
         with (out/'maven.log').open('w',encoding='utf-8') as log:
             code=subprocess.run(cmd,cwd=source,env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0).returncode
-        result['maven_returncode']=code;result['tests']=test_results(source)
+        result['maven_returncode']=code
+        with zipfile.ZipFile(out/'test-reports.zip','w',zipfile.ZIP_DEFLATED) as reports:
+            for p in source.glob('*/target/surefire-reports/*'):
+                if p.is_file():reports.write(p,p.relative_to(source))
+        result['tests']=test_results(source)
         if code:raise Failure('Maven failed; see '+str(out/'maven.log'))
         if result['tests']['tests']==0 or result['tests']['failures'] or result['tests']['errors']:raise Failure('No successful nonempty test evidence')
         result['generated_consumer_poms']=ensure_clean(source)

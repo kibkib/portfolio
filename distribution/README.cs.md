@@ -74,6 +74,9 @@ chybějící, změněné i přidané soubory běh zastaví. Pracovní zámky a z
 neúspěšných downloadů nejsou závislosti. Uchovat původní cache; samotný seznam
 hashů neobnoví soubory, které ze serveru zmizely. Po dalším online buildu vytvořit
 nový lock, starý se nepřepisuje. Nesdílet cache souběžně mezi buildy.
+Offline opakování je ověřeno v tomto Windows workspace. p2 metadata mohou
+obsahovat absolutní lokální cesty; obnovu pod jinou cestou a běh na čistém CI
+runneru je nutné samostatně ověřit před aktivací Actions.
 
 NSIS sestavení používá dočasné volné písmeno disku přes `subst`, aby se zkrátily
 cesty. Existující mapování nepřepisuje a svoje mapování nakonec odstraní.
