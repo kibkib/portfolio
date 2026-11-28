@@ -9,7 +9,7 @@ RequestExecutionLevel user
 !define APPID "kibkib.pp.custom"
 !define EXECUTABLENAME "PortfolioPerformanceCustom"
 !define FOLDER_NAME "PortfolioPerformanceCustom"
-!define INPUT_DIR "..\target\products\name.abuchen.portfolio.distro.product\win32\win32\x86_64\portfolio"
+!define INPUT_DIR "..\target\products\name.abuchen.portfolio.distro.product\win32\win32\x86_64\portfolio-custom"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
 !define MARKER "pp-custom-install.ini"
 
