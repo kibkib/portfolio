@@ -3,6 +3,7 @@ import copy,json,os,pathlib,shutil,stat,sys,tempfile,unittest
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 from common import Failure,git,plan,read,save
 from integrate import execute
+from audit import audit
 
 class IntegrationTests(unittest.TestCase):
     def setUp(self):
@@ -84,5 +85,25 @@ class IntegrationTests(unittest.TestCase):
         self.manifest['patches']=[self.patch('a')]
         self.manifest['distribution']['channel']='baseline'
         with self.assertRaises(Failure):plan(self.repo,self.manifest)
+    def test_distribution_is_recorded_separately_and_applied_last(self):
+        feature=self.patch('feature',order=100)
+        branding=self.patch('branding',order=-100)
+        self.manifest['patches']=[feature]
+        self.manifest['distribution_patches']=[branding]
+        result=plan(self.repo,self.manifest)
+        self.assertEqual(result['order'],['feature','branding'])
+        self.assertEqual([p['kind'] for p in result['queue']],['functional','distribution'])
+    def test_functional_patch_cannot_depend_on_distribution(self):
+        self.manifest['distribution_patches']=[self.patch('branding')]
+        self.manifest['patches']=[self.patch('feature',depends=['branding'])]
+        with self.assertRaises(Failure):plan(self.repo,self.manifest)
+    def test_duplicate_gate_names_cannot_overwrite_logs(self):
+        self.manifest['gates']*=2
+        with self.assertRaises(Failure):plan(self.repo,self.manifest)
+    def test_publication_audit_rejects_packages_credentials_and_portfolios(self):
+        for id,file,text in [('package','installer.exe','binary'),('credential','token.txt','gh'+'p_'+'A'*30),('portfolio','private.xml','<client>private fixture</client>')]:
+            with self.subTest(id=id):
+                patch=self.patch(id,file,text)
+                with self.assertRaises(Failure):audit(self.repo,patch['source_branch'],self.base)
 
 if __name__=='__main__':unittest.main()

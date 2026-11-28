@@ -43,7 +43,9 @@ def plan(repo,manifest):
     if git(repo,'rev-parse',tagref+'^{commit}')!=base:raise Failure('Upstream tag does not match pinned commit')
     if 'tag_object' in upstream and git(repo,'rev-parse',tagref)!=upstream['tag_object']:raise Failure('Upstream tag object changed')
     if manifest['distribution'].get('data_format_changes') is not False:raise Failure('Data-format changes are outside this distribution contract')
-    patches=manifest.get('patches',[]);ids=[p['id'] for p in patches]
+    functional=manifest.get('patches',[]);distribution=manifest.get('distribution_patches',[])
+    patches=functional+distribution;ids=[p['id'] for p in patches]
+    distribution_ids={p['id'] for p in distribution}
     if len(ids)!=len(set(ids)):raise Failure('Duplicate patch id')
     enabled={p['id']:p for p in patches if p.get('enabled') is True}
     if enabled and manifest['distribution'].get('channel')=='baseline':raise Failure('Enabled patches require a custom channel and update protection')
@@ -65,6 +67,7 @@ def plan(repo,manifest):
             parent=sha
         for dep in p.get('depends_on',[]):
             if dep not in enabled:raise Failure('Missing or disabled dependency '+dep+' for '+id)
+            if id not in distribution_ids and dep in distribution_ids:raise Failure('Functional patches must remain independent of distribution branding')
         allowed_bases={base}|{enabled[d]['tip'] for d in p.get('depends_on',[])}
         if start not in allowed_bases:raise Failure('Patch base must be baseline or a declared dependency tip: '+id)
         for other in p.get('conflicts_with',[]):
@@ -73,14 +76,15 @@ def plan(repo,manifest):
     while pending:
         ready=[p for p in pending.values() if set(p.get('depends_on',[]))<=set(ordered)]
         if not ready:raise Failure('Cyclic patch dependencies')
-        pick=min(ready,key=lambda p:(p['order'],p['id']))
+        pick=min(ready,key=lambda p:(p['id'] in distribution_ids,p['order'],p['id']))
         ordered.append(pick['id']);del pending[pick['id']]
     queue=[]
     for id in ordered:
-        queue.extend({'patch':id,'sha':s} for s in enabled[id]['commits'])
+        queue.extend({'patch':id,'sha':s,'kind':'distribution' if id in distribution_ids else 'functional'} for s in enabled[id]['commits'])
     if len({q['sha'] for q in queue})!=len(queue):raise Failure('A commit is selected by more than one patch')
     if not manifest.get('gates') or any(not g.get('argv') for g in manifest['gates']):raise Failure('At least one executable build/test gate is required')
     for gate in manifest['gates']:
         if not re.fullmatch(r'[a-z0-9][a-z0-9-]*',gate['name']):raise Failure('Invalid gate name')
         if not isinstance(gate['argv'],list) or not all(isinstance(s,str) for s in gate['argv']):raise Failure('Gate argv must be a string array, never a shell command')
+    if len({g['name'] for g in manifest['gates']})!=len(manifest['gates']):raise Failure('Gate names must be unique so logs cannot overwrite one another')
     return {'base':base,'tag':upstream['tag'],'order':ordered,'queue':queue,'epoch':commit_epoch(repo,base),'manifest_sha256':hashlib.sha256(json.dumps(manifest,sort_keys=True,separators=(',',':')).encode()).hexdigest()}

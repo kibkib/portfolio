@@ -7,7 +7,18 @@ from __future__ import annotations
 import argparse,datetime as dt,json,os,pathlib,shutil,subprocess,sys,uuid,xml.etree.ElementTree as ET,zipfile
 from common import Failure,commit_epoch,digest,ensure_clean,git,read,save,timestamp
 
-def compile_installer(source,nsis,env,out):
+def custom_identity(source,registry):
+    if registry['distribution']['channel']=='baseline':return None
+    identity=read(source/'portfolio-product/custom-distribution.json')
+    expected=f"kibkib-v{registry['upstream']['tag']}-r{registry['distribution']['revision']}"
+    if identity['release']!=expected or registry['distribution']['release_tag']!=expected:raise Failure('Custom release identity does not match the reviewed manifest')
+    if identity['id']!='kibkib.pp.custom' or identity['name']!='Portfolio Performance Custom' or identity['launcher']!='PortfolioPerformanceCustom':raise Failure('Unexpected Custom identity')
+    if identity['archive_root']!='portfolio-custom' or identity['windows_folder']!='PortfolioPerformanceCustom':raise Failure('Custom directories must be isolated')
+    if identity['data_format_changes'] is not False or identity['file_associations']!='none':raise Failure('Data/association changes are outside the distribution contract')
+    if identity['java_version']!='21.0.5':raise Failure('Changing the bundled runtime requires separate approval')
+    return identity
+
+def compile_installer(source,nsis,env,out,identity=None):
     """Shorten Windows paths without replacing any existing drive mapping."""
     pom=ET.parse(source/'portfolio-app/pom.xml').getroot()
     version=pom.findtext('{http://maven.apache.org/POM/4.0.0}version')
@@ -24,10 +35,12 @@ def compile_installer(source,nsis,env,out):
             last_error=(p.stderr or p.stdout).decode(errors='replace').strip()
         if drive is None:raise Failure('Cannot create a free drive alias for NSIS: '+last_error)
         command=[str(nsis/'makensis.exe'),'/V2','/DSOFTWARE_VERSION='+version,'installer.nsi']
+        if identity:command.insert(-1,'/DCUSTOM_RELEASE='+identity['release'])
         with (out/'installer.log').open('w',encoding='utf-8') as log:
             code=subprocess.run(command,cwd=drive+'/installer',env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW).returncode
         if code:raise Failure('NSIS failed; see installer.log')
-        artifact=source/'portfolio-product/target/products'/f'PortfolioPerformance-{version}-setup.exe'
+        filename=f"{identity['launcher']}-{identity['release']}-setup.exe" if identity else f'PortfolioPerformance-{version}-setup.exe'
+        artifact=source/'portfolio-product/target/products'/filename
         if not artifact.is_file():raise Failure('NSIS did not create the expected installer')
         return artifact
     finally:
@@ -43,7 +56,7 @@ def test_results(source):
             suites.append({'file':str(p.relative_to(source)),'tests':int(suite.get('tests',0)),'failures':int(suite.get('failures',0)),'errors':int(suite.get('errors',0)),'skipped':int(suite.get('skipped',0))})
     return {'suites':suites,**{k:sum(s[k] for s in suites) for k in ['tests','failures','errors','skipped']}}
 
-def run(source,home,offline=False,installer=False,distribution_manifest=None,cache_lock=None):
+def run(source,home,offline=False,installer=False,distribution_manifest=None,cache_lock=None,defer_success=False,result_pointer=None):
     source=pathlib.Path(source).resolve();home=pathlib.Path(home).resolve()
     if not source.is_relative_to(home):raise Failure('Source checkout must be inside the designated workspace home')
     ensure_clean(source)
@@ -55,8 +68,9 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
     registry=read(distribution_manifest or pathlib.Path(__file__).resolve().parents[1]/'patches.yml')
     if registry['distribution']['channel']=='baseline' and sha!=registry['upstream']['commit']:
         raise Failure('Baseline package must use the exact official pinned commit')
-    if installer and registry['distribution']['channel']!='baseline':
-        raise Failure('Custom installer identity is not configured yet; the official installer must not package a custom product')
+    identity=custom_identity(source,registry)
+    rootfolder=identity['archive_root'] if identity else 'portfolio'
+    launcher=identity['launcher'] if identity else 'PortfolioPerformance'
     tool_lock=read(pathlib.Path(__file__).with_name('toolchains.lock.json'))
     toolmap={t['name']:t for t in tool_lock['tools']}
     for tool in tool_lock['tools']:
@@ -77,6 +91,7 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
     result['build_runner_sha256']=digest(pathlib.Path(__file__))
     result['python_version']=sys.version
     result['git_version']=subprocess.check_output(['git','--version'],text=True).strip()
+    result['custom_identity']=identity
     runner=out/'runner';runner.mkdir()
     for name in ['build.py','common.py','cache_lock.py']:
         shutil.copy2(pathlib.Path(__file__).with_name(name),runner/name)
@@ -106,24 +121,32 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
             if exe[:2]!=b'MZ' or int.from_bytes(exe[pe+4:pe+6],'little')!=0x8664:raise Failure('Packaged runtime is not Windows AMD64')
             result['runtime_javaw']=runtime_files
             if registry['distribution']['channel']!='baseline':
-                ini=z.read('portfolio/PortfolioPerformance.ini').decode('utf-8-sig').splitlines()
+                ini=z.read(f'{rootfolder}/{launcher}.ini').decode('utf-8-sig').splitlines()
                 marker=ini.index('-vmargs')
                 if '-Dname.abuchen.portfolio.in-app-update=disable' not in ini[marker+1:]:raise Failure('Custom package would still accept official in-app updates')
                 if registry['distribution']['update_policy']!='disabled':raise Failure('Custom update policy must be disabled')
                 result['official_in_app_updates_disabled']=True
+                if '-Dname.kibkib.portfolio.release='+identity['release'] not in ini[marker+1:]:raise Failure('Custom release label is missing')
+                if f'{rootfolder}/{launcher}.exe' not in z.namelist() or f'{rootfolder}/PortfolioPerformance.exe' in z.namelist():raise Failure('Custom launcher is not isolated')
+                config=z.read(f'{rootfolder}/configuration/config.ini').decode('utf-8-sig')
+                if 'PortfolioPerformanceCustom' not in config or identity['release'] not in config:raise Failure('Custom workspace/build identity missing from config.ini')
+                if '/jre/' not in runtime_files[0] or '_21.0.5/' not in runtime_files[0]:raise Failure('Bundled Java differs from the approved runtime')
         runtime_root=products/'name.abuchen.portfolio.distro.product/win32/win32/x86_64'
         java=runtime_root/runtime_files[0].replace('javaw.exe','java.exe')
         if not java.is_file():raise Failure('Packaged Java executable is missing from the unpacked product')
         result['bundled_java_version']=subprocess.check_output([str(java),'-version'],stderr=subprocess.STDOUT,text=True,creationflags=subprocess.CREATE_NO_WINDOW)
         selected=[zips[0]]
         if installer:
-            selected.append(compile_installer(source,nsis,env,out))
+            selected.append(compile_installer(source,nsis,env,out,identity))
             result['installer_returncode']=0
         for p in selected:
-            dest=out/p.name;shutil.copy2(p,dest)
+            filename=f"{launcher}-{identity['release']}-win32-x86_64.zip" if identity and p.suffix=='.zip' else p.name
+            dest=out/filename;shutil.copy2(p,dest)
             result['artifacts'].append({'file':dest.name,'bytes':dest.stat().st_size,'sha256':digest(dest)})
         result.update(status='passed',finished_at=timestamp());save(out/'result.json',result)
-        save(home/'build-results/latest-success.json',{'result':str(out/'result.json'),'source_sha':sha})
+        pointer={'result':str(out/'result.json'),'source_sha':sha}
+        if result_pointer:save(result_pointer,pointer)
+        if not defer_success:save(home/'build-results/latest-success.json',pointer)
         print(json.dumps({'status':'passed','tests':result['tests']['tests'],'output':str(out)},indent=2),flush=True)
         return result
     except BaseException as exc:
@@ -131,6 +154,6 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
         raise
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--home',type=pathlib.Path,required=True);p.add_argument('--source',type=pathlib.Path,required=True);p.add_argument('--offline',action='store_true');p.add_argument('--installer',action='store_true');p.add_argument('--distribution-manifest',type=pathlib.Path);p.add_argument('--cache-lock',type=pathlib.Path);args=p.parse_args()
-    try:run(args.source,args.home,args.offline,args.installer,args.distribution_manifest,args.cache_lock)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--home',type=pathlib.Path,required=True);p.add_argument('--source',type=pathlib.Path,required=True);p.add_argument('--offline',action='store_true');p.add_argument('--installer',action='store_true');p.add_argument('--distribution-manifest',type=pathlib.Path);p.add_argument('--cache-lock',type=pathlib.Path);p.add_argument('--defer-success',action='store_true');p.add_argument('--result-pointer',type=pathlib.Path);args=p.parse_args()
+    try:run(args.source,args.home,args.offline,args.installer,args.distribution_manifest,args.cache_lock,args.defer_success,args.result_pointer)
     except Failure as exc:print(str(exc),file=sys.stderr);sys.exit(1)

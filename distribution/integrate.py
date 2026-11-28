@@ -13,7 +13,7 @@ def execute(repo,manifest,home,*,promote=False,controller=None):
     run=home/'integrations'/uuid.uuid4().hex
     run.mkdir(parents=True,exist_ok=False);wt=run/'source'
     if not wt.resolve().is_relative_to(home):raise Failure('Candidate path escapes workspace')
-    result={**p,'started_at':timestamp(),'status':'running','previous_custom':old,'worktree':str(wt),'gates':[]}
+    result={**p,'started_at':timestamp(),'status':'running','previous_custom':old,'worktree':str(wt),'gates':[],'controller_sha':git(controller,'rev-parse','HEAD')}
     save(run/'patches.yml',manifest)
     save(run/'integration.json',result)
     try:
@@ -36,6 +36,13 @@ def execute(repo,manifest,home,*,promote=False,controller=None):
             if code:raise Failure('Gate failed: '+gate['name'])
         result['generated_consumer_poms']=ensure_clean(wt)
         if git(wt,'rev-parse','HEAD')!=result['candidate']:raise Failure('Gate changed the candidate commit')
+        build_pointer=run/'build-result.json'
+        if build_pointer.exists():
+            built=read(build_pointer);build_result=pathlib.Path(built['result']).resolve()
+            if not build_result.is_relative_to(home/'build-results'):raise Failure('Build evidence escaped the designated output directory')
+            evidence=read(build_result)
+            if evidence['status']!='passed' or evidence['source_sha']!=result['candidate']:raise Failure('Build evidence does not match this candidate')
+            result['build_result']=str(build_result)
         if promote:
             # Preserve the former known-good head before atomic compare-and-swap.
             archive='refs/archive/custom/'+old
@@ -46,6 +53,7 @@ def execute(repo,manifest,home,*,promote=False,controller=None):
         result.update(status='passed',finished_at=timestamp());save(run/'integration.json',result)
         # A failed run never touches this success pointer or previous artifacts.
         save(home/'integrations/latest-success.json',{'manifest':str(run/'integration.json'),'candidate':result['candidate'],'promoted':result['promoted']})
+        if build_pointer.exists():save(home/'build-results/latest-success.json',built)
         return result
     except BaseException as exc:
         result.update(status='failed',error=str(exc),finished_at=timestamp());save(run/'integration.json',result)

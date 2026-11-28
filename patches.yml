@@ -8,16 +8,90 @@
   },
   "distribution": {
     "id": "kibkib",
-    "revision": 0,
-    "channel": "baseline",
-    "update_policy": "official-baseline-unmodified",
-    "data_format_changes": false
+    "revision": 1,
+    "channel": "custom",
+    "update_policy": "disabled",
+    "data_format_changes": false,
+    "release_tag": "kibkib-v0.90.0-r1"
   },
-  "patches": [],
+  "patches": [
+    {
+      "id": "security-performance-info-period",
+      "enabled": false,
+      "status": "awaiting-input",
+      "source_branch": "feature/security-performance-info-period",
+      "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
+      "tip": null,
+      "commits": [],
+      "order": 10,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/security-performance-info-period.cs.md",
+      "notes": "Reserved for the patch supplied separately by the user; no implementation."
+    }
+  ],
   "gates": [
     {
+      "name": "source-publication-audit",
+      "argv": [
+        "{python}",
+        "{controller}/distribution/audit.py",
+        "--repo",
+        "{worktree}",
+        "--refs",
+        "HEAD"
+      ]
+    },
+    {
       "name": "full-build-and-tests",
-      "argv": ["{python}", "{controller}/distribution/build.py", "--home", "{home}", "--source", "{worktree}", "--distribution-manifest", "{manifest}"]
+      "argv": [
+        "{python}",
+        "{controller}/distribution/build.py",
+        "--home",
+        "{home}",
+        "--source",
+        "{worktree}",
+        "--distribution-manifest",
+        "{manifest}",
+        "--offline",
+        "--installer",
+        "--defer-success",
+        "--result-pointer",
+        "{run}/build-result.json"
+      ]
+    },
+    {
+      "name": "isolated-installer-and-runtime",
+      "argv": [
+        "{python}",
+        "{controller}/distribution/sandbox_validate.py",
+        "--home",
+        "{home}",
+        "--source",
+        "{worktree}",
+        "--build-pointer",
+        "{run}/build-result.json"
+      ]
+    }
+  ],
+  "distribution_patches": [
+    {
+      "id": "custom-identity",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/custom-distribution",
+      "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
+      "tip": "175bf3290a42a57657f1c78988b4bb73d77b5cda",
+      "commits": [
+        "a90905d2c3ddc5c1a346d4c4ce3e813aa78ac3c6",
+        "175bf3290a42a57657f1c78988b4bb73d77b5cda"
+      ],
+      "order": 10000,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "notes": "Distribution identity only; never include in functional upstream PRs."
     }
   ]
 }
