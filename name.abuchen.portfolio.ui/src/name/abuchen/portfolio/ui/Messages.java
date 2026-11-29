@@ -986,6 +986,8 @@ public class Messages extends NLS
     public static String LabelUser;
     public static String LabelUseSecurityCurrency;
     public static String LabelUsingDashboardDefaultReportingPeriod;
+    public static String LabelValuationAtEnd;
+    public static String LabelValuationAtStart;
     public static String LabelValueInboundDelivery;
     public static String LabelValueOutboundDelivery;
     public static String LabelVerticalSpacer;
@@ -1449,6 +1451,7 @@ public class Messages extends NLS
     public static String SecurityMenuTransfer;
     public static String SecurityMenuUpdateQuotes;
     public static String SecurityMenuUpdateQuotesMultipleSecurities;
+    public static String SecurityTabCalculationItems;
     public static String SecurityTabChart;
     public static String SecurityTabChart10Y;
     public static String SecurityTabChart10YToolTip;
