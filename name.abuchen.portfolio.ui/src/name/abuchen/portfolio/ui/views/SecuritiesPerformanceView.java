@@ -1974,7 +1974,7 @@ public class SecuritiesPerformanceView extends AbstractFinanceView implements Re
                 oldSelection.add(row.performanceRecord.getSecurity());
         }
 
-        reportingPeriodUpdated();
+        updatePerformanceModel();
         updateTitle(getDefaultTitle());
 
         List<RowElement> newSelection = ((List<?>) records.getInput()).stream() //
@@ -1987,6 +1987,20 @@ public class SecuritiesPerformanceView extends AbstractFinanceView implements Re
 
     @Override
     public void reportingPeriodUpdated()
+    {
+        var previousSelection = records.getStructuredSelection();
+        updatePerformanceModel();
+
+        // Equal rows can contain a new performance record without a selection event.
+        var selection = records.getStructuredSelection();
+        if (selection.equals(previousSelection) && selection.size() == 1
+                        && selection.getFirstElement() instanceof RowElement row && row.isRecord())
+        {
+            getInformationPane().ifPresent(pane -> pane.refreshInputForPage(row, CalculationLineItemPane.class));
+        }
+    }
+
+    private void updatePerformanceModel()
     {
         Client filteredClient = clientFilter.getSelectedFilter().filter(getClient());
         setToContext(UIConstants.Context.FILTERED_CLIENT, filteredClient);
