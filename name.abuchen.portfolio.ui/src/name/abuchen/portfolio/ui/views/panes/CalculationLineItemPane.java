@@ -56,7 +56,7 @@ public class CalculationLineItemPane implements InformationPanePage
     @Override
     public String getLabel()
     {
-        return Messages.SecurityTabTransactions;
+        return Messages.SecurityTabCalculationItems;
     }
 
     @Override
@@ -110,6 +110,12 @@ public class CalculationLineItemPane implements InformationPanePage
             @Override
             public String getText(Object e)
             {
+                if (e instanceof CalculationLineItem.ValuationAtStart)
+                    return Messages.LabelValuationAtStart;
+
+                if (e instanceof CalculationLineItem.ValuationAtEnd)
+                    return Messages.LabelValuationAtEnd;
+
                 return ((CalculationLineItem) e).getLabel();
             }
         });
