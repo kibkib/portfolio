@@ -195,7 +195,7 @@ Při novém stabilním upstreamu:
 Read-only kontrola vzdáleného forku nalezla jen tuto master větev. Žádný push
 ani vzdálená změna se neprovedly. Upstream push URL zůstává `no-push://upstream`.
 Navržené Actions jsou pouze `.yml.in` mimo `.github/workflows`; nebyly aktivovány.
-Přesný finální seznam referencí a výsledek kvalifikace jsou doplněny níže.
+Přesný finální seznam referencí a výsledek kvalifikace jsou níže.
 
 Známé meze: balíčky jsou nepodepsané; vlastní updater není aktivní. Ověřen je
 Windows x64 v Windows Sandbox (kernel 26100), ne GUI Linux/macOS. Runtime je
@@ -218,3 +218,92 @@ schválení. Používat explicitní refspecy, nikdy `--all`, `--mirror` nebo
 automatický force-push. Když přestavění patch fronty vytvoří non-fast-forward
 custom, běžný vzdálený push musí zastavit; zveřejnit nový neměnný verzační
 tag/větev nebo vyžádat výslovně schválenou změnu ref.
+
+## Dokončená izolovaná kvalifikace
+
+**Všechny tři gates prošly, lokální custom byl úspěšně povýšen.**
+Integrační záznam:
+`C:/Codex/PortfolioPerformance/integrations/899110a0461d49bea928fc6e14b39afd/integration.json`.
+Použitý controller commit: `9008fbcaf6b798fd0399856b9ec1071bac347878`;
+následující dokumentační commit nemění kvalifikovaný kód ani balíčky.
+Maven gate výslovně převzal výše uvedený úspěšný plný build; audit a izolované
+instalační/runtime testy proběhly znovu.
+
+Čistý Windows Sandbox měl vypnutou síť a clipboard, vstupy pouze pro čtení
+a oddělené mapování evidence. Žádná hostitelská instalace ani původní uživatelská
+portfolia se netestovala. Referenční oficiální installer byl připnutý SHA-256
+z první etapy. Finální guest `51f5ba88-a48d-4382-82f3-dd2c31619a80` splnil
+**39 kontrol**:
+
+- Instalace obou verzí do samostatných adresářů, vlastní HKCU verze a zástupce, zachování oficiální registrace.
+- Odmítnutí instalace Custom do oficiálního adresáře a zachování hashe původního launcheru.
+- Souběžný běh, skutečné JVM vlastnosti získané `jcmd`, vlastní release/updater/workspace a původní updater/workspace reference.
+- Odmítnutí odinstalace běžícího Custom, zachování jeho souborů a registrace.
+- Odinstalace oficiální verze při zachování Custom, následná opětovná instalace oficiální verze.
+- Odinstalace Custom po zavření aplikace: odstraněn launcher, klíč i vlastní zástupce; zachován workspace, testovací kopie a oficiální instalace.
+- Shoda snímků asociací `.xml`, `.portfolio`, `.settings`, XML/portfolio UserChoice, autostart položek a uživatelského prostředí/PATH před a po vlastních operacích.
+- Nezměněný vstupní veřejný fixture a skutečné spuštění launcheru rozbaleného ZIPu z `C:/Portable/portfolio-custom`, kontrola vlastního release a čisté ukončení.
+
+Snímky registru i úplné kontroly jsou v
+`distribution-work/stage2-sandbox/output/30418956a9d14bcdb977a66ce492395a`;
+kopie finálního verdiktu je také u balíčků v `sandbox-validation.json`.
+Minimální guest neměl načitatelný PowerShell Archive modul; rozbalování bylo
+opraveno na standardní .NET `ZipFile.ExtractToDirectory` a tento finální běh
+úspěšně dokončil i ZIP test. Prázdný Windows Run klíč není považován za novou
+autostart položku; skutečné hodnoty se dál porovnávají přísně.
+
+Skutečné GUI ověření přes Computer Use proběhlo nad **týmiž checksummovanými
+balíčky** v předchozích čistých guestech. Potvrdilo vlastní titulek/Welcome/About,
+Zulu 21.0.5+11-LTS a chybějící akci oficiální aktualizace v Help. Oficiální
+0.90.0 akci Check for Updates nadále má. Do obou aplikací se přes jejich file
+dialog otevřely oddělené kopie veřejného `client69.xml`, obě zobrazily majetek
+EUR 10.07. Info nabídka přihlášení poskytovatele kurzů byla odmítnuta, žádné
+přihlášení neproběhlo. Po zavření kopií měl každý Welcome pouze svůj nedávný
+soubor. Byly viditelné oba současně běžící programy.
+
+Původní GUI záznam:
+`distribution-work/stage2-sandbox/output/9ff29ec1ddbb4e4aa5c90d18d2b0f6c3/ui-proof.json`.
+Branding/About/updater byl znovu vizuálně potvrzen i v guestu následujícího běhu
+`2c30f8a6b4814b20b37c0683fd8a2b42`. Finální automatický běh po opravě čistě
+testovacího rozbalování zachoval tuto GUI evidenci s SHA-256/proveniencí,
+shodným candidate SHA a shodnými hashi obou balíčků i veřejného fixture;
+nevydává ji za další ručně opakované otevření portfolia ve finálním guestu.
+Všechny instalační, odinstalační a portable kontroly ve finálním guestu byly nové.
+
+Lokální anotovaný tag **kibkib-v0.90.0-r1** byl vytvořen až po úspěšné
+kvalifikaci, ukazuje na `adc0e076c94b0bef7547b03486a3f1596cf0f669`.
+Tag objekt: `dabae800fcffeddc103ce8b3b23c71daf9ca902d`. Jeho zpráva obsahuje
+piny vstupů, kvalifikace a artefaktů. Tag není kryptograficky podepsán ani
+zveřejněn. Původní custom SHA je zachován pod
+`refs/archive/custom/789cbb149c2d891d9c353dbac467a15f91e5890b`.
+`integrations/latest-success.json` i `build-results/latest-success.json` nyní
+odkazují na tento kvalifikovaný výsledek. Čtyři balíčky první etapy byly znovu
+ověřeny beze změny a všech 8 743 souborů aktivní cache stále odpovídá původnímu locku.
+Všech 11 pracovních stromů bylo zkontrolováno a zůstalo čistých.
+
+## Konkrétní plán zveřejnění – dosud neprovedený
+
+| Ref ve forku | Připravený commit |
+|---|---|
+| `upstream-baseline` | `789cbb149c2d891d9c353dbac467a15f91e5890b` |
+| `feature/distribution-infrastructure` | kvalifikovaný kód `9008fbcaf6b798fd0399856b9ec1071bac347878` a navazující finální dokumentační commit |
+| `feature/custom-distribution` | `dcd7607163d0f73d5ac8db2f33cdb46076e4ee87` |
+| `custom` | `adc0e076c94b0bef7547b03486a3f1596cf0f669` |
+| `refs/tags/kibkib-v0.90.0-r1` | anotovaný objekt `dabae800fcffeddc103ce8b3b23c71daf9ca902d`, peeled commit `adc0e076c94b0bef7547b03486a3f1596cf0f669` |
+
+Přesný tip infrastrukturní větve včetně této zprávy je po jejím commitu uložen
+ve strojovém plánu `C:/Codex/PortfolioPerformance/distribution-work/stage2-publication-plan.json`.
+Zpráva nemůže obsahovat SHA vlastního dokumentačního commitu. Plán uvádí všech
+pět explicitních refs a jejich úplné SHA. Master se neposouvá. Rezervovaná
+prázdná funkční větev zůstává zatím lokální; `upstream-pr/*` a `experimental/*`
+zůstávají pravidly pro budoucí práci, nevytvářejí se prázdné zástupné PR.
+
+Pro obnovu vlastních lokálních commitů je připraven přírůstkový Git bundle
+`C:/Codex/PortfolioPerformance/distribution-work/stage2-recovery/custom-local-branches.bundle`.
+Vyžaduje oficiální baseline commit 0.90.0, který uvádí `git bundle verify`;
+nenahrazuje úplný upstream clone ani Maven/p2 cache. Obsah a integrita bundle
+byly ověřeny příkazem Git. Přiložený manifest obsahuje SHA-256 a piny refs.
+Ve stejné složce jsou Git archivy vlastních zdrojů a řídicích souborů
+kvalifikovaného controlleru (`distribution`, `patches.yml`, `.gitignore`).
+Tyto zálohy a výstupy jsou mimo sledovaný Git obsah; původní cache archiv a
+toolchain archivy z první etapy je nutné uchovat spolu s nimi.
