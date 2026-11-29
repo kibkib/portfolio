@@ -20,7 +20,7 @@ panel a zachování výběru při model update. Původní kód: 2 failures, 0 er
 patch: 9 úspěšných případů v čistém cíleném Maven běhu. Plné testy všech modulů
 spouští stávající integrátor při kvalifikaci r2.
 
-Nezávislá lokální větev pro budoucí upstream PR vznikla z
-`upstream-pr/security-performance-info-period`, nikoli z custom.
+Nezávislá lokální větev `upstream-pr/security-performance-info-period` pro
+budoucí upstream PR vznikla z aktuálního upstream masteru, nikoli z custom.
 Žádný PR se zatím nevytváří ani nepublikuje. Výsledky master kompatibility,
 plného buildu a skutečného GUI porovnání r1/r2 budou v `STAGE3.cs.md`.

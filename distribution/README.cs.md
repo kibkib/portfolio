@@ -1,6 +1,7 @@
 # Vlastní distribuce PP – infrastruktura
 
-Výsledky: [první etapa](STAGE1.cs.md), [druhá etapa](STAGE2.cs.md).
+Výsledky: [první etapa](STAGE1.cs.md), [druhá etapa](STAGE2.cs.md),
+[třetí etapa](STAGE3.cs.md).
 
 Řídicí větev: `feature/distribution-infrastructure`. Výpočty, importéry a uživatelský
 datový formát se nemění. `patches.yml` odděluje `distribution_patches` od funkčních
