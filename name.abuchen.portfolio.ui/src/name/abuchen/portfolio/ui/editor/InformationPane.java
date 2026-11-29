@@ -224,6 +224,21 @@ public class InformationPane
         area.layout();
     }
 
+    /**
+     * Replaces the input for an unchanged selection and refreshes only the
+     * specified page if it is currently displayed. Other pages receive the new
+     * input when selected.
+     */
+    public void refreshInputForPage(Object input, Class<? extends InformationPanePage> pageType)
+    {
+        currentInput = input;
+
+        InformationPanePage page = (InformationPanePage) pagebook.getPage()
+                        .getData(InformationPanePage.class.getName());
+        if (pageType.isInstance(page))
+            setInput(input);
+    }
+
     /* package */ void onRecalculationNeeded()
     {
         setLabelText();
