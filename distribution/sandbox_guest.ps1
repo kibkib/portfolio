@@ -26,11 +26,12 @@ function AssociationSnapshot {
     return ($data | ConvertTo-Json -Compress)
 }
 function StartPP([string]$exe,[string]$name) {
-    $p=Start-Process -FilePath $exe -ArgumentList '-nl en -nosplash -consoleLog' -PassThru -RedirectStandardOutput "$out/$name.stdout.log" -RedirectStandardError "$out/$name.stderr.log"
+    $p=Start-Process -FilePath $exe -ArgumentList '-nl en -nosplash' -PassThru -RedirectStandardOutput "$out/$name.stdout.log" -RedirectStandardError "$out/$name.stderr.log"
+    $expectedTitle=if($name -eq 'official'){'Portfolio Performance'}else{'Portfolio Performance Custom'}
     for ($i=0;$i -lt 90;$i++) {
         Start-Sleep -Seconds 1;$p.Refresh()
         if ($p.HasExited) { throw "$name exited before showing its main window" }
-        if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle.Length -gt 0) { return $p }
+        if ($p.MainWindowHandle -ne 0 -and $p.MainWindowTitle.Contains($expectedTitle)) { return $p }
     }
     throw "$name main window did not appear"
 }
