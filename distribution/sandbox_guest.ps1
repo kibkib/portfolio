@@ -129,7 +129,9 @@ try {
     Check 'custom-uninstall-shared-settings-unchanged' ($afterUninstall -eq $beforeUninstall)
     Check 'shared-settings-still-unchanged' ($afterUninstall -eq $associations)
     Check 'source-fixture-untouched' ((Get-FileHash "$($cfg.input)/sample.xml").Hash -eq $sampleHash)
-    Expand-Archive -LiteralPath "$($cfg.input)/custom.zip" -DestinationPath 'C:\Portable'
+    # The minimal Sandbox image may omit the PowerShell Archive module.
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [IO.Compression.ZipFile]::ExtractToDirectory("$($cfg.input)/custom.zip",'C:\Portable')
     $pp=StartPP 'C:\Portable\portfolio-custom\PortfolioPerformanceCustom.exe' 'portable'
     $portableProps=InspectJava $pp 'portable'
     Check 'portable-custom-runtime' ($portableProps.Contains("name.kibkib.portfolio.release=$($cfg.release)"))
