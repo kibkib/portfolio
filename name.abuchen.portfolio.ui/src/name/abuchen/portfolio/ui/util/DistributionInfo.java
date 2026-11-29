@@ -23,4 +23,10 @@ public final class DistributionInfo
     {
         return getRelease().isBlank() ? upstreamVersion : getRelease() + " (PP " + upstreamVersion + ")"; //$NON-NLS-1$ //$NON-NLS-2$
     }
+
+    public static String getWindowTitle()
+    {
+        String release = getRelease();
+        return release.isBlank() ? getApplicationName() : getApplicationName() + " | " + release; //$NON-NLS-1$
+    }
 }
