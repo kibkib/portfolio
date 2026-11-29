@@ -14,13 +14,17 @@ function RunInstaller([string]$path, [string]$arguments='/S') {
     return $p.ExitCode
 }
 function AssociationSnapshot {
-    $data = @{}
+    $data = [ordered]@{}
     foreach ($key in @('HKCU:\Software\Classes\.xml','HKCU:\Software\Classes\.portfolio','HKCU:\Software\Classes\.settings',
         'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.xml\UserChoice',
         'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.portfolio\UserChoice',
         'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run','HKCU:\Environment')) {
         if (Test-Path -LiteralPath $key) {
-            $data[$key] = (Get-ItemProperty -LiteralPath $key | Select-Object * -ExcludeProperty PSPath,PSParentPath,PSChildName,PSDrive,PSProvider | ConvertTo-Json -Compress)
+            $item=Get-ItemProperty -LiteralPath $key | Select-Object * -ExcludeProperty PSPath,PSParentPath,PSChildName,PSDrive,PSProvider
+            # Windows initializes an empty Run key on first desktop/app use.
+            # Compare actual autostart entries, not absent versus empty key.
+            if ($key.EndsWith('\Run') -and @($item.PSObject.Properties).Count -eq 0) { $data[$key]=$null }
+            else { $data[$key] = ($item | ConvertTo-Json -Compress) }
         } else { $data[$key] = $null }
     }
     return ($data | ConvertTo-Json -Compress)
@@ -60,12 +64,15 @@ try {
     Check 'official-executable' (Test-Path "$official/PortfolioPerformance.exe")
     $officialHash=(Get-FileHash -LiteralPath "$official/PortfolioPerformance.exe").Hash
     $associations=AssociationSnapshot
+    $associations | Set-Content "$out/shared-before-custom-install.json" -Encoding UTF8
     Check 'custom-install' ((RunInstaller "$($cfg.input)/custom-setup.exe") -eq 0)
     Check 'custom-executable' (Test-Path "$custom/PortfolioPerformanceCustom.exe")
     Check 'separate-install-dirs' ($official -ne $custom)
     Check 'custom-registry-version' ((Get-ItemProperty -LiteralPath $customReg).DisplayVersion -eq $cfg.release)
     Check 'official-registry-preserved' (Test-Path -LiteralPath $officialReg)
-    Check 'associations-and-shared-settings-unchanged' ((AssociationSnapshot) -eq $associations)
+    $afterInstall=AssociationSnapshot
+    $afterInstall | Set-Content "$out/shared-after-custom-install.json" -Encoding UTF8
+    Check 'associations-and-shared-settings-unchanged' ($afterInstall -eq $associations)
     $menu=[Environment]::GetFolderPath('Programs')
     Check 'official-shortcut' (Test-Path "$menu/Portfolio Performance/Portfolio Performance.lnk")
     Check 'custom-shortcut' (Test-Path "$menu/Portfolio Performance Custom/Portfolio Performance Custom.lnk")
@@ -108,6 +115,8 @@ try {
     Check 'custom-survives-official-uninstall' ((Test-Path "$custom/PortfolioPerformanceCustom.exe") -and (Test-Path $customReg))
     Check 'official-reinstall' ((RunInstaller "$($cfg.input)/official-setup.exe") -eq 0)
     ClosePP $cp
+    $beforeUninstall=AssociationSnapshot
+    $beforeUninstall | Set-Content "$out/shared-before-custom-uninstall.json" -Encoding UTF8
     Check 'custom-uninstall' ((RunInstaller "$custom/uninstall.exe" "/S _?=$custom") -eq 0)
     Check 'custom-uninstall-removed-key' (!(Test-Path $customReg))
     Check 'custom-uninstall-removed-executable' (!(Test-Path "$custom/PortfolioPerformanceCustom.exe"))
@@ -115,7 +124,10 @@ try {
     Check 'custom-workspace-retained' (Test-Path "$customWorkspace/.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs")
     Check 'portfolio-copy-retained' (Test-Path 'C:\TestData\custom-copy.xml')
     Check 'official-survives-custom-uninstall' ((Test-Path "$official/PortfolioPerformance.exe") -and (Test-Path $officialReg))
-    Check 'shared-settings-still-unchanged' ((AssociationSnapshot) -eq $associations)
+    $afterUninstall=AssociationSnapshot
+    $afterUninstall | Set-Content "$out/shared-after-custom-uninstall.json" -Encoding UTF8
+    Check 'custom-uninstall-shared-settings-unchanged' ($afterUninstall -eq $beforeUninstall)
+    Check 'shared-settings-still-unchanged' ($afterUninstall -eq $associations)
     Check 'source-fixture-untouched' ((Get-FileHash "$($cfg.input)/sample.xml").Hash -eq $sampleHash)
     Expand-Archive -LiteralPath "$($cfg.input)/custom.zip" -DestinationPath 'C:\Portable'
     $pp=StartPP 'C:\Portable\portfolio-custom\PortfolioPerformanceCustom.exe' 'portable'
