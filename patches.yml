@@ -8,11 +8,11 @@
   },
   "distribution": {
     "id": "kibkib",
-    "revision": 1,
+    "revision": 2,
     "channel": "custom",
     "update_policy": "disabled",
     "data_format_changes": false,
-    "release_tag": "kibkib-v0.90.0-r1",
+    "release_tag": "kibkib-v0.90.0-r2",
     "official_control": {
       "build_id": "upstream-0.90.0-20261128T192219Z",
       "commit": "789cbb149c2d891d9c353dbac467a15f91e5890b",
@@ -22,18 +22,21 @@
   "patches": [
     {
       "id": "security-performance-info-period",
-      "enabled": false,
-      "status": "awaiting-input",
+      "enabled": true,
+      "status": "reviewed",
       "source_branch": "feature/security-performance-info-period",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": null,
-      "commits": [],
+      "tip": "f3833f15447dd0b8ad5434a1c3c48efafa8aaf8b",
+      "commits": [
+        "f3833f15447dd0b8ad5434a1c3c48efafa8aaf8b"
+      ],
       "order": 10,
       "depends_on": [],
       "conflicts_with": [],
       "upstream_pr": null,
       "test_plan": "distribution/patches/security-performance-info-period.cs.md",
-      "notes": "Reserved for the patch supplied separately by the user; no implementation."
+      "notes": "User-supplied implementation, only blank context adjusted for 0.90.0. Nine targeted regressions: original code 2 failures, patched clean build 9 passed. Independent of distribution changes.",
+      "source_patch_sha256": "0eb0cd944ffffeb580ec1524ac3e8dba92f156eb790ff9049b77197eb33884e8"
     }
   ],
   "gates": [
@@ -89,11 +92,12 @@
       "status": "reviewed",
       "source_branch": "feature/custom-distribution",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "dcd7607163d0f73d5ac8db2f33cdb46076e4ee87",
+      "tip": "998d3fcd3803c3ceeec1ab6fd648275cc468e7e1",
       "commits": [
         "a90905d2c3ddc5c1a346d4c4ce3e813aa78ac3c6",
         "175bf3290a42a57657f1c78988b4bb73d77b5cda",
-        "dcd7607163d0f73d5ac8db2f33cdb46076e4ee87"
+        "dcd7607163d0f73d5ac8db2f33cdb46076e4ee87",
+        "998d3fcd3803c3ceeec1ab6fd648275cc468e7e1"
       ],
       "order": 10000,
       "depends_on": [],
