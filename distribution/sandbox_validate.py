@@ -57,6 +57,14 @@ def validate(home,source,build_pointer):
                 sandbox_id=str(uuid.UUID(ids[0]));break
             time.sleep(1)
         if not sandbox_id:raise Failure('Windows Sandbox did not start')
+    # The VM appears in `list` before its interactive logon session is ready.
+    for _ in range(120):
+        try:
+            probe=subprocess.run([wsb,'exec','--id',sandbox_id,'--run-as','ExistingLogin','--command','whoami.exe','--raw'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,timeout=10,creationflags=subprocess.CREATE_NO_WINDOW)
+            if probe.returncode==0:break
+        except subprocess.TimeoutExpired:pass
+        time.sleep(1)
+    else:raise Failure('Windows Sandbox interactive session did not become ready')
     command=f'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\\Inputs\\{runid}\\guest.ps1" -Config "C:\\Inputs\\{runid}\\config.json"'
     save(out/'host.json',{'candidate':built['source_sha'],'build_result':str(resultpath),'sandbox_id':sandbox_id,'started_at':timestamp(),'ui_proof_path':str(out/'ui-proof.json')})
     print('SANDBOX_EVIDENCE',out,flush=True)
