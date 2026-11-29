@@ -84,7 +84,10 @@ try {
     foreach ($entry in @(@{path=$officialWorkspace;value='official-fixture'},@{path=$customWorkspace;value='custom-fixture'})) {
         $prefs="$($entry.path)\.metadata\.plugins\org.eclipse.core.runtime\.settings"
         New-Item -ItemType Directory -Path $prefs -Force | Out-Null
-        [IO.File]::WriteAllText("$prefs/name.abuchen.portfolio.ui.prefs","eclipse.preferences.version=1`ndistribution.isolation.sentinel=$($entry.value)`n")
+        $file="$prefs/name.abuchen.portfolio.ui.prefs"
+        $existing=if(Test-Path -LiteralPath $file){Get-Content -LiteralPath $file -Raw}else{"eclipse.preferences.version=1`n"}
+        $existing=$existing -replace '(?m)^distribution\.isolation\.sentinel=.*\r?\n?', ''
+        [IO.File]::WriteAllText($file,$existing.TrimEnd()+"`ndistribution.isolation.sentinel=$($entry.value)`n")
     }
     New-Item -ItemType Directory -Path 'C:\TestData' -Force | Out-Null
     Copy-Item -LiteralPath "$($cfg.input)/sample.xml" -Destination 'C:\TestData\custom-copy.xml'
@@ -100,7 +103,7 @@ try {
     Check 'official-updater-unmodified' (!$officialProps.Contains('name.abuchen.portfolio.in-app-update=disable'))
     Check 'custom-runtime-workspace' ($customProps -match 'osgi.instance.area=.*PortfolioPerformanceCustom')
     Check 'official-runtime-workspace' (($officialProps -match 'osgi.instance.area=.*PortfolioPerformance/') -or ($officialProps -match 'osgi.instance.area=.*PortfolioPerformance\\'))
-    Check 'custom-title' ($cp.MainWindowTitle.Contains('Portfolio Performance Custom'))
+    Check 'custom-title' ($cp.MainWindowTitle.Contains('Portfolio Performance Custom') -and $cp.MainWindowTitle.Contains($cfg.release))
     Check 'running-custom-uninstall-refused' ((RunInstaller "$custom/uninstall.exe" "/S _?=$custom") -ne 0)
     Check 'running-custom-remains-installed' ((Test-Path "$custom/PortfolioPerformanceCustom.exe") -and (Test-Path $customReg))
     Check 'separate-preferences' ((Get-Content "$customWorkspace/.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs" -Raw).Contains('custom-fixture'))
