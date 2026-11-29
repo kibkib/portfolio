@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "kibkib.pp.custom",
   "name": "Portfolio Performance Custom",
-  "release": "kibkib-v0.90.0-r1",
+  "release": "kibkib-v0.90.0-r2",
   "upstream_version": "0.90.0",
   "launcher": "PortfolioPerformanceCustom",
   "windows_folder": "PortfolioPerformanceCustom",
