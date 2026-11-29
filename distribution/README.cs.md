@@ -1,8 +1,8 @@
 # Vlastní distribuce PP – infrastruktura
 
-Řídicí větev: `feature/distribution-infrastructure`. Původní aplikace, její výpočty,
-importéry a uživatelský datový formát se v této etapě nemění. `patches.yml` má
-prázdný seznam funkčních patchů. Soubory `actions/*.yml.in` jsou neaktivní návrhy,
+Řídicí větev: `feature/distribution-infrastructure`. Výpočty, importéry a uživatelský
+datový formát se nemění. `patches.yml` odděluje `distribution_patches` od funkčních
+`patches`; plánovaný funkční patch je vypnutý a čeká na předání. Soubory `actions/*.yml.in` jsou neaktivní návrhy,
 nikoli nainstalovaná GitHub Actions workflow.
 
 ## Výchozí stav a větve
@@ -20,6 +20,7 @@ Commit: `789cbb149c2d891d9c353dbac467a15f91e5890b`.
 | `experimental/<id>` | Nehotové pokusy. Integrátor je přímo nepřijme; po kontrole převést na feature větev. |
 | `custom` | Odvozený lokální výsledek vybraných patchů po úspěšných testech. Není vývojovým základem feature větví. |
 | `feature/distribution-infrastructure` | Řídicí nástroje a dokumentace tohoto forku; nejsou přimíchány do samostatných funkčních PR. |
+| `feature/custom-distribution` | Oddělená distribuční identita, launcher, workspace a installer; základ je čistý tag 0.90.0. |
 
 `origin` je `https://github.com/kibkib/portfolio.git`; `upstream` je originál PP.
 Upstream push URL je lokálně `no-push://upstream`. Žádný zdejší skript nevolá
@@ -36,8 +37,16 @@ Z aktuálního adresáře controlleru, za HOME dosadit celý kořen workspace:
 
 ```powershell
 python distribution/bootstrap_tools.py --home C:/Codex/PortfolioPerformance
-python distribution/build.py --home C:/Codex/PortfolioPerformance --source C:/Codex/PortfolioPerformance/portfolio --installer
+python distribution/integrate.py --home C:/Codex/PortfolioPerformance
+python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute
+# Teprve požadované lokální povýšení po všech gates:
+python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute --promote
 ```
+
+Aktuální výchozí manifest vytváří Custom. Pro opakování oficiální reference
+z první etapy předat `build.py` explicitně její archivovaný baseline manifest:
+`--distribution-manifest C:/Codex/PortfolioPerformance/build-results/789cbb149c2d-0ef84a33ae6843098732ba011c9aa282/patches.yml`.
+Zdroj pak zůstává `C:/Codex/PortfolioPerformance/portfolio` na oficiálním tagu.
 
 `toolchains.lock.json` připíná konkrétní JDK 21, Maven 3.9.16, NSIS a plugin.
 Nástroje se rozbalují pouze do `HOME/toolchains`, bez systémové instalace.
@@ -66,7 +75,7 @@ nedeterministická metadata.
 ```powershell
 # Až po dokončení online buildu, bez souběžného zápisu do cache:
 python distribution/cache_lock.py --repository C:/Codex/PortfolioPerformance/build-cache/m2 --lock C:/Codex/PortfolioPerformance/build-cache/baseline-0.90.0.lock.json
-python distribution/build.py --home C:/Codex/PortfolioPerformance --source C:/Codex/PortfolioPerformance/portfolio --offline --cache-lock C:/Codex/PortfolioPerformance/build-cache/baseline-0.90.0.lock.json --installer
+python distribution/build.py --home C:/Codex/PortfolioPerformance --source C:/Codex/PortfolioPerformance/portfolio --distribution-manifest C:/Codex/PortfolioPerformance/build-results/789cbb149c2d-0ef84a33ae6843098732ba011c9aa282/patches.yml --offline --cache-lock C:/Codex/PortfolioPerformance/build-cache/baseline-0.90.0.lock.json --installer
 ```
 
 Před uzamčeným během se porovnají součty všech obsahových souborů cache;
@@ -97,6 +106,13 @@ Po posunu feature větve se musí znovu schválit piny. Zakázány jsou merge co
 neúplné výběry historie, opakované commity, chybějící závislosti a cykly.
 Závislost není automaticky zapnuta. Odebrání patche znamená nový build z baseline,
 nikoli revert na dlouhé custom historii.
+
+Distribuční položky mají stejnou evidenci v `distribution_patches`. Integrátor
+vždy zařadí funkční patche před distribuční vrstvu; funkční patch nesmí záviset
+na brandingu. `distribution.official_control` připíná kontrolní oficiální build,
+jeho commit a hash instalátoru pro souběžné testy. Při nové baseline nejdřív
+sestavit nový oficiální kontrolní build a aktualizovat tento pin. Source audit
+používá `{baseline}`, takže kontroluje vlastní změny proti skutečně vybrané verzi.
 
 ```powershell
 # Pouze validace a plán, žádné změny větví ani build:
@@ -142,26 +158,67 @@ ručně schvalovaný krok. Žádný skript zde tento krok neprovádí.
 
 ## Verze, aktualizace a identita vlastního produktu
 
-Oficiální tagy se nepřejmenovávají a nepoužívají pro vlastní commity. Budoucí
-vlastní Release: `kibkib-v0.90.0-r1`, později `kibkib-v0.90.0-r2` atd.; revision
+Oficiální tagy se nepřejmenovávají a nepoužívají pro vlastní commity. Vlastní
+Release: `kibkib-v0.90.0-r1`, později `kibkib-v0.90.0-r2` atd.; revision
 se váže na hash registry, integrační SHA a build manifest. Maven/OSGi číslování
 upstreamu není nutné plošně měnit kvůli názvu vlastního distribučního souboru.
 
 Oficiální 0.90.0 již podporuje JVM vlastnost
-`-Dname.abuchen.portfolio.in-app-update=disable` v `UpdateHelper`. Pro budoucí
-custom balíček ji přidat do `PortfolioPerformance.ini` **za `-vmargs`** a ve
-výstupní kontrole ji vyžadovat. Přidat vlastní instalační adresář, HKCU uninstall
-klíč, zástupce, název ZIP a pracovní workspace. To jsou distribuční metadata,
+`-Dname.abuchen.portfolio.in-app-update=disable` v `UpdateHelper`. Custom ji má
+v `PortfolioPerformanceCustom.ini` **za `-vmargs`** a build ji kontroluje.
+`portfolio-product/custom-distribution.json` eviduje vlastní instalační adresář,
+HKCU uninstall klíč, launcher, ZIP root a pracovní workspace. To jsou distribuční metadata,
 nikoli změna XML/protobuf uživatelských souborů. Uživatel musí otevření a uložení
 portfolia provádět vědomě; instalační infrastruktura soubory dat nemigruje.
 
-Referenční sestavení v této etapě zůstává oficiální a tento overlay se na ně
+Referenční sestavení zůstává oficiální a distribuční vrstva se na ně
 neaplikuje. Neupravený baseline installer by při spuštění sdílel identitu
 oficiálního PP: sestavit a ověřit artefakt, **neinstalovat jej přes existující PP**.
 Automatickou aktualizaci vlastní aplikace zatím nahrazuje ruční instalace
 schváleného dalšího vlastního balíčku; nepoužívat oficiální update feed.
-Dokud nebude samostatná instalační identita implementována a zkontrolována,
-build skript odmítá `--installer` pro jiný než referenční baseline kanál.
+Custom používá `%LOCALAPPDATA%/Programs/PortfolioPerformanceCustom`, vlastní
+uninstall klíč a Start menu. Workspace je `%LOCALAPPDATA%/PortfolioPerformanceCustom/workspace`.
+Installer odmítá oficiální či cizí neprázdný adresář a změny za běhu Custom.
+Souborové/protokolové asociace, PATH ani automatické spouštění neregistruje.
+Globální nastavení a OAuth úložiště zůstávají v odděleném workspace. Výchozí
+klientské settings jsou také oddělené; při výslovném zapnutí ukládání settings
+vedle stejného portfolia by oba programy používaly stejný kompatibilní soubor.
+Oficiální workspace se automaticky nekopíruje. REST/MCP je ve výchozím stavu
+vypnuté; při ručním zapnutí v obou aplikacích zvolit různé porty.
+
+## Izolovaná kvalifikace a opakování neúspěšné brány
+
+Gates: source audit → plný Maven build/testy + ZIP/installer → Windows Sandbox.
+`build.py` pro Custom nepřesouvá poslední úspěšný výsledek; udělá to integrátor
+až po všech gates. Vyžaduje dostupný Windows Sandbox a interaktivní desktop.
+Nový guest má vypnutou síť a clipboard, vstupy pouze pro čtení a oddělený výstup.
+Existující Sandbox se použije jen při výslovném zadání vlastního testovacího ID
+v `PP_TEST_SANDBOX_ID`; jinak se cizí běžící instance odmítne.
+
+Gate po spuštění obou aplikací zapíše `runtime.json` a čeká na GUI ověření:
+název/verze v Welcome a About, nepřítomnost oficiálního updateru, otevření veřejné
+testovací kopie portfolia a souběžný běh. Teprve po skutečném ověření zapsat
+`ui-proof.json` do vypsaného evidence adresáře se správným candidate SHA a
+`status: passed`; záznam doplnit konkrétními pozorováními. Poté automatický test
+ověří odinstalace, zachování druhé instalace/workspace a spuštění přenosného ZIPu.
+Bez GUI potvrzení gate skončí timeoutem a custom se neposune.
+
+Po chybě kvalifikačního harnessu lze opakovat gates s
+`--execute --reuse-build-result <cesta-k-úspěšnému-result.json>`.
+Převzetí Maven fáze vyžaduje shodný commit/tree, registry, toolchain lock, build
+runner a všechny kontrolní součty hotových artefaktů. Ostatní gates běží znovu.
+Změna zdrojů či neúspěšné testy vyžadují nové plné sestavení. Staré logy a
+artefakty zůstanou zachovány a nové ověření má vlastní integrační adresář.
+
+Pokud skončí až následné balení (např. nedostatkem místa), lze zavolat stejný
+`build.py` s `--resume-maven <původní-result.json>` a původním `--source`.
+Musí souhlasit Git commit/tree, registry, toolchain, původní runner snapshot,
+plný úspěšný Maven log a všechny aktuální test reporty. Neúspěšné testy nelze
+převzít. Před balením se každý soubor rozbaleného Windows produktu porovná s ZIPem.
+Vznikne nový výsledek s odkazem na převzatou Maven fázi; původní záznam se nemění.
+Plný šestiplatformový build požaduje alespoň 8 GiB volného místa, samostatné
+dokončení balení 1 GiB a Sandbox 2 GiB. Pro více souběžně uchovávaných pracovních
+výstupů rezervovat více místa; hotové balíčky jsou oddělené od generovaných target.
 
 ## Budoucí Actions – zatím neaktivní
 

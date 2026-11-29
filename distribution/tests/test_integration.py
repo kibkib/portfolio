@@ -4,6 +4,7 @@ sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 from common import Failure,digest,git,plan,read,save
 from integrate import execute,reusable_build
 from audit import audit
+from build import test_results,verified_maven_witness
 
 class IntegrationTests(unittest.TestCase):
     def setUp(self):
@@ -125,5 +126,27 @@ class IntegrationTests(unittest.TestCase):
                 with self.assertRaises(Failure):reusable_build(path,self.root,self.base,tree,manifest,controller)
         save(path,record);(out/'custom.zip').write_bytes(b'modified')
         with self.assertRaises(Failure):reusable_build(path,self.root,self.base,tree,manifest,controller)
+    def test_packaging_resume_rejects_failed_or_changed_maven_evidence(self):
+        controller=pathlib.Path(__file__).resolve().parents[2]
+        out=self.root/'build-results/witness';(out/'runner').mkdir(parents=True)
+        runner=out/'runner/build.py';runner.write_bytes(b'reviewed Maven runner fixture')
+        log=out/'maven.log';log.write_text('[INFO] BUILD SUCCESS\n',encoding='utf-8')
+        reports=self.repo/'module/target/surefire-reports';reports.mkdir(parents=True)
+        xml=reports/'TEST-fixture.xml';xml.write_text('<testsuite tests="1" failures="0" errors="0" skipped="0"/>')
+        manifest=self.root/'patches.yml';save(manifest,self.manifest)
+        tools=controller/'distribution/toolchains.lock.json'
+        record={'status':'failed','maven_returncode':0,'source_sha':self.base,'source_tree':git(self.repo,'rev-parse','HEAD^{tree}'),
+                'tests':test_results(self.repo),'distribution_manifest_sha256':digest(manifest),'toolchain_lock_sha256':digest(tools),
+                'build_runner_sha256':digest(runner),'command':['mvn','clean','verify','-Ppackage-distro']}
+        path=out/'result.json';save(path,record)
+        self.assertEqual(verified_maven_witness(path,self.repo,manifest,tools)['maven_returncode'],0)
+        for key,value in [('maven_returncode',1),('source_sha','0'*40),('source_tree','0'*40),('distribution_manifest_sha256','changed'),('toolchain_lock_sha256','changed')]:
+            with self.subTest(key=key):
+                save(path,{**record,key:value})
+                with self.assertRaises(Failure):verified_maven_witness(path,self.repo,manifest,tools)
+        save(path,{**record,'command':record['command']+['-DskipTests']})
+        with self.assertRaises(Failure):verified_maven_witness(path,self.repo,manifest,tools)
+        save(path,record);xml.write_text('<testsuite tests="2" failures="0" errors="0" skipped="0"/>')
+        with self.assertRaises(Failure):verified_maven_witness(path,self.repo,manifest,tools)
 
 if __name__=='__main__':unittest.main()

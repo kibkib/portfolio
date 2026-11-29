@@ -4,7 +4,7 @@ Outputs are immutable per run. latest-success.json changes only after successful
 tests and runtime inspection. No installed PP or portfolio data is opened.
 """
 from __future__ import annotations
-import argparse,datetime as dt,json,os,pathlib,shutil,subprocess,sys,uuid,xml.etree.ElementTree as ET,zipfile
+import argparse,datetime as dt,hashlib,json,os,pathlib,shutil,subprocess,sys,uuid,xml.etree.ElementTree as ET,zipfile
 from contextlib import contextmanager
 from common import Failure,commit_epoch,digest,ensure_clean,git,read,save,timestamp
 
@@ -62,9 +62,23 @@ def test_results(source):
             suites.append({'file':str(p.relative_to(source)),'tests':int(suite.get('tests',0)),'failures':int(suite.get('failures',0)),'errors':int(suite.get('errors',0)),'skipped':int(suite.get('skipped',0))})
     return {'suites':suites,**{k:sum(s[k] for s in suites) for k in ['tests','failures','errors','skipped']}}
 
-def run(source,home,offline=False,installer=False,distribution_manifest=None,cache_lock=None,defer_success=False,result_pointer=None):
+def verified_maven_witness(path,source,manifest_file,tool_lock):
+    path=pathlib.Path(path).resolve();source=pathlib.Path(source).resolve();b=read(path)
+    if b.get('maven_returncode')!=0 or not b.get('tests',{}).get('tests') or b['tests']['failures'] or b['tests']['errors']:raise Failure('Only a completed successful full Maven/test phase can be resumed')
+    if b['source_sha']!=git(source,'rev-parse','HEAD') or b['source_tree']!=git(source,'rev-parse','HEAD^{tree}'):raise Failure('Maven witness source changed')
+    if b['distribution_manifest_sha256']!=digest(manifest_file) or b['toolchain_lock_sha256']!=digest(tool_lock):raise Failure('Maven witness manifest/toolchain changed')
+    if digest(path.parent/'runner/build.py')!=b['build_runner_sha256']:raise Failure('Original Maven runner snapshot changed')
+    if not {'clean','verify','-Ppackage-distro'}<=set(b['command']) or any('skipTests' in a or 'maven.test.skip' in a or 'local-dev' in a for a in b['command']):raise Failure('Maven witness was not a full distribution verification')
+    if '[INFO] BUILD SUCCESS' not in (path.parent/'maven.log').read_text(encoding='utf-8',errors='replace'):raise Failure('Successful Maven log is missing')
+    if test_results(source)!=b['tests']:raise Failure('Maven test reports changed or were removed')
+    return b
+
+def run(source,home,offline=False,installer=False,distribution_manifest=None,cache_lock=None,defer_success=False,result_pointer=None,resume_maven=None):
     source=pathlib.Path(source).resolve();home=pathlib.Path(home).resolve()
     if not source.is_relative_to(home):raise Failure('Source checkout must be inside the designated workspace home')
+    if resume_maven and not pathlib.Path(resume_maven).resolve().is_relative_to(home/'build-results'):raise Failure('Maven witness must be inside the workspace build results')
+    minimum=(1 if resume_maven else 8)*1024**3
+    if shutil.disk_usage(home).free<minimum:raise Failure(f'Insufficient free space: require {minimum//1024**3} GiB for this build phase')
     ensure_clean(source)
     if cache_lock:
         if not offline:raise Failure('A locked cache build must run --offline')
@@ -106,8 +120,16 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
         result['dependency_cache_lock_sha256']=digest(out/'dependency-cache.lock.json')
     save(out/'result.json',result);print('BUILD_DIRECTORY',out,flush=True)
     try:
-        with (out/'maven.log').open('w',encoding='utf-8') as log:
-            code=subprocess.run(cmd,cwd=source,env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0).returncode
+        if resume_maven:
+            witness=verified_maven_witness(resume_maven,source,out/'patches.yml',pathlib.Path(__file__).with_name('toolchains.lock.json'))
+            result['maven_reused_from']=str(pathlib.Path(resume_maven).resolve())
+            result['maven_runner_sha256']=witness['build_runner_sha256'];result['command']=witness['command']
+            shutil.copy2(pathlib.Path(resume_maven).parent/'maven.log',out/'maven.log')
+            shutil.copytree(pathlib.Path(resume_maven).parent/'runner',out/'maven-runner')
+            code=0
+        else:
+            with (out/'maven.log').open('w',encoding='utf-8') as log:
+                code=subprocess.run(cmd,cwd=source,env=env,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0).returncode
         result['maven_returncode']=code
         with zipfile.ZipFile(out/'test-reports.zip','w',zipfile.ZIP_DEFLATED) as reports:
             for p in source.glob('*/target/surefire-reports/*'):
@@ -120,6 +142,7 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
         products=source/'portfolio-product/target/products'
         zips=list(products.glob('PortfolioPerformance-distro-*-win32.win32.x86_64.zip'))
         if len(zips)!=1:raise Failure('Expected one Windows x64 distro ZIP with runtime')
+        result['maven_product_zip_sha256']=digest(zips[0])
         with zipfile.ZipFile(zips[0]) as z:
             runtime_files=[n for n in z.namelist() if n.endswith('/bin/javaw.exe')]
             if not runtime_files:raise Failure('Packaged Java runtime not found in ZIP')
@@ -141,6 +164,13 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
         java=runtime_root/runtime_files[0].replace('javaw.exe','java.exe')
         if not java.is_file():raise Failure('Packaged Java executable is missing from the unpacked product')
         with short_path(runtime_root) as directory:
+            if resume_maven:
+                with zipfile.ZipFile(zips[0]) as z:
+                    for entry in z.infolist():
+                        if not entry.is_dir():
+                            actual=directory/pathlib.PurePosixPath(entry.filename)
+                            if not actual.is_file() or digest(actual)!=hashlib.sha256(z.read(entry.filename)).hexdigest():raise Failure('Unpacked Maven product differs from its verified ZIP: '+entry.filename)
+                result['resumed_product_matches_zip']=True
             result['bundled_java_version']=subprocess.check_output([str(directory/java.relative_to(runtime_root)),'-version'],stderr=subprocess.STDOUT,text=True,creationflags=subprocess.CREATE_NO_WINDOW)
         selected=[zips[0]]
         if installer:
@@ -161,6 +191,6 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
         raise
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--home',type=pathlib.Path,required=True);p.add_argument('--source',type=pathlib.Path,required=True);p.add_argument('--offline',action='store_true');p.add_argument('--installer',action='store_true');p.add_argument('--distribution-manifest',type=pathlib.Path);p.add_argument('--cache-lock',type=pathlib.Path);p.add_argument('--defer-success',action='store_true');p.add_argument('--result-pointer',type=pathlib.Path);args=p.parse_args()
-    try:run(args.source,args.home,args.offline,args.installer,args.distribution_manifest,args.cache_lock,args.defer_success,args.result_pointer)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--home',type=pathlib.Path,required=True);p.add_argument('--source',type=pathlib.Path,required=True);p.add_argument('--offline',action='store_true');p.add_argument('--installer',action='store_true');p.add_argument('--distribution-manifest',type=pathlib.Path);p.add_argument('--cache-lock',type=pathlib.Path);p.add_argument('--defer-success',action='store_true');p.add_argument('--result-pointer',type=pathlib.Path);p.add_argument('--resume-maven',type=pathlib.Path);args=p.parse_args()
+    try:run(args.source,args.home,args.offline,args.installer,args.distribution_manifest,args.cache_lock,args.defer_success,args.result_pointer,args.resume_maven)
     except Failure as exc:print(str(exc),file=sys.stderr);sys.exit(1)

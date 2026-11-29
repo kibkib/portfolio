@@ -13,6 +13,7 @@ def validate(home,source,build_pointer):
     if not resultpath.is_relative_to(home/'build-results'):raise Failure('Build result is outside this workspace')
     built=read(resultpath)
     if built['status']!='passed' or not built.get('custom_identity'):raise Failure('Successful Custom build required')
+    if shutil.disk_usage(home).free<2*1024**3:raise Failure('At least 2 GiB of free disk space is required for isolated validation')
     registry=read(resultpath.parent/'patches.yml')
     control=registry['distribution']['official_control']
     baseline=(home/'build-results'/control['build_id']).resolve()
