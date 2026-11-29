@@ -1,8 +1,8 @@
 """Regression checks of integration isolation/promotion; synthetic Git data only."""
 import copy,json,os,pathlib,shutil,stat,sys,tempfile,unittest
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
-from common import Failure,git,plan,read,save
-from integrate import execute
+from common import Failure,digest,git,plan,read,save
+from integrate import execute,reusable_build
 from audit import audit
 
 class IntegrationTests(unittest.TestCase):
@@ -105,5 +105,25 @@ class IntegrationTests(unittest.TestCase):
             with self.subTest(id=id):
                 patch=self.patch(id,file,text)
                 with self.assertRaises(Failure):audit(self.repo,patch['source_branch'],self.base)
+    def test_build_reuse_requires_exact_inputs_and_unchanged_artifacts(self):
+        controller=pathlib.Path(__file__).resolve().parents[2]
+        out=self.root/'build-results/verified';out.mkdir(parents=True)
+        manifest=self.root/'patches.yml';save(manifest,self.manifest)
+        artifacts=[]
+        for name in ['custom.zip','custom-setup.exe']:
+            p=out/name;p.write_bytes(b'verified fixture')
+            artifacts.append({'file':name,'sha256':digest(p)})
+        tree=git(self.repo,'rev-parse','HEAD^{tree}')
+        record={'status':'passed','maven_returncode':0,'source_sha':self.base,'source_tree':tree,
+                'distribution_manifest_sha256':digest(manifest),'toolchain_lock_sha256':digest(controller/'distribution/toolchains.lock.json'),
+                'build_runner_sha256':digest(controller/'distribution/build.py'),'tests':{'tests':1,'failures':0,'errors':0},'artifacts':artifacts}
+        path=out/'result.json';save(path,record)
+        self.assertEqual(reusable_build(path,self.root,self.base,tree,manifest,controller)['source_sha'],self.base)
+        for key in ['source_sha','source_tree','distribution_manifest_sha256','toolchain_lock_sha256','build_runner_sha256']:
+            with self.subTest(key=key):
+                wrong={**record,key:'0'*40};save(path,wrong)
+                with self.assertRaises(Failure):reusable_build(path,self.root,self.base,tree,manifest,controller)
+        save(path,record);(out/'custom.zip').write_bytes(b'modified')
+        with self.assertRaises(Failure):reusable_build(path,self.root,self.base,tree,manifest,controller)
 
 if __name__=='__main__':unittest.main()

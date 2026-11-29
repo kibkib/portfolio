@@ -13,9 +13,14 @@ def validate(home,source,build_pointer):
     if not resultpath.is_relative_to(home/'build-results'):raise Failure('Build result is outside this workspace')
     built=read(resultpath)
     if built['status']!='passed' or not built.get('custom_identity'):raise Failure('Successful Custom build required')
-    baseline=home/'build-results/upstream-0.90.0-20261128T192219Z'
+    registry=read(resultpath.parent/'patches.yml')
+    control=registry['distribution']['official_control']
+    baseline=(home/'build-results'/control['build_id']).resolve()
+    if not baseline.is_relative_to(home/'build-results'):raise Failure('Official control path escaped the workspace')
     official=read(baseline/'result.json')
-    if official['source_sha']!='789cbb149c2d891d9c353dbac467a15f91e5890b':raise Failure('Wrong official control build')
+    if official['source_sha']!=control['commit'] or control['commit']!=registry['upstream']['commit']:raise Failure('Wrong official control build')
+    control_installer=next(a for a in official['artifacts'] if a['file'].endswith('-setup.exe'))
+    if control_installer['sha256']!=control['installer_sha256']:raise Failure('Official control installer pin changed')
     workspace=home/'distribution-work/stage2-sandbox';inputs=workspace/'input';outputs=workspace/'output'
     runid=uuid.uuid4().hex;inp=inputs/runid;out=outputs/runid
     inp.mkdir(parents=True,exist_ok=False);out.mkdir(parents=True,exist_ok=False)
@@ -23,7 +28,7 @@ def validate(home,source,build_pointer):
         p=(directory/record['file']).resolve()
         if not p.is_relative_to(directory.resolve()) or digest(p)!=record['sha256']:raise Failure('Artifact checksum/path mismatch')
         shutil.copy2(p,inp/name)
-    copy_artifact(baseline,next(a for a in official['artifacts'] if a['file'].endswith('-setup.exe')),'official-setup.exe')
+    copy_artifact(baseline,control_installer,'official-setup.exe')
     copy_artifact(resultpath.parent,next(a for a in built['artifacts'] if a['file'].endswith('-setup.exe')),'custom-setup.exe')
     copy_artifact(resultpath.parent,next(a for a in built['artifacts'] if a['file'].endswith('.zip')),'custom.zip')
     shutil.copy2(source/'name.abuchen.portfolio.tests/src/fileversions/client69.xml',inp/'sample.xml')

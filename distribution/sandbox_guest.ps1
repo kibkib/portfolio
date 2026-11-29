@@ -93,6 +93,8 @@ try {
     Check 'custom-runtime-workspace' ($customProps -match 'osgi.instance.area=.*PortfolioPerformanceCustom')
     Check 'official-runtime-workspace' (($officialProps -match 'osgi.instance.area=.*PortfolioPerformance/') -or ($officialProps -match 'osgi.instance.area=.*PortfolioPerformance\\'))
     Check 'custom-title' ($cp.MainWindowTitle.Contains('Portfolio Performance Custom'))
+    Check 'running-custom-uninstall-refused' ((RunInstaller "$custom/uninstall.exe" "/S _?=$custom") -ne 0)
+    Check 'running-custom-remains-installed' ((Test-Path "$custom/PortfolioPerformanceCustom.exe") -and (Test-Path $customReg))
     Check 'separate-preferences' ((Get-Content "$customWorkspace/.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs" -Raw).Contains('custom-fixture'))
     @{status='awaiting-ui';candidate=$cfg.candidate;release=$cfg.release;custom_pid=$cp.Id;official_pid=$op.Id;custom_title=$cp.MainWindowTitle;custom_workspace=$customWorkspace;official_workspace=$officialWorkspace;checks=$checks} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath "$out/runtime.json" -Encoding UTF8
     # The agent performs the UI checks on public fixture copies, then supplies proof.

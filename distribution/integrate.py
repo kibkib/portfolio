@@ -1,9 +1,24 @@
 """Plan by default. --execute creates an isolated candidate; --promote is local only."""
 from __future__ import annotations
 import argparse,json,os,pathlib,subprocess,sys,uuid
-from common import Failure,ensure_clean,git,plan,read,save,timestamp
+from common import Failure,digest,ensure_clean,git,plan,read,save,timestamp
 
-def execute(repo,manifest,home,*,promote=False,controller=None):
+def reusable_build(path,home,candidate,tree,manifest_file,controller):
+    path=pathlib.Path(path).resolve();home=pathlib.Path(home).resolve();controller=pathlib.Path(controller).resolve()
+    if not path.is_relative_to(home/'build-results'):raise Failure('Reusable build must be inside this workspace')
+    b=read(path)
+    if b['status']!='passed' or b.get('maven_returncode')!=0:raise Failure('A successful complete Maven build is required for reuse')
+    if b['source_sha']!=candidate or b['source_tree']!=tree:raise Failure('Reusable build source differs from this candidate')
+    for key,file in [('distribution_manifest_sha256',manifest_file),('toolchain_lock_sha256',controller/'distribution/toolchains.lock.json'),('build_runner_sha256',controller/'distribution/build.py')]:
+        if b[key]!=digest(file):raise Failure('Reusable build input changed: '+key)
+    if not b['tests']['tests'] or b['tests']['failures'] or b['tests']['errors']:raise Failure('Reusable build lacks passing test evidence')
+    if len(b['artifacts'])<2:raise Failure('Reusable build lacks the ZIP and installer')
+    for artifact in b['artifacts']:
+        file=(path.parent/artifact['file']).resolve()
+        if not file.is_relative_to(path.parent) or not file.is_file() or digest(file)!=artifact['sha256']:raise Failure('Reusable artifact checksum/path changed')
+    return {'result':str(path),'source_sha':candidate}
+
+def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_result=None):
     repo=pathlib.Path(repo).resolve();home=pathlib.Path(home).resolve();controller=pathlib.Path(controller or repo).resolve()
     p=plan(repo,manifest)
     ensure_clean(repo)
@@ -25,13 +40,20 @@ def execute(repo,manifest,home,*,promote=False,controller=None):
                 'GIT_COMMITTER_NAME':'PP Integration','GIT_COMMITTER_EMAIL':'pp-integration@local.invalid',
                 'GIT_COMMITTER_DATE':f'@{p["epoch"]+index} +0000'})
         result['candidate']=git(wt,'rev-parse','HEAD');result['tree']=git(wt,'rev-parse','HEAD^{tree}')
-        substitutions={'python':sys.executable,'controller':str(controller),'worktree':str(wt),'home':str(home),'run':str(run),'manifest':str(run/'patches.yml')}
+        reuse=reusable_build(reuse_build_result,home,result['candidate'],result['tree'],run/'patches.yml',controller) if reuse_build_result else None
+        if reuse and not any(g['name']=='full-build-and-tests' for g in manifest['gates']):raise Failure('The manifest has no full-build gate to reuse')
+        if reuse:result['reused_build_result']=reuse['result']
+        substitutions={'python':sys.executable,'controller':str(controller),'worktree':str(wt),'home':str(home),'run':str(run),'manifest':str(run/'patches.yml'),'baseline':p['base']}
         for gate in manifest['gates']:
             argv=[arg.format_map(substitutions) for arg in gate['argv']]
             logfile=run/(gate['name']+'.log')
             with logfile.open('w',encoding='utf-8') as log:
-                code=subprocess.run(argv,cwd=wt,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0).returncode
-            result['gates'].append({'name':gate['name'],'argv':argv,'returncode':code,'log':str(logfile)})
+                if reuse and gate['name']=='full-build-and-tests':
+                    save(run/'build-result.json',reuse);log.write('Reused complete verified build and tests: '+reuse['result']+'\n');code=0
+                else:code=subprocess.run(argv,cwd=wt,stdout=log,stderr=subprocess.STDOUT,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0).returncode
+            record={'name':gate['name'],'argv':argv,'returncode':code,'log':str(logfile)}
+            if reuse and gate['name']=='full-build-and-tests':record['reused_build_result']=reuse['result']
+            result['gates'].append(record)
             save(run/'integration.json',result)
             if code:raise Failure('Gate failed: '+gate['name'])
         result['generated_consumer_poms']=ensure_clean(wt)
@@ -42,6 +64,7 @@ def execute(repo,manifest,home,*,promote=False,controller=None):
             if not build_result.is_relative_to(home/'build-results'):raise Failure('Build evidence escaped the designated output directory')
             evidence=read(build_result)
             if evidence['status']!='passed' or evidence['source_sha']!=result['candidate']:raise Failure('Build evidence does not match this candidate')
+            reusable_build(build_result,home,result['candidate'],result['tree'],run/'patches.yml',controller)
             result['build_result']=str(build_result)
         if promote:
             # Preserve the former known-good head before atomic compare-and-swap.
@@ -65,9 +88,11 @@ if __name__=='__main__':
     parser.add_argument('--manifest',type=pathlib.Path)
     parser.add_argument('--home',type=pathlib.Path,required=True)
     parser.add_argument('--execute',action='store_true');parser.add_argument('--promote',action='store_true')
+    parser.add_argument('--reuse-build-result',type=pathlib.Path)
     args=parser.parse_args();manifest=read(args.manifest or args.repo/'patches.yml')
     try:
         if args.promote and not args.execute:raise Failure('--promote requires --execute and all gates')
-        result=execute(args.repo,manifest,args.home,promote=args.promote) if args.execute else plan(args.repo,manifest)
+        if args.reuse_build_result and not args.execute:raise Failure('--reuse-build-result requires --execute')
+        result=execute(args.repo,manifest,args.home,promote=args.promote,reuse_build_result=args.reuse_build_result) if args.execute else plan(args.repo,manifest)
         print(json.dumps(result,ensure_ascii=False,indent=2))
     except Failure as exc:print(str(exc),file=sys.stderr);sys.exit(1)

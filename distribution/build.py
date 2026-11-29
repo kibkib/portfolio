@@ -153,7 +153,7 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
         result.update(status='passed',finished_at=timestamp());save(out/'result.json',result)
         pointer={'result':str(out/'result.json'),'source_sha':sha}
         if result_pointer:save(result_pointer,pointer)
-        if not defer_success:save(home/'build-results/latest-success.json',pointer)
+        if not defer_success and identity is None:save(home/'build-results/latest-success.json',pointer)
         print(json.dumps({'status':'passed','tests':result['tests']['tests'],'output':str(out)},indent=2),flush=True)
         return result
     except BaseException as exc:
