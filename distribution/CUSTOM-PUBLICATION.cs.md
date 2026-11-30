@@ -1,7 +1,10 @@
-# Bezpečné zveřejňování generované větve custom – návrh
+# Bezpečné zveřejňování generované větve custom – ručně schvalovaný standard
 
-Tento dokument nic nepublikuje. Není součástí automatických gates ani Actions.
-Vyžaduje samostatné schválení konkrétního publikačního plánu.
+Uživatel tento postup schválil jako standard při zveřejnění r3 dne 30. 11. 2026.
+Výsledek je v STAGE4-PUBLICATION.cs.md. Dokument sám nic nepublikuje a není
+součástí automatických gates ani Actions. Každá další publikace vyžaduje
+samostatné schválení konkrétních refs a SHA; schválení r3 není trvalé oprávnění
+k dalším pushům. Zachovat existující integrátor, registry i kvalifikační gates.
 
 Větve feature/* obsahují původní nezávislé patche. custom je výsledek
 deterministické integrace přesných pinů a může při přestavění změnit historii.
@@ -40,8 +43,10 @@ z vydaného neměnného tagu. Tagy ani instalační balíčky se nepřepisují.
 
 Budoucí pravidla GitHub mají zakázat force/delete na master a vydaných tazích;
 výjimka pro custom má být omezena na konkrétní schválený publikační subjekt.
-Nyní se pravidla repozitáře ani oprávnění nemění. Aktuální stav origin/custom
-je zaznamenán v lokálním stage4-before.json a v závěrečné kontrole STAGE4.
+Pravidla repozitáře ani oprávnění se v rámci této publikace nemění. Stav před
+publikací a ověřený stav po ní jsou v lokálním
+distribution-work/stage4-publication/plan.json a result.json; pro každou další
+publikaci pořídit nový samostatný záznam a nikdy nepřepisovat předchozí plán.
 
 Podklady: [Git push – explicitní lease a atomic](https://git-scm.com/docs/git-push),
 [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).

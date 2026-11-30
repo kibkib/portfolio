@@ -30,6 +30,13 @@ Upstream push URL je lokálně `no-push://upstream`. Žádný zdejší skript ne
 `git push`, GitHub write API, vytváření PR či zveřejnění Release. Lokální custom
 promotion přes `update-ref` není vzdálený force-push.
 
+Pro každé další ručně schvalované zveřejnění použít
+[CUSTOM-PUBLICATION.cs.md](CUSTOM-PUBLICATION.cs.md): nový plán přesných SHA,
+audit, kontrola vzdáleného stavu, dry-run, explicitní refspecy a atomický push;
+explicitní force-with-lease pouze pro generovanou custom a pouze s konkrétním
+schváleným předchozím SHA. Ověřený příklad r3 je v
+[STAGE4-PUBLICATION.cs.md](STAGE4-PUBLICATION.cs.md). Publikace není automatický gate.
+
 V tomto workspace je nezměněný referenční checkout v `portfolio/`, řídicí worktree
 v `distribution-work/controller/`. Sdílejí Git objektový sklad; jiné pracovní
 stromy pro kandidáty se zakládají až při explicitním `--execute`.
