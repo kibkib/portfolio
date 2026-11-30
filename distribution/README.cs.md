@@ -196,7 +196,25 @@ vedle stejného portfolia by oba programy používaly stejný kompatibilní soub
 Oficiální workspace se automaticky nekopíruje. REST/MCP je ve výchozím stavu
 vypnuté; při ručním zapnutí v obou aplikacích zvolit různé porty.
 
-## Izolovaná kvalifikace a opakování neúspěšné brány
+## Režimy kvalifikace STANDARD a FULL
+
+Manifest vybírá `qualification_mode`: `STANDARD` nebo `FULL`. Chybějící hodnota
+znamená původní `FULL`. Oba režimy používají stejný integrátor, piny a úplný
+`clean verify -Ppackage-distro --offline`, bez skipTests či local-dev.
+
+- STANDARD: source audit, úplné automatické testy a přenosný Windows x64 ZIP
+  s původním JRE. Nevolá Sandbox, GUI, NSIS, instalaci ani odinstalaci.
+- FULL: navíc instalátor a stávající úplná izolovaná kvalifikace v Sandboxu.
+
+Instalační gate zůstává v registru s `modes: ["FULL"]`; STANDARD jej nepouští
+a z build argumentů odstraní `--installer`. Build API samostatně odmítá
+STANDARD s instalátorem. Pro Custom nelze vynechat povinný build/test gate.
+Evidence nese režim; FULL vyžaduje ZIP i instalátor a nemůže převzít samotný
+STANDARD ZIP jako plnou kvalifikaci. Předchozí úspěšné artefakty a archivní
+reference se zachovávají v obou režimech. Změna režimu vyžaduje nový evidovaný
+manifest; nejde o alternativní frontu patchů.
+
+## Izolovaná FULL kvalifikace a opakování neúspěšné brány
 
 Gates: source audit → plný Maven build/testy + ZIP/installer → Windows Sandbox.
 `build.py` pro Custom nepřesouvá poslední úspěšný výsledek; udělá to integrátor

@@ -73,7 +73,8 @@ def verified_maven_witness(path,source,manifest_file,tool_lock):
     if test_results(source)!=b['tests']:raise Failure('Maven test reports changed or were removed')
     return b
 
-def run(source,home,offline=False,installer=False,distribution_manifest=None,cache_lock=None,defer_success=False,result_pointer=None,resume_maven=None):
+def run(source,home,offline=False,installer=False,distribution_manifest=None,cache_lock=None,defer_success=False,result_pointer=None,resume_maven=None,mode='FULL'):
+    if mode not in ('STANDARD','FULL') or (mode=='STANDARD' and installer):raise Failure('STANDARD forbids installer packaging')
     source=pathlib.Path(source).resolve();home=pathlib.Path(home).resolve()
     if not source.is_relative_to(home):raise Failure('Source checkout must be inside the designated workspace home')
     if resume_maven and not pathlib.Path(resume_maven).resolve().is_relative_to(home/'build-results'):raise Failure('Maven witness must be inside the workspace build results')
@@ -105,7 +106,7 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
     version=subprocess.check_output([str(jdk/'bin/java.exe'),'-version'],env=env,stderr=subprocess.STDOUT,text=True)
     cmd=[str(jdk/'bin/java.exe'),'-Xmx3g','-Dfile.encoding=UTF-8','-Dmaven.home='+str(maven),'-Dmaven.multiModuleProjectDirectory='+str(source),'-Dclassworlds.conf='+str(maven/'bin/m2.conf'),'-cp',str(next((maven/'boot').glob('plexus-classworlds-*.jar'))),'org.codehaus.plexus.classworlds.launcher.Launcher','--batch-mode','--no-transfer-progress','-Dmaven.repo.local='+str(home/'build-cache/m2'),'-Dproject.build.outputTimestamp='+str(epoch),'-DforceContextQualifier='+dt.datetime.fromtimestamp(epoch,dt.timezone.utc).strftime('%Y%m%d%H%M'),'-f',str(source/'portfolio-app/pom.xml'),'clean','verify','-Ppackage-distro']
     if offline:cmd.append('--offline')
-    result={'source_sha':sha,'source_tree':git(source,'rev-parse','HEAD^{tree}'),'started_at':timestamp(),'status':'running','source_date_epoch':epoch,'command':cmd,'java':version,'toolchain_lock_sha256':digest(pathlib.Path(__file__).with_name('toolchains.lock.json')),'artifacts':[]}
+    result={'qualification_mode':mode,'source_sha':sha,'source_tree':git(source,'rev-parse','HEAD^{tree}'),'started_at':timestamp(),'status':'running','source_date_epoch':epoch,'command':cmd,'java':version,'toolchain_lock_sha256':digest(pathlib.Path(__file__).with_name('toolchains.lock.json')),'artifacts':[]}
     save(out/'patches.yml',registry);save(out/'toolchains.lock.json',tool_lock)
     result['distribution_manifest_sha256']=digest(out/'patches.yml')
     result['build_runner_sha256']=digest(pathlib.Path(__file__))
@@ -191,6 +192,6 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
         raise
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--home',type=pathlib.Path,required=True);p.add_argument('--source',type=pathlib.Path,required=True);p.add_argument('--offline',action='store_true');p.add_argument('--installer',action='store_true');p.add_argument('--distribution-manifest',type=pathlib.Path);p.add_argument('--cache-lock',type=pathlib.Path);p.add_argument('--defer-success',action='store_true');p.add_argument('--result-pointer',type=pathlib.Path);p.add_argument('--resume-maven',type=pathlib.Path);args=p.parse_args()
-    try:run(args.source,args.home,args.offline,args.installer,args.distribution_manifest,args.cache_lock,args.defer_success,args.result_pointer,args.resume_maven)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--home',type=pathlib.Path,required=True);p.add_argument('--source',type=pathlib.Path,required=True);p.add_argument('--offline',action='store_true');p.add_argument('--installer',action='store_true');p.add_argument('--distribution-manifest',type=pathlib.Path);p.add_argument('--cache-lock',type=pathlib.Path);p.add_argument('--defer-success',action='store_true');p.add_argument('--result-pointer',type=pathlib.Path);p.add_argument('--resume-maven',type=pathlib.Path);p.add_argument('--mode',choices=['STANDARD','FULL'],default='FULL');args=p.parse_args()
+    try:run(args.source,args.home,args.offline,args.installer,args.distribution_manifest,args.cache_lock,args.defer_success,args.result_pointer,args.resume_maven,args.mode)
     except Failure as exc:print(str(exc),file=sys.stderr);sys.exit(1)
