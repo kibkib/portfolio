@@ -474,6 +474,7 @@ public class Messages extends NLS
     public static String FilterOnlyLossMakingTrades;
     public static String FilterOnlyOpenTrades;
     public static String FilterOnlyProfitableTrades;
+    public static String FilterTradeEntryPeriodHint;
     public static String FilterValuationNonZero;
     public static String FollowUpWidget_Option_Sorting;
     public static String FollowUpWidget_Option_SortingByDateAscending;
