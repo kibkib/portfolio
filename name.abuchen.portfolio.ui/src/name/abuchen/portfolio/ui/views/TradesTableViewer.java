@@ -189,7 +189,7 @@ public class TradesTableViewer
 
         TradeTotals totals = asTotals(element);
         if (totals != null)
-            return totals.getAverageReturn();
+            return totals.getTotalEntryValue().isZero() ? null : totals.getAverageReturn();
 
         TradeCategory category = asCategory(element);
         return category != null ? category.getAverageReturn() : null;
@@ -208,7 +208,7 @@ public class TradesTableViewer
 
         TradeTotals totals = asTotals(element);
         if (totals != null)
-            return totals.getAverageReturnMovingAverage();
+            return totals.getTotalEntryValueMovingAverage().isZero() ? null : totals.getAverageReturnMovingAverage();
 
         TradeCategory category = asCategory(element);
         return category != null ? category.getAverageReturnMovingAverage() : null;
@@ -286,7 +286,8 @@ public class TradesTableViewer
 
                     TradeTotals totals = asTotals(e);
                     if (totals != null)
-                        return Messages.ColumnSum;
+                        return totals.getCurrencyCode().equals(view.getClient().getBaseCurrency()) ? Messages.ColumnSum
+                                        : Messages.ColumnSum + " (" + totals.getCurrencyCode() + ")"; //$NON-NLS-1$ //$NON-NLS-2$
 
                     TradeCategory category = asCategory(e);
                     if (category != null)
