@@ -23,3 +23,26 @@ Follow the existing Eclipse formatter and organize imports automatically. Use Ja
 ## Testing Guidelines
 
 Add or update tests for any business logic change, especially in `name.abuchen.portfolio`. Core coverage belongs in `name.abuchen.portfolio.tests`; UI behavior belongs in `name.abuchen.portfolio.ui.tests`. Prefer focused regression tests over broad fixture churn. If changing importers, include realistic sanitized samples and matching extractor tests.
+
+
+## Distribution documentation and language policy
+
+- Public user documentation, technical patch documentation, commit messages,
+  source-code comments and pull request descriptions must be in English.
+- Internal operational documentation and STAGE reports remain in Czech.
+  Communicate with the user in Czech.
+- Document every new patch in distribution/patches/<patch-id>.md in English;
+  do not create duplicate Czech files or use the .cs.md suffix there.
+- Keep original functional commits independent; documentation and branding
+  belong to infrastructure/distribution layers. Never rewrite released tags,
+  existing functional commits or the original master for documentation changes.
+- Update CHANGELOG.md for every Custom release. Distinguish functional patches,
+  bug fixes and distribution changes. For imported patches record the verified
+  original author and original PR URL; explicitly state when either is unknown.
+- Maintain title, benefit, introduced_in and provenance in patches.yml. Generate
+  the Custom README with distribution/render_docs.py; do not hand-edit its table.
+  Check generated docs before integration/publication. The Custom branch must
+  contain the matching registry snapshot and English patch documents.
+- Documentation-only updates need no PP build or Sandbox. Preserve qualified
+  build evidence and last-success pointers; record documentation-only commits
+  separately from the immutable qualified release. Push requires user approval.
