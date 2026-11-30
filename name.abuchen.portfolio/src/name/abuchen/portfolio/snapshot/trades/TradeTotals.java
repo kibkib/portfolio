@@ -23,11 +23,15 @@ public class TradeTotals
     private final Money totalProfitLossMovingAverage;
     private final Money totalProfitLossMovingAverageWithoutTaxesAndFees;
     private final long totalShares;
-
     public TradeTotals(TradesGroupedByTaxonomy groupedTrades)
     {
-        this.converter = groupedTrades.getCurrencyConverter();
-        this.trades = groupedTrades.getTrades();
+        this(groupedTrades.getTrades(), groupedTrades.getCurrencyConverter());
+    }
+
+    public TradeTotals(List<Trade> trades, CurrencyConverter converter)
+    {
+        this.converter = converter;
+        this.trades = trades;
 
         Classification classification = new Classification(null, TradeTotals.class.getName(), "Totals"); //$NON-NLS-1$
         this.aggregate = new TradeCategory(classification, converter);

@@ -1,7 +1,9 @@
 package name.abuchen.portfolio.ui.views.trades;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -59,6 +61,7 @@ import name.abuchen.portfolio.ui.util.ClientFilterDropDown;
 import name.abuchen.portfolio.ui.util.ContextMenu;
 import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.LabelOnly;
+import name.abuchen.portfolio.ui.util.ReportingPeriodDropDown;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.TableViewerCSVExporter;
 import name.abuchen.portfolio.ui.util.action.MenuContribution;
@@ -202,13 +205,13 @@ public final class TradeDetailsView extends AbstractFinanceView
         private final boolean onlyLossMaking;
         private final Pattern jobFilterPattern;
         private final Taxonomy jobTaxonomy;
+        private final Interval jobEntryInterval;
         private final boolean hideTotalsAtTheTopJob;
         private final boolean hideTotalsAtTheBottomJob;
-
         UpdateTradesJob(Input preselectedInput, boolean useSecCurrency, TradeGrouping grouping,
                         CurrencyConverter converter, Client filteredClient, boolean onlyOpen, boolean onlyClosed,
                         boolean onlyProfitable, boolean onlyLossMaking, Pattern filterPattern, Taxonomy taxonomy,
-                        boolean hideTotalsAtTheTop, boolean hideTotalsAtTheBottom)
+                        boolean hideTotalsAtTheTop, boolean hideTotalsAtTheBottom, Interval entryInterval)
         {
             super(Messages.LabelTrades);
             this.preselectedInput = preselectedInput;
@@ -222,6 +225,7 @@ public final class TradeDetailsView extends AbstractFinanceView
             this.onlyLossMaking = onlyLossMaking;
             this.jobFilterPattern = filterPattern;
             this.jobTaxonomy = taxonomy;
+            this.jobEntryInterval = entryInterval;
             this.hideTotalsAtTheTopJob = hideTotalsAtTheTop;
             this.hideTotalsAtTheBottomJob = hideTotalsAtTheBottom;
         }
@@ -240,20 +244,8 @@ public final class TradeDetailsView extends AbstractFinanceView
                 if (monitor != null && monitor.isCanceled())
                     return Status.CANCEL_STATUS;
 
-                Stream<Trade> filteredTrades = data.getTrades().stream();
-
-                if (onlyClosed)
-                    filteredTrades = filteredTrades.filter(Trade::isClosed);
-                if (onlyOpen)
-                    filteredTrades = filteredTrades.filter(t -> !t.isClosed());
-                if (onlyLossMaking)
-                    filteredTrades = filteredTrades.filter(Trade::isLoss);
-                if (onlyProfitable)
-                    filteredTrades = filteredTrades.filter(t -> t.getProfitLoss().isPositive());
-                if (jobFilterPattern != null)
-                    filteredTrades = filteredTrades.filter(t -> matchesFilter(t, jobFilterPattern));
-
-                List<Trade> trades = filteredTrades.collect(Collectors.toList());
+                List<Trade> trades = filterTrades(data.getTrades(), jobEntryInterval, onlyOpen, onlyClosed,
+                                onlyProfitable, onlyLossMaking, jobFilterPattern);
 
                 if (monitor != null && monitor.isCanceled())
                     return Status.CANCEL_STATUS;
@@ -267,9 +259,9 @@ public final class TradeDetailsView extends AbstractFinanceView
                 }
                 else
                 {
-                    finalTableInput = trades;
+                    finalTableInput = flattenWithoutTaxonomy(trades, jobConverter, hideTotalsAtTheTopJob,
+                                    hideTotalsAtTheBottomJob);
                 }
-
                 List<TradeCollectorException> errors = data.getErrors();
 
                 if (monitor != null && monitor.isCanceled())
@@ -312,8 +304,8 @@ public final class TradeDetailsView extends AbstractFinanceView
     private SelectionService selectionService;
 
     private Input input;
-
     private ClientFilterDropDown clientFilterDropDown;
+    private ReportingPeriodDropDown reportingPeriodDropDown;
     private CurrencyConverter converter;
     private TradesTableViewer table;
     private Taxonomy taxonomy;
@@ -451,8 +443,10 @@ public final class TradeDetailsView extends AbstractFinanceView
 
         toolBarManager.add(new Separator());
 
-        addFilterButton(toolBarManager);
+        reportingPeriodDropDown = new ReportingPeriodDropDown(getPart(), this::reportingPeriodUpdated);
+        toolBarManager.add(reportingPeriodDropDown);
 
+        addFilterButton(toolBarManager);
         this.clientFilterDropDown = new ClientFilterDropDown(getClient(), getPreferenceStore(),
                         TradeDetailsView.class.getSimpleName(), filter -> notifyModelUpdated());
         toolBarManager.add(clientFilterDropDown);
@@ -533,6 +527,22 @@ public final class TradeDetailsView extends AbstractFinanceView
     private void updateClientFilterEnablement()
     {
         clientFilterDropDown.setEnabled(usePreselectedTrades.isFalse());
+        reportingPeriodDropDown.setEnabled(usePreselectedTrades.isFalse());
+        updateReportingPeriodTooltip();
+    }
+
+    private void reportingPeriodUpdated()
+    {
+        updateReportingPeriodTooltip();
+        update();
+    }
+
+    private void updateReportingPeriodTooltip()
+    {
+        if (reportingPeriodDropDown == null)
+            return;
+        reportingPeriodDropDown.setToolTip(Messages.FilterTradeEntryPeriodHint + "\n" //$NON-NLS-1$
+                        + getPart().getSelectedPeriod().toInterval(LocalDate.now()));
     }
 
     private void updateFilterButtonImage(DropDown dropDown)
@@ -704,9 +714,6 @@ public final class TradeDetailsView extends AbstractFinanceView
                 new SecurityContextMenu(this).menuAboutToShow(manager, trade.getSecurity(), trade.getPortfolio());
         }
 
-        if (taxonomy == null)
-            return;
-
         if (!manager.isEmpty())
             manager.add(new Separator());
 
@@ -769,11 +776,13 @@ public final class TradeDetailsView extends AbstractFinanceView
         Client filteredClient = preselectedInput != null ? getClient()
                         : clientFilterDropDown.getSelectedFilter().filter(getClient());
         setToContext(UIConstants.Context.FILTERED_CLIENT, filteredClient);
-
+        // A dashboard drill-down already represents an explicitly selected set of trades.
+        Interval entryInterval = preselectedInput == null
+                        ? getPart().getSelectedPeriod().toInterval(LocalDate.now()) : null;
         currentUpdateJob = new UpdateTradesJob(preselectedInput, this.useSecurityCurrency, this.grouping,
                         this.converter, filteredClient, this.onlyOpen.isTrue(), this.onlyClosed.isTrue(),
                         this.onlyProfitable.isTrue(), this.onlyLossMaking.isTrue(), this.filterPattern, this.taxonomy,
-                        this.hideTotalsAtTheTop, this.hideTotalsAtTheBottom);
+                        this.hideTotalsAtTheTop, this.hideTotalsAtTheBottom, entryInterval);
         currentUpdateJob.setSystem(true);
         currentUpdateJob.schedule();
     }
@@ -915,6 +924,53 @@ public final class TradeDetailsView extends AbstractFinanceView
         });
 
         return new Input(null, trades, errors, useSecCurrency, tradeGrouping);
+    }
+
+    static List<Trade> filterTrades(List<Trade> source, Interval entryInterval, boolean onlyOpen,
+                    boolean onlyClosed, boolean onlyProfitable, boolean onlyLossMaking, Pattern filterPattern)
+    {
+        Stream<Trade> filteredTrades = source.stream();
+        // Keep the complete transaction history for FIFO and MA matching.
+        if (entryInterval != null)
+            filteredTrades = filteredTrades.filter(t -> entryInterval.contains(t.getStart()));
+        if (onlyClosed)
+            filteredTrades = filteredTrades.filter(Trade::isClosed);
+        if (onlyOpen)
+            filteredTrades = filteredTrades.filter(t -> !t.isClosed());
+        if (onlyLossMaking)
+            filteredTrades = filteredTrades.filter(Trade::isLoss);
+        if (onlyProfitable)
+            filteredTrades = filteredTrades.filter(t -> t.getProfitLoss().isPositive());
+        if (filterPattern != null)
+            filteredTrades = filteredTrades.filter(t -> matchesFilter(t, filterPattern));
+
+        return filteredTrades.collect(Collectors.toList());
+    }
+
+    private static List<?> flattenWithoutTaxonomy(List<Trade> trades, CurrencyConverter converter,
+                    boolean hideTop, boolean hideBottom)
+    {
+        if ((hideTop && hideBottom) || trades.isEmpty())
+            return trades;
+
+        // With security-currency display, do not add monetary amounts across currencies.
+        var byCurrency = trades.stream().collect(Collectors.groupingBy(t -> t.getEntryValue().getCurrencyCode(),
+                        TreeMap::new, Collectors.toList()));
+        List<TradeTotals> totals = new ArrayList<>();
+        byCurrency.forEach((currency, items) -> totals.add(new TradeTotals(items, converter.with(currency))));
+
+        List<Object> rows = new ArrayList<>();
+        if (!hideTop)
+            for (int i = 0; i < totals.size(); i++)
+                rows.add(new TradeElement(totals.get(i), i - totals.size()));
+
+        // Plain Trade rows have sort order zero; keep their existing selection behaviour.
+        rows.addAll(trades);
+        if (!hideBottom)
+            for (int i = 0; i < totals.size(); i++)
+                rows.add(new TradeElement(totals.get(i), i + 1));
+
+        return rows;
     }
 
     /**
