@@ -198,6 +198,21 @@ vypnuté; při ručním zapnutí v obou aplikacích zvolit různé porty.
 
 ## Režimy kvalifikace STANDARD a FULL
 
+Veřejné README generuje `distribution/render_docs.py` z patches.yml a šablony
+v distribuční větvi. Technické plány patchů jsou pouze anglické `.md` soubory
+v distribution/patches; metadata `documentation` obsahují účel, přínos,
+první vydání a doloženého autora. Před každým vydáním aktualizovat CHANGELOG.md;
+generátor odmítne chybějící záznam aktuální verze. Integrátor po aplikaci
+přesných pinů přidává deterministický dokumentační commit, ještě před gates.
+
+Pro změny pouze v dokumentaci použít stávající integrátor s
+`--execute --promote --documentation-only`. Odchylka od dosavadního custom smí
+obsahovat jen schválené dokumentační cesty; jinak se operace zastaví. Proběhne
+source audit, ale žádný PP build, GUI ani Sandbox. Výsledek je výslovně označen
+DOCUMENTATION_ONLY a ukazatele poslední úspěšné kvalifikace zůstávají zachované.
+Původní custom zůstane v archive ref a vydané tagy i artefakty se nemění.
+Dokumentační údržba není nové vydání aplikace ani automatické povolení k push.
+
 Manifest vybírá `qualification_mode`: `STANDARD` nebo `FULL`. Chybějící hodnota
 znamená původní `FULL`. Oba režimy používají stejný integrátor, piny a úplný
 `clean verify -Ppackage-distro --offline`, bez skipTests či local-dev.

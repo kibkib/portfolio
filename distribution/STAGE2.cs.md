@@ -175,7 +175,7 @@ update se v této etapě nestáhl ani neaplikoval.
 `security-performance-info-period` je v registru `enabled: false`,
 `status: awaiting-input`, `commits: []`, `tip: null`. Rezervovaná větev
 `feature/security-performance-info-period` ukazuje na čistou baseline.
-[Testovací plán](patches/security-performance-info-period.cs.md) popisuje
+[Testovací plán](patches/security-performance-info-period.md) popisuje
 ověření spodního panelu ve Výkon → Cenné papíry při změně vykazovaného období,
 včetně výběru cenného papíru, prázdného výběru a nezměněných výpočtů/dat.
 Žádná implementace této opravy nevznikla. Po předání patche se doplní jeho

@@ -38,10 +38,19 @@ def reusable_build(path,home,candidate,tree,manifest_file,controller,mode='FULL'
         if not file.is_relative_to(path.parent) or not file.is_file() or digest(file)!=artifact['sha256']:raise Failure('Reusable artifact checksum/path changed')
     return {'result':str(path),'source_sha':candidate}
 
-def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_result=None):
+def documentation_changes_only(paths):
+    fixed={'README.md','README.upstream.md','CHANGELOG.md','AGENTS.md','patches.yml',
+           'distribution/README.template.md','distribution/render_docs.py'}
+    return all(p in fixed or (p.startswith('distribution/patches/') and p.endswith('.md')) for p in paths)
+
+def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_result=None,documentation_only=False):
     repo=pathlib.Path(repo).resolve();home=pathlib.Path(home).resolve();controller=pathlib.Path(controller or repo).resolve()
     p=plan(repo,manifest)
     mode,gates=qualification_gates(manifest)
+    if documentation_only:
+        if not manifest.get('public_documentation') or reuse_build_result:raise Failure('Documentation-only requires generated docs and forbids build reuse')
+        gates=[g for g in gates if g['name']=='source-publication-audit']
+        if not gates:raise Failure('Documentation-only still requires the source audit')
     ensure_clean(repo)
     old=git(repo,'rev-parse','refs/heads/custom')
     worktrees=git(repo,'worktree','list','--porcelain')
@@ -60,7 +69,19 @@ def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_resul
             git(wt,'-c','core.hooksPath='+str(run/'no-hooks'),'commit','--reuse-message='+item['sha'],extra_env={
                 'GIT_COMMITTER_NAME':'PP Integration','GIT_COMMITTER_EMAIL':'pp-integration@local.invalid',
                 'GIT_COMMITTER_DATE':f'@{p["epoch"]+index} +0000'})
+        if manifest.get('public_documentation'):
+            from render_docs import render
+            files=render(wt,manifest,controller/'distribution/patches')
+            git(wt,'add','--',*files)
+            git(wt,'-c','user.name=PP Documentation','-c','user.email=pp-documentation@local.invalid',
+                'commit','-m','Generate public distribution documentation from pinned patches',extra_env={
+                    'GIT_AUTHOR_DATE':f'@{p["epoch"]+len(p["queue"])+1} +0000',
+                    'GIT_COMMITTER_DATE':f'@{p["epoch"]+len(p["queue"])+1} +0000'})
         result['candidate']=git(wt,'rev-parse','HEAD');result['tree']=git(wt,'rev-parse','HEAD^{tree}')
+        if documentation_only:
+            changed=git(wt,'diff','--name-only',old,result['candidate']).splitlines()
+            if not documentation_changes_only(changed):raise Failure('Documentation-only would change application files')
+            result.update(documentation_only=True,application_equivalent_to=old,qualification_mode='DOCUMENTATION_ONLY')
         reuse=reusable_build(reuse_build_result,home,result['candidate'],result['tree'],run/'patches.yml',controller,mode) if reuse_build_result else None
         if reuse and not any(g['name']=='full-build-and-tests' for g in manifest['gates']):raise Failure('The manifest has no full-build gate to reuse')
         if reuse:result['reused_build_result']=reuse['result']
@@ -96,8 +117,9 @@ def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_resul
         else:result['promoted']=False
         result.update(status='passed',finished_at=timestamp());save(run/'integration.json',result)
         # A failed run never touches this success pointer or previous artifacts.
-        save(home/'integrations/latest-success.json',{'manifest':str(run/'integration.json'),'candidate':result['candidate'],'promoted':result['promoted']})
-        if build_pointer.exists():save(home/'build-results/latest-success.json',built)
+        if not documentation_only:
+            save(home/'integrations/latest-success.json',{'manifest':str(run/'integration.json'),'candidate':result['candidate'],'promoted':result['promoted']})
+            if build_pointer.exists():save(home/'build-results/latest-success.json',built)
         return result
     except BaseException as exc:
         result.update(status='failed',error=str(exc),finished_at=timestamp());save(run/'integration.json',result)
@@ -110,10 +132,12 @@ if __name__=='__main__':
     parser.add_argument('--home',type=pathlib.Path,required=True)
     parser.add_argument('--execute',action='store_true');parser.add_argument('--promote',action='store_true')
     parser.add_argument('--reuse-build-result',type=pathlib.Path)
+    parser.add_argument('--documentation-only',action='store_true',help='Only docs may differ from custom; no build and no qualification pointer update')
     args=parser.parse_args();manifest=read(args.manifest or args.repo/'patches.yml')
     try:
         if args.promote and not args.execute:raise Failure('--promote requires --execute and all gates')
         if args.reuse_build_result and not args.execute:raise Failure('--reuse-build-result requires --execute')
-        result=execute(args.repo,manifest,args.home,promote=args.promote,reuse_build_result=args.reuse_build_result) if args.execute else plan(args.repo,manifest)
+        if args.documentation_only and not args.execute:raise Failure('--documentation-only requires --execute')
+        result=execute(args.repo,manifest,args.home,promote=args.promote,reuse_build_result=args.reuse_build_result,documentation_only=args.documentation_only) if args.execute else plan(args.repo,manifest)
         print(json.dumps(result,ensure_ascii=False,indent=2))
     except Failure as exc:print(str(exc),file=sys.stderr);sys.exit(1)
