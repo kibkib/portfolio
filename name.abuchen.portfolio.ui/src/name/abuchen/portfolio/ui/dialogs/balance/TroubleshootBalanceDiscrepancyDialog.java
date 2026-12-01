@@ -292,7 +292,7 @@ public class TroubleshootBalanceDiscrepancyDialog extends Dialog
             {
                 var balance = (Balance) element;
                 var expected = expectedBalances.get(balance.getDate());
-                return expected != null ? Values.Amount.format(expected.getAmount()) : ""; //$NON-NLS-1$
+                return expected != null ? Values.AmountFullPrecision.format(expected.getAmount()) : ""; //$NON-NLS-1$
             }
         });
         support.addColumn(column);
