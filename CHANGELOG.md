@@ -19,6 +19,25 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.90.0-r8
+
+### Functional patches
+
+- **Reset dashboard widget label** (`widget-reset-label`): an explicit Reset label
+  action restores the current localized type and configured data-series label,
+  refreshes it immediately and saves it using the existing label mechanism.
+  Available for existing widgets without migration or new configuration keys.
+  Author: kibkib, with AI assistance. No upstream PR submitted.
+  [Implementation, seven regressions and limitations](distribution/patches/widget-reset-label.md).
+- Preserve the five earlier functional patches and the Czech translation update.
+
+### Distribution and verification
+
+- STANDARD: seven targeted widget regressions, complete Maven suite and Windows
+  x64 portable ZIP. No Sandbox, interactive GUI, installer or Linux qualification.
+- Preserve the bundled runtime and data formats. The r7 publication plan is
+  revoked; a new publication plan and remaining packages require r8 manual review.
+
 ## kibkib-v0.90.0-r7
 
 ### Translations
