@@ -3,7 +3,7 @@
 Custom revisions are based on official Portfolio Performance 0.90.0. Tags
 identify immutable source versions; asset availability and qualification
 scope are recorded separately. No upstream PR has been submitted for the
-four functional patches. Their author is **kibkib, with AI assistance**,
+five functional patches. Their author is **kibkib, with AI assistance**,
 confirmed by the user. No original PR URLs exist in the supplied records.
 Add verified author names and original PR links when importing external patches.
 
@@ -18,6 +18,34 @@ Add verified author names and original PR links when importing external patches.
   and operational documentation remain Czech.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
+
+## kibkib-v0.90.0-r6
+
+### Functional patches
+
+- **Money display precision** (`money-display-precision`): global Formatting
+  preference for 0, 1 or 2 monetary decimal places, default 2. Report and
+  transaction CSV exports follow the displayed precision as requested by the
+  user. Shares, percentages and quotes retain their own precision.
+  [Details](distribution/patches/money-display-precision.md).
+  Author: kibkib, with AI assistance. No upstream PR submitted.
+- Keep all four previous functional patches. The user manually verified r5
+  and confirmed all existing functionality.
+
+### Bug fixes and safeguards
+
+- Adapt the supplied patch so the expected-balance inline editor preserves
+  cents. Retain full-precision transaction input, validation/import diagnostics
+  and Money textual diagnostics. Initialize the global preference at application
+  startup through PP's standard environment add-on, even without an open file.
+- Round only rendered values; keep financial calculations and stored data intact.
+  A rounded CSV does not retain cents omitted from its text.
+
+### Distribution and verification
+
+- STANDARD: targeted regressions, full Maven suite and portable Windows x64 ZIP.
+  No interactive GUI, Sandbox, installer or separate upstream-master build.
+- Preserve the bundled Java runtime, previous release artifacts and tags.
 
 ## kibkib-v0.90.0-r5
 
