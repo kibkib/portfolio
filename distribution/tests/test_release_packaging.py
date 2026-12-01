@@ -34,6 +34,13 @@ class LinuxPackageTest(unittest.TestCase):
         with self.assertRaises(Failure):safe_member(member)
 
 class ReleasePlanTest(unittest.TestCase):
+    def test_revoked_plan_stops_before_remote_access(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=pathlib.Path(tmp)/'plan.json';path.write_text('{}')
+            path.with_suffix('.json.revoked.json').write_text('{}')
+            with patch('releases.verify_origin') as origin,patch('releases.command') as command:
+                with self.assertRaisesRegex(Failure,'revoked'):publish('.',path,digest(path),True)
+                origin.assert_not_called();command.assert_not_called()
     def test_changelog_uses_only_requested_version(self):
         self.assertEqual('current',release_section('## r7\n\ncurrent\n\n## r6\nold\n','r7'))
         with self.assertRaises(Failure):release_section('## r7\ncurrent','r8')
