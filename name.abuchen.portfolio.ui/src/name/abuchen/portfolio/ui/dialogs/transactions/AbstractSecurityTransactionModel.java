@@ -231,7 +231,7 @@ public abstract class AbstractSecurityTransactionModel extends AbstractModel
         // check total
         long t = calculateTotal();
         if (t != total)
-            return ValidationStatus.error(MessageFormat.format(Messages.MsgIncorrectTotal, Values.Amount.format(t)));
+            return ValidationStatus.error(MessageFormat.format(Messages.MsgIncorrectTotal, Values.AmountFullPrecision.format(t)));
 
         if (total == 0L && type == PortfolioTransaction.Type.SELL)
             return ValidationStatus.error(Messages.MsgHintUseOutboundDeliveryForZeroTotal);

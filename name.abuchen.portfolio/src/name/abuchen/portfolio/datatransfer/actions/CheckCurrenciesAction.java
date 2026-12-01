@@ -91,7 +91,7 @@ public class CheckCurrenciesAction implements ImportAction
 
             if (!transaction.getMonetaryAmount().isGreaterOrEqualTo(taxAndFees))
                 return new Status(Status.Code.ERROR, MessageFormat.format(Messages.MsgCheckTaxAndFeesTooHigh,
-                                Values.Money.format(transaction.getMonetaryAmount()), Values.Money.format(taxAndFees)));
+                                Values.MoneyFullPrecision.format(transaction.getMonetaryAmount()), Values.MoneyFullPrecision.format(taxAndFees)));
         }
 
         return Status.OK_STATUS;
@@ -149,7 +149,7 @@ public class CheckCurrenciesAction implements ImportAction
             Optional<Unit> unit = transaction.getUnits().filter(u -> u.getForex() != null).findAny();
             if (unit.isPresent())
                 return new Status(Status.Code.ERROR, MessageFormat.format(Messages.MsgCheckUnitForexNotValid,
-                                Values.Money.format(unit.get().getForex())));
+                                Values.MoneyFullPrecision.format(unit.get().getForex())));
         }
         else
         {
@@ -172,7 +172,7 @@ public class CheckCurrenciesAction implements ImportAction
                             .findAny();
             if (unit.isPresent())
                 return new Status(Status.Code.ERROR, MessageFormat.format(Messages.MsgCheckUnitForexMismatch,
-                                Values.Money.format(unit.get().getForex()), securityCurrency));
+                                Values.MoneyFullPrecision.format(unit.get().getForex()), securityCurrency));
         }
 
         return Status.OK_STATUS;

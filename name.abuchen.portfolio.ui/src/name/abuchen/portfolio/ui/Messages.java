@@ -1312,6 +1312,7 @@ public class Messages extends NLS
     public static String PrefLabelAutoSaveFrequency;
     public static String PrefLabelDisplayPA;
     public static String PrefLabelEnableExperimentalFeatures;
+    public static String PrefLabelMoneyDigits;
     public static String PrefLabelNote;
     public static String PrefLabelProxyHost;
     public static String PrefLabelProxyPort;

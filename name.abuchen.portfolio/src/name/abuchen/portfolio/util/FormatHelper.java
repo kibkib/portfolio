@@ -10,6 +10,8 @@ public class FormatHelper
     private static final NumberFormat sharesFormat = new DecimalFormat("#,##0.###"); //$NON-NLS-1$
     private static String sharesDecimalPlaceholder = "000"; //$NON-NLS-1$
 
+    private static volatile int moneyDisplayPrecision = 2;
+
     private static int calculatedQuotePrecision = 2;
 
     private static boolean alwaysDisplayCurrencyCode = false;
@@ -34,6 +36,21 @@ public class FormatHelper
     public static String getSharesDecimalPartPlaceholder()
     {
         return sharesDecimalPlaceholder;
+    }
+
+    public static void setMoneyDisplayPrecision(int precision)
+    {
+        moneyDisplayPrecision = precision >= 0 && precision <= 2 ? precision : 2;
+    }
+
+    public static String getMoneyDisplayFormat()
+    {
+        return switch (moneyDisplayPrecision)
+        {
+            case 0 -> "%,.0f"; //$NON-NLS-1$
+            case 1 -> "%,.1f"; //$NON-NLS-1$
+            default -> "%,.2f"; //$NON-NLS-1$
+        };
     }
 
     public static void setCalculatedQuoteDisplayPrecision(int precision)
