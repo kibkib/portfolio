@@ -35,7 +35,7 @@ Add verified author names and original PR links when importing external patches.
 ### Bug fixes and safeguards
 
 - Adapt the supplied patch so the expected-balance inline editor preserves
-  cents. Retain full-precision transaction input, validation/import diagnostics
+  cents, including FIRE widget inputs. Retain full-precision transaction input, validation/import diagnostics
   and Money textual diagnostics. Initialize the global preference at application
   startup through PP's standard environment add-on, even without an open file.
 - Round only rendered values; keep financial calculations and stored data intact.
