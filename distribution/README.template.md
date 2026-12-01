@@ -5,6 +5,12 @@ based on the official [Portfolio Performance](https://github.com/portfolio-perfo
 project. It keeps independent patches that can be reviewed and submitted upstream separately.
 
 Current source release: **{{release}}**, based on official **PP {{upstream}}**.
+Download packages from the [latest GitHub Release](https://github.com/kibkib/portfolio/releases/latest)
+once an approved release has been published. A local tag is not a public download.
+Supported release packages are Windows x86_64 ZIP/EXE and Linux GTK x86_64 tar.gz,
+each with its own Java runtime. Read the release notes for actual platform
+qualification and limitations; [Linux first-run checks](distribution/LINUX-VALIDATION.md)
+remain required until a native desktop run is recorded.
 See [CHANGELOG](CHANGELOG.md) for release history and qualification scope.
 {{qualification}} A local tag does
 not imply a published GitHub Release or downloadable assets.
