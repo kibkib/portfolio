@@ -114,7 +114,7 @@ public final class Money implements Comparable<Money>
     {
         if (!monetaryAmount.getCurrencyCode().equals(currencyCode))
             throw new MonetaryException(MessageFormat.format("Illegal addition: {0} + {1}", //$NON-NLS-1$
-                            Values.Money.format(this), Values.Money.format(monetaryAmount)));
+                            Values.MoneyFullPrecision.format(this), Values.MoneyFullPrecision.format(monetaryAmount)));
 
         return Money.of(currencyCode, amount + monetaryAmount.getAmount());
     }
@@ -123,7 +123,7 @@ public final class Money implements Comparable<Money>
     {
         if (!monetaryAmount.getCurrencyCode().equals(currencyCode))
             throw new MonetaryException(MessageFormat.format("Illegal subtraction: {0} - {1}", //$NON-NLS-1$
-                            Values.Money.format(this), Values.Money.format(monetaryAmount)));
+                            Values.MoneyFullPrecision.format(this), Values.MoneyFullPrecision.format(monetaryAmount)));
 
         return Money.of(currencyCode, amount - monetaryAmount.getAmount());
     }
@@ -187,6 +187,6 @@ public final class Money implements Comparable<Money>
     @Override
     public String toString()
     {
-        return Values.Money.format(this);
+        return Values.MoneyFullPrecision.format(this);
     }
 }

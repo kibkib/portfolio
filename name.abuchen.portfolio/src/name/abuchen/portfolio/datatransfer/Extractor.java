@@ -187,7 +187,7 @@ public interface Extractor
         {
             // debug output
             return String.format("%s %s %s %s %s", getDate() != null ? Values.DateTime.format(getDate()) : "",
-                            getTypeInformation(), getAmount() != null ? Values.Money.format(getAmount()) : "",
+                            getTypeInformation(), getAmount() != null ? Values.MoneyFullPrecision.format(getAmount()) : "",
                             getSecurity() != null ? getSecurity().getName() : "",
                             getSource() != null ? getSource() : "");
         }

@@ -390,6 +390,13 @@ public class PortfolioPart implements ClientInputListener
     }
 
     @Inject
+    public void setMoneyPrecision(
+                    @Preference(value = UIConstants.Preferences.FORMAT_MONEY_DIGITS) int moneyPrecision)
+    {
+        onRecalculationNeeded();
+    }
+
+    @Inject
     public void setQuotePrecision(
                     @Preference(value = UIConstants.Preferences.FORMAT_CALCULATED_QUOTE_DIGITS) int quotePrecision)
     {
