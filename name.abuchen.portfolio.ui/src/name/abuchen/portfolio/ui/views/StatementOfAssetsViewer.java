@@ -143,6 +143,7 @@ public class StatementOfAssetsViewer
         private final Taxonomy taxonomy;
         private final ClientFilter clientFilter;
         private final Client filteredClient;
+        private final LastPurchaseSnapshot lastPurchases;
         private CurrencyConverter converter;
 
         private ClientSnapshot clientSnapshot;
@@ -167,6 +168,8 @@ public class StatementOfAssetsViewer
             this.taxonomy = taxonomy;
 
             this.globalInterval = Interval.of(LocalDate.MIN, date);
+
+            this.lastPurchases = new LastPurchaseSnapshot(filteredClient, converter, date);
 
             this.clientSnapshot = ClientSnapshot.create(filteredClient, converter, date);
 
@@ -193,6 +196,23 @@ public class StatementOfAssetsViewer
         public CurrencyConverter getCurrencyConverter()
         {
             return converter;
+        }
+
+        /* package */ LocalDate getLastPurchaseDate(Element element)
+        {
+            return element.isSecurity() ? lastPurchases.getDate(element.getSecurity()) : null;
+        }
+
+        /* package */ Quote getLastPurchasePrice(Element element)
+        {
+            return element.isSecurity() ? lastPurchases.getPrice(element.getSecurity()) : null;
+        }
+
+        /* package */ Double getChangeSinceLastPurchase(Element element)
+        {
+            return element.isSecurity()
+                            ? lastPurchases.getChange(element.getSecurity(), element.getSecurityPosition().getPrice())
+                            : null;
         }
 
         public Interval getGlobalInterval()
@@ -619,6 +639,7 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         addPurchaseCostColumns();
+        addLastPurchaseColumns();
 
         ReportingPeriodLabelProvider labelProvider;
 
@@ -809,6 +830,17 @@ public class StatementOfAssetsViewer
     {
         return Model.class.getSimpleName() + "@collapsed@" + viewId + "@" //$NON-NLS-1$ //$NON-NLS-2$
                         + (taxonomy != null ? taxonomy.getId() : PREFERENCE_NONE);
+    }
+
+    private void addLastPurchaseColumns()
+    {
+        LastPurchaseColumns.createFor(client.getBaseCurrency(),
+                        e -> model == null ? null : model.getLastPurchaseDate((Element) e),
+                        e -> model == null ? null : model.getLastPurchasePrice((Element) e),
+                        e -> model == null ? null : model.getChangeSinceLastPurchase((Element) e)).forEach(column -> {
+                            column.getSorter().wrap(ElementComparator::new);
+                            support.addColumn(column);
+                        });
     }
 
     private void addPurchaseCostColumns()

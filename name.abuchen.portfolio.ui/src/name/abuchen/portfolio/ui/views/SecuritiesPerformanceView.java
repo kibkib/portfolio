@@ -196,12 +196,15 @@ public class SecuritiesPerformanceView extends AbstractFinanceView implements Re
         private final Map<String, AggregateRow> filter2aggregates = new HashMap<>();
         private final Map<String, AggregateRow> predicate2cache = new HashMap<>();
 
+        private final LastPurchaseSnapshot lastPurchases;
+
         private boolean hideTotalsAtTheTop;
         private boolean hideTotalsAtTheBottom;
 
-        public Model(LazySecurityPerformanceSnapshot snapshot)
+        public Model(LazySecurityPerformanceSnapshot snapshot, LastPurchaseSnapshot lastPurchases)
         {
             super(snapshot.getRecords());
+            this.lastPurchases = lastPurchases;
 
             this.hideTotalsAtTheTop = getPreferenceStore().getBoolean(TOP);
             this.hideTotalsAtTheBottom = getPreferenceStore().getBoolean(BOTTOM);
@@ -855,6 +858,7 @@ public class SecuritiesPerformanceView extends AbstractFinanceView implements Re
         CopyPasteSupport.enableFor(records);
 
         createCommonColumns();
+        addLastPurchaseColumns();
         createDividendColumns();
         addPerformanceColumns();
         addCapitalGainsColumns();
@@ -936,6 +940,17 @@ public class SecuritiesPerformanceView extends AbstractFinanceView implements Re
         reportingPeriodUpdated();
 
         return container;
+    }
+
+    private void addLastPurchaseColumns()
+    {
+        LastPurchaseColumns.createFor(getClient().getBaseCurrency(),
+                        () -> model == null ? null : model.lastPurchases,
+                        e -> ((LazySecurityPerformanceRecord) e).getSecurity(),
+                        e -> ((LazySecurityPerformanceRecord) e).getLatestSecurityPrice()).forEach(column -> {
+                            column.setLabelProvider(new RowElementLabelProvider(column));
+                            recordColumns.addColumn(column);
+                        });
     }
 
     private void createCommonColumns()
@@ -1993,7 +2008,8 @@ public class SecuritiesPerformanceView extends AbstractFinanceView implements Re
         Interval period = dropDown.getSelectedPeriod().toInterval(LocalDate.now());
         CurrencyConverter converter = new CurrencyConverterImpl(factory, getClient().getBaseCurrency());
 
-        model = new Model(LazySecurityPerformanceSnapshot.create(filteredClient, converter, period));
+        model = new Model(LazySecurityPerformanceSnapshot.create(filteredClient, converter, period),
+                        new LastPurchaseSnapshot(filteredClient, converter, period.getEnd()));
 
         recordColumns.invalidateCache();
         records.setInput(model.getRows());

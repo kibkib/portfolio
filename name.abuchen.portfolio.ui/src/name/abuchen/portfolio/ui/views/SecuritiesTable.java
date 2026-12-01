@@ -53,6 +53,8 @@ import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.model.Watchlist;
+import name.abuchen.portfolio.money.CurrencyConverterImpl;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.online.Factory;
 import name.abuchen.portfolio.online.QuoteFeed;
@@ -126,6 +128,8 @@ public final class SecuritiesTable implements ModificationListener
     };
 
     private ShowHideColumnHelper support;
+    private LastPurchaseSnapshot lastPurchases;
+    private LocalDate lastPurchaseSnapshotDate;
 
     public SecuritiesTable(Composite parent, AbstractFinanceView view)
     {
@@ -148,6 +152,7 @@ public final class SecuritiesTable implements ModificationListener
 
         addMasterDataColumns();
         addColumnLatestPrice();
+        addLastPurchaseColumns();
         addDeltaColumn();
         addDeltaAmountColumn();
         addColumnDateOfLatestPrice();
@@ -187,6 +192,25 @@ public final class SecuritiesTable implements ModificationListener
         securities.refresh();
 
         hookContextMenu();
+    }
+
+    private void addLastPurchaseColumns()
+    {
+        LastPurchaseColumns.createFor(getClient().getBaseCurrency(), this::getLastPurchases, e -> (Security) e,
+                        e -> ((Security) e).getSecurityPrice(LocalDate.now())).forEach(support::addColumn);
+    }
+
+    private LastPurchaseSnapshot getLastPurchases()
+    {
+        var date = LocalDate.now();
+        if (lastPurchases == null || !date.equals(lastPurchaseSnapshotDate))
+        {
+            var factory = view.getFromContext(ExchangeRateProviderFactory.class);
+            var converter = new CurrencyConverterImpl(factory, getClient().getBaseCurrency());
+            lastPurchases = new LastPurchaseSnapshot(getClient(), converter, date);
+            lastPurchaseSnapshotDate = date;
+        }
+        return lastPurchases;
     }
 
     private void addDividendColumns()
@@ -716,6 +740,7 @@ public final class SecuritiesTable implements ModificationListener
 
     public void setInput(List<Security> securities)
     {
+        lastPurchases = null;
         this.support.invalidateCache();
         this.securities.setInput(securities);
         this.watchlist = null;
@@ -723,6 +748,7 @@ public final class SecuritiesTable implements ModificationListener
 
     public void setInput(Watchlist watchlist)
     {
+        lastPurchases = null;
         this.support.invalidateCache();
         this.securities.setInput(watchlist.getSecurities());
         this.watchlist = watchlist;
@@ -730,6 +756,7 @@ public final class SecuritiesTable implements ModificationListener
 
     public void refresh(Security security)
     {
+        lastPurchases = null;
         this.support.invalidateCache();
         this.metricsCache.remove(security);
         this.securities.refresh(security, true);
@@ -743,6 +770,7 @@ public final class SecuritiesTable implements ModificationListener
 
             if (updateLabels)
             {
+                lastPurchases = null;
                 metricsCache.clear();
                 support.invalidateCache();
             }
