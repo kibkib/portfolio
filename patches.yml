@@ -8,11 +8,11 @@
   },
   "distribution": {
     "id": "kibkib",
-    "revision": 4,
+    "revision": 5,
     "channel": "custom",
     "update_policy": "disabled",
     "data_format_changes": false,
-    "release_tag": "kibkib-v0.90.0-r4",
+    "release_tag": "kibkib-v0.90.0-r5",
     "official_control": {
       "build_id": "upstream-0.90.0-20261128T192219Z",
       "commit": "789cbb149c2d891d9c353dbac467a15f91e5890b",
@@ -94,6 +94,31 @@
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
       }
+    },
+    {
+      "id": "last-purchase-columns",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/last-purchase-columns",
+      "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
+      "tip": "1605909f55de14d27523c5b7d607410fe37e7f8b",
+      "commits": [
+        "1605909f55de14d27523c5b7d607410fe37e7f8b"
+      ],
+      "order": 40,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/last-purchase-columns.md",
+      "notes": "Optimized user-supplied patch applies to 0.90.0; only new property key ordering adjusted by upstream formatter. Supplied tests plus edge-case and scale regressions. UI-only columns; no core/model changes.",
+      "source_patch_sha256": "83f642ce5b49b2441cf2e30e627c8a35973f8b4f31ff8eced53bbf328d6daf53",
+      "documentation": {
+        "title": "Last purchase columns",
+        "benefit": "Shows the latest buy date, execution price and quote change in three security views, with lazy cached lookup.",
+        "introduced_in": "kibkib-v0.90.0-r5",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
     }
   ],
   "gates": [
@@ -152,7 +177,7 @@
       "status": "reviewed",
       "source_branch": "feature/custom-distribution",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "ae95b39e27b6454abf5b8f8a4485f8fa1c51c673",
+      "tip": "dc5fc0ca0371184c476196af181ce17cf566d279",
       "commits": [
         "a90905d2c3ddc5c1a346d4c4ce3e813aa78ac3c6",
         "175bf3290a42a57657f1c78988b4bb73d77b5cda",
@@ -161,7 +186,8 @@
         "2cadf864b8181fa161651a20e00dc5b5ba922727",
         "1511c93f1e75211d39c137a47b18f8189696fbc6",
         "f11fa194af724cfdec4ac7b81df7daaf109dfa38",
-        "ae95b39e27b6454abf5b8f8a4485f8fa1c51c673"
+        "ae95b39e27b6454abf5b8f8a4485f8fa1c51c673",
+        "dc5fc0ca0371184c476196af181ce17cf566d279"
       ],
       "order": 10000,
       "depends_on": [],
