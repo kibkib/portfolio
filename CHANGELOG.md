@@ -19,6 +19,32 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.90.0-r7
+
+### Translations
+
+- **Czech translation update** (`czech-translation-update`): import the latest
+  supplied POEditor export for the 19 contexts of stable PP 0.90.0. Update 759
+  translations; 1,925 are already identical; no skipped or incompatible entries.
+  Preserve all five functional patches and all their Custom Czech keys.
+- Source: `Portfolio_Performance_Czech_po_update.json`, SHA-256
+  `6867df83d10dae24aba16ab9d8f47ddea421fd13469f77b23634ab676a9659a9`.
+  Translations: POEditor Czech contributors; individual authors are not included
+  in the export, supplied by kibkib. No upstream PR submitted.
+- Use PP's official context mapping, technical MessageFormat apostrophe escaping
+  and canonical ResourceBundle Editor formatting. Do not edit the language.
+  [Implementation and repeatable update procedure](distribution/patches/czech-translation-update.md).
+
+### Integration and verification
+
+- Record an explicit resolution for two adjacent-edit conflicts in the Czech UI
+  resource. Preserve Custom keys and import the new POEditor text; unexpected
+  conflict inputs still stop integration. The independent feature remains based
+  on 0.90.0 and contains Czech properties only.
+- STANDARD: targeted importer/conflict regressions, complete Maven suite and
+  portable Windows x64 ZIP. No Sandbox, interactive GUI or installer testing.
+- Keep production Java, other languages, data formats and bundled JRE unchanged.
+
 ## kibkib-v0.90.0-r6
 
 ### Functional patches
