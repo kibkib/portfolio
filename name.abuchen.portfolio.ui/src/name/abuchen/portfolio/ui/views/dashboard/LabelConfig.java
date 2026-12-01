@@ -122,6 +122,16 @@ public class LabelConfig implements WidgetConfig
             delegate.update();
             delegate.getClient().touch();
         }));
+
+        manager.add(new SimpleAction(Messages.MenuResetLabel, a -> {
+            delegate.getWidget().setLabel(WidgetFactory.valueOf(delegate.getWidget().getType()).getLabel());
+
+            delegate.optionallyGet(DataSeriesConfig.class).filter(c -> c.getDataSeries() != null)
+                            .ifPresent(c -> delegate.onWidgetConfigEdited(DataSeriesConfig.class));
+
+            delegate.update();
+            delegate.getClient().touch();
+        }));
     }
 
     private InputDialog createSingleLine()
