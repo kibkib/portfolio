@@ -54,7 +54,7 @@ public class CheckValidTypesAction implements ImportAction
                             .collect(MoneyCollectors.sum(transaction.getCurrencyCode()));
             if (!taxes.isZero())
                 return new Status(Status.Code.ERROR, MessageFormat.format(
-                                Messages.MsgCheckTransactionTypeCannotHaveTaxes, type, Values.Money.format(taxes)));
+                                Messages.MsgCheckTransactionTypeCannotHaveTaxes, type, Values.MoneyFullPrecision.format(taxes)));
         }
 
         if (type != AccountTransaction.Type.DIVIDENDS)
@@ -63,7 +63,7 @@ public class CheckValidTypesAction implements ImportAction
                             .collect(MoneyCollectors.sum(transaction.getCurrencyCode()));
             if (!fees.isZero())
                 return new Status(Status.Code.ERROR, MessageFormat.format(
-                                Messages.MsgCheckTransactionTypeCannotHaveFees, type, Values.Money.format(fees)));
+                                Messages.MsgCheckTransactionTypeCannotHaveFees, type, Values.MoneyFullPrecision.format(fees)));
         }
 
         return Status.OK_STATUS;

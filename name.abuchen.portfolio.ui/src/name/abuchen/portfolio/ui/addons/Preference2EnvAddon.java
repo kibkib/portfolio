@@ -159,6 +159,13 @@ public class Preference2EnvAddon
     }
 
     @Inject
+    public void setMoneyPrecision(
+                    @Preference(value = UIConstants.Preferences.FORMAT_MONEY_DIGITS) int moneyPrecision)
+    {
+        FormatHelper.setMoneyDisplayPrecision(moneyPrecision);
+    }
+
+    @Inject
     public void setQuotePrecision(
                     @Preference(value = UIConstants.Preferences.FORMAT_CALCULATED_QUOTE_DIGITS) int quotePrecision)
     {

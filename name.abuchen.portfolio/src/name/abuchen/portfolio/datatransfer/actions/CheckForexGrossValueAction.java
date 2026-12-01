@@ -80,7 +80,7 @@ public class CheckForexGrossValueAction implements ImportAction
         {
             return new Status(Status.Code.ERROR,
                             MessageFormat.format(Messages.MsgCheckConfiguredAndCalculatedGrossValueDoNotMatch,
-                                            Values.Money.format(unitValue), Values.Money.format(calculatedValue)));
+                                            Values.MoneyFullPrecision.format(unitValue), Values.MoneyFullPrecision.format(calculatedValue)));
         }
 
         return Status.OK_STATUS;
