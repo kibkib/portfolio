@@ -123,15 +123,15 @@ public class LabelConfig implements WidgetConfig
             delegate.getClient().touch();
         }));
 
-        manager.add(new SimpleAction(Messages.MenuResetLabel, a -> {
-            delegate.getWidget().setLabel(WidgetFactory.valueOf(delegate.getWidget().getType()).getLabel());
-
-            delegate.optionallyGet(DataSeriesConfig.class).filter(c -> c.getDataSeries() != null)
-                            .ifPresent(c -> delegate.onWidgetConfigEdited(DataSeriesConfig.class));
-
+        var defaultLabel = delegate.getDefaultLabel();
+        var resetLabel = new SimpleAction(Messages.MenuResetLabel, a -> {
+            delegate.getWidget().setLabel(delegate.getDefaultLabel());
             delegate.update();
             delegate.getClient().touch();
-        }));
+        });
+        resetLabel.setToolTipText(defaultLabel.replace("&", "&&")); //$NON-NLS-1$ //$NON-NLS-2$
+        resetLabel.setEnabled(!defaultLabel.equals(delegate.getWidget().getLabel()));
+        manager.add(resetLabel);
     }
 
     private InputDialog createSingleLine()

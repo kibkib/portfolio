@@ -80,6 +80,14 @@ public abstract class WidgetDelegate<D>
         return config.stream();
     }
 
+    /** Returns the current localized default without changing widget state. */
+    public String getDefaultLabel()
+    {
+        String label = WidgetFactory.valueOf(getWidget().getType()).getLabel();
+        return optionallyGet(DataSeriesConfig.class).map(DataSeriesConfig::getDataSeries)
+                        .map(series -> label + ", " + series.getLabel()).orElse(label); //$NON-NLS-1$
+    }
+
     public void onWidgetConfigEdited(Class<? extends WidgetConfig> type)
     {
         if (type == DataSeriesConfig.class)

@@ -1,6 +1,7 @@
 package name.abuchen.portfolio.ui.views.dashboard;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -159,7 +160,9 @@ public class WidgetResetLabelTest
         var touches = new AtomicInteger();
         client.addPropertyChangeListener("touch", event -> touches.incrementAndGet());
 
-        reset(delegate).run();
+        var action = reset(delegate);
+        assertEquals(delegate.getDefaultLabel(), action.getToolTipText());
+        action.run();
 
         assertEquals(WidgetFactory.HEADING.getLabel(), widget.getLabel());
         assertEquals(widget.getLabel(), ((Label) delegate.getTitleControl()).getText());
@@ -208,7 +211,9 @@ public class WidgetResetLabelTest
         delegate.getWidget().setLabel("Old ratio label");
         var before = Map.copyOf(delegate.getWidget().getConfiguration());
 
-        reset(delegate).run();
+        var action = reset(delegate);
+        assertEquals(delegate.getDefaultLabel(), action.getToolTipText());
+        action.run();
 
         assertEquals(WidgetFactory.RATIO.getLabel() + ", " + selected.get(0).getLabel() + " / "
                         + selected.get(1).getLabel(), delegate.getWidget().getLabel());
@@ -272,5 +277,95 @@ public class WidgetResetLabelTest
         assertEquals("Reset label", english.getProperty("MenuResetLabel"));
         assertEquals("Obnovit původní popisek", czech.getProperty("MenuResetLabel"));
         assertNotNull(Messages.MenuRenameLabel);
+    }
+
+    @Test
+    public void defaultLabelAndMenuPreviewHaveNoSideEffects()
+    {
+        var client = new Client();
+        new AccountBuilder().addTo(client).setName("Current series");
+        var data = data(client);
+        var widget = WidgetFactory.TOTAL_SUM.constructWidget();
+        var delegate = new TestDelegate(widget, data);
+        var config = new DataSeriesConfig(delegate, false);
+        delegate.addConfig(config);
+        var selected = data.getDataSeriesSet().getAvailableSeries().stream()
+                        .filter(s -> s.getType() == DataSeries.Type.ACCOUNT).findFirst().orElseThrow();
+        config.setDataSeries(selected);
+        widget.setLabel("Keep my label");
+        var before = Map.copyOf(widget.getConfiguration());
+        var touches = new AtomicInteger();
+        client.addPropertyChangeListener("touch", event -> touches.incrementAndGet());
+        delegate.updates = 0;
+
+        var expected = WidgetFactory.TOTAL_SUM.getLabel() + ", " + selected.getLabel();
+        assertEquals(expected, delegate.getDefaultLabel());
+        assertEquals(expected, delegate.getDefaultLabel());
+        assertEquals(expected, reset(delegate).getToolTipText());
+
+        assertEquals("Keep my label", widget.getLabel());
+        assertEquals(before, widget.getConfiguration());
+        assertEquals(0, delegate.updates);
+        assertEquals(0, touches.get());
+    }
+
+    @Test
+    public void unchangedLabelIsDisabledButStillPresentInNativeMenu()
+    {
+        var widget = WidgetFactory.HEADING.constructWidget();
+        var delegate = new TestDelegate(widget, data(new Client()));
+        widget.setLabel(delegate.getDefaultLabel());
+        var manager = menu(delegate);
+        try
+        {
+            var nativeMenu = manager.createContextMenu(shell);
+            manager.updateAll(true);
+            var items = Arrays.stream(nativeMenu.getItems())
+                            .filter(item -> Messages.MenuResetLabel.equals(item.getText())).toList();
+            assertEquals(1, items.size());
+            assertFalse(items.get(0).getEnabled());
+            assertEquals(delegate.getDefaultLabel(), items.get(0).getToolTipText());
+        }
+        finally
+        {
+            manager.dispose();
+        }
+        assertEquals(0, delegate.updates);
+    }
+
+    @Test
+    public void onlyExactLabelMatchDisablesResetAndReopeningReevaluatesIt()
+    {
+        var widget = WidgetFactory.HEADING.constructWidget();
+        var delegate = new TestDelegate(widget, data(new Client()));
+        widget.setLabel(delegate.getDefaultLabel());
+        assertFalse(reset(delegate).isEnabled());
+        widget.setLabel(delegate.getDefaultLabel() + " ");
+        assertTrue(reset(delegate).isEnabled());
+        widget.setLabel(delegate.getDefaultLabel().toUpperCase(java.util.Locale.ROOT));
+        assertTrue(reset(delegate).isEnabled());
+        reset(delegate).run();
+        assertFalse(reset(delegate).isEnabled());
+    }
+
+    @Test
+    public void tooltipEscapesSwtMnemonicsWithoutChangingStoredLabel()
+    {
+        var client = new Client();
+        new AccountBuilder().addTo(client).setName("Cash & bonds && more");
+        var data = data(client);
+        var delegate = new TestDelegate(WidgetFactory.TOTAL_SUM.constructWidget(), data);
+        var config = new DataSeriesConfig(delegate, false);
+        delegate.addConfig(config);
+        var selected = data.getDataSeriesSet().getAvailableSeries().stream()
+                        .filter(s -> s.getType() == DataSeries.Type.ACCOUNT).findFirst().orElseThrow();
+        config.setDataSeries(selected);
+        delegate.getWidget().setLabel("Custom");
+        var expected = delegate.getDefaultLabel();
+        var action = reset(delegate);
+        assertEquals(expected.replace("&", "&&"), action.getToolTipText());
+        action.run();
+        assertEquals(expected, delegate.getWidget().getLabel());
+        assertFalse(reset(delegate).isEnabled());
     }
 }
