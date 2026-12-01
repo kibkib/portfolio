@@ -42,6 +42,12 @@ public class FormattingPreferencePage extends FieldEditorPreferencePage
                         Messages.PrefLabelSharesDigits, getFieldEditorParent(), 1);
         sharesPrecisionEditor.setValidRange(0, Values.Share.precision());
         addField(sharesPrecisionEditor);
+
+        IntegerFieldEditor moneyPrecisionEditor = new IntegerFieldEditor(Preferences.FORMAT_MONEY_DIGITS,
+                        Messages.PrefLabelMoneyDigits, getFieldEditorParent(), 1);
+        moneyPrecisionEditor.setValidRange(0, Values.Amount.precision());
+        addField(moneyPrecisionEditor);
+
         IntegerFieldEditor quotePrecisionEditor = new IntegerFieldEditor(Preferences.FORMAT_CALCULATED_QUOTE_DIGITS,
                         Messages.PrefLabelQuoteDigits, getFieldEditorParent(), 1);
         quotePrecisionEditor.setValidRange(0, Values.Quote.precision());
