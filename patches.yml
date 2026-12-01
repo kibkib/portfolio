@@ -8,11 +8,11 @@
   },
   "distribution": {
     "id": "kibkib",
-    "revision": 6,
+    "revision": 7,
     "channel": "custom",
     "update_policy": "disabled",
     "data_format_changes": false,
-    "release_tag": "kibkib-v0.90.0-r6",
+    "release_tag": "kibkib-v0.90.0-r7",
     "official_control": {
       "build_id": "upstream-0.90.0-20261128T192219Z",
       "commit": "789cbb149c2d891d9c353dbac467a15f91e5890b",
@@ -144,6 +144,53 @@
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
       }
+    },
+    {
+      "id": "czech-translation-update",
+      "category": "translation",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/czech-translation-update",
+      "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
+      "tip": "158428b3a03a9b477ba33628d1cfc46620cb1589",
+      "commits": [
+        "158428b3a03a9b477ba33628d1cfc46620cb1589"
+      ],
+      "order": 60,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/czech-translation-update.md",
+      "notes": "Czech properties only, 19 official contexts. Latest supplied POEditor export; official technical escaping and canonical formatter. Two reviewed adjacent-edit conflicts preserve all Custom keys; exact stage and output SHA pins required.",
+      "reviewed_conflicts": [
+        {
+          "source_sha": "158428b3a03a9b477ba33628d1cfc46620cb1589",
+          "path": "name.abuchen.portfolio.ui/src/name/abuchen/portfolio/ui/messages_cs.properties",
+          "base_blob": "7cfb3527773fa21591b1fe9b7069543f9f68918d",
+          "ours_blob": "e437c515efa0b8341c64ff4c87fea971a6e98dd5",
+          "theirs_blob": "9a6977160a3287cde1a043c610a17278d013c8b3",
+          "resolution_commit": "9878903610b47a52978f6af47cf9522a27d3c30b",
+          "resolution_blob": "c89570ad17958102a76fc7d25559d670b678805e"
+        }
+      ],
+      "source_export": {
+        "file": "Portfolio_Performance_Czech_po_update.json",
+        "sha256": "6867df83d10dae24aba16ab9d8f47ddea421fd13469f77b23634ab676a9659a9",
+        "items": 2684,
+        "contexts": 19,
+        "changed": 759,
+        "same": 1925,
+        "skipped": 0,
+        "incompatible": 0,
+        "provenance": "Latest user-supplied POEditor export; API access unavailable, user confirmed this source."
+      },
+      "documentation": {
+        "title": "Czech translation update",
+        "benefit": "Refreshes 759 Czech translations across 19 PP contexts while retaining Custom labels and all existing functionality.",
+        "introduced_in": "kibkib-v0.90.0-r7",
+        "original_author": "POEditor Czech contributors (individual authors not included in the export)",
+        "supplied_by": "kibkib"
+      }
     }
   ],
   "gates": [
@@ -179,6 +226,21 @@
       ]
     },
     {
+      "name": "czech-translation-verification",
+      "argv": [
+        "{python}",
+        "{controller}/distribution/verify_czech_translation.py",
+        "--repo",
+        "{worktree}",
+        "--manifest",
+        "{manifest}",
+        "--home",
+        "{home}",
+        "--output",
+        "{run}/translation-verification"
+      ]
+    },
+    {
       "name": "isolated-installer-and-runtime",
       "argv": [
         "{python}",
@@ -202,7 +264,7 @@
       "status": "reviewed",
       "source_branch": "feature/custom-distribution",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "01d47876ba71bfab6dd10fda1da39fe3ec869148",
+      "tip": "a213fd86483ae4f1f19d57db3ed0abb758a8f06c",
       "commits": [
         "a90905d2c3ddc5c1a346d4c4ce3e813aa78ac3c6",
         "175bf3290a42a57657f1c78988b4bb73d77b5cda",
@@ -214,7 +276,9 @@
         "ae95b39e27b6454abf5b8f8a4485f8fa1c51c673",
         "dc5fc0ca0371184c476196af181ce17cf566d279",
         "312599d80d5082235bbbba6069e601f332c1fbd2",
-        "01d47876ba71bfab6dd10fda1da39fe3ec869148"
+        "01d47876ba71bfab6dd10fda1da39fe3ec869148",
+        "ed5dab2c085dcf9ebda8a7c20fe975ac8a6597bf",
+        "a213fd86483ae4f1f19d57db3ed0abb758a8f06c"
       ],
       "order": 10000,
       "depends_on": [],

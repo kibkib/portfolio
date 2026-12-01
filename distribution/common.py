@@ -58,6 +58,9 @@ def plan(repo,manifest):
         if git(repo,'rev-parse',p['source_branch'])!=tip:raise Failure('Source branch moved; update the reviewed pin: '+id)
         commits=[full_sha(s) for s in p['commits']]
         if not commits or len(commits)!=len(set(commits)):raise Failure('Empty or duplicate commit list: '+id)
+        if p.get('reviewed_conflicts'):
+            from reviewed_conflicts import validate
+            for rule in p['reviewed_conflicts']:validate(repo,rule,commits)
         actual=git(repo,'rev-list','--reverse',start+'..'+tip).splitlines()
         if actual!=commits:raise Failure('Pinned commit list is not the complete linear source branch: '+id)
         parent=start
@@ -80,7 +83,11 @@ def plan(repo,manifest):
         ordered.append(pick['id']);del pending[pick['id']]
     queue=[]
     for id in ordered:
-        queue.extend({'patch':id,'sha':s,'kind':'distribution' if id in distribution_ids else 'functional'} for s in enabled[id]['commits'])
+        for s in enabled[id]['commits']:
+            item={'patch':id,'sha':s,'kind':'distribution' if id in distribution_ids else 'functional'}
+            resolutions=[r for r in enabled[id].get('reviewed_conflicts',[]) if r['source_sha']==s]
+            if resolutions:item['reviewed_conflicts']=resolutions
+            queue.append(item)
     if len({q['sha'] for q in queue})!=len(queue):raise Failure('A commit is selected by more than one patch')
     if not manifest.get('gates') or any(not g.get('argv') for g in manifest['gates']):raise Failure('At least one executable build/test gate is required')
     for gate in manifest['gates']:

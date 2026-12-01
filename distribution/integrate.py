@@ -64,7 +64,12 @@ def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_resul
     try:
         git(repo,'worktree','add','--detach',wt,p['base'])
         for index,item in enumerate(p['queue'],1):
-            git(wt,'cherry-pick','--no-commit',item['sha'])
+            picked=git(wt,'cherry-pick','--no-commit',item['sha'],check=False)
+            if picked.returncode:
+                from reviewed_conflicts import apply
+                reviewed=apply(wt,item.get('reviewed_conflicts',[]))
+                result.setdefault('applied_reviewed_conflicts',[]).extend(reviewed)
+                save(run/'integration.json',result)
             if not git(wt,'diff','--cached','--name-only'):raise Failure('Patch is empty/already present: '+item['patch'])
             git(wt,'-c','core.hooksPath='+str(run/'no-hooks'),'commit','--reuse-message='+item['sha'],extra_env={
                 'GIT_COMMITTER_NAME':'PP Integration','GIT_COMMITTER_EMAIL':'pp-integration@local.invalid',
