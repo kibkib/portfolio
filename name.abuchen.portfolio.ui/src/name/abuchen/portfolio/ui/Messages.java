@@ -245,6 +245,10 @@ public class Messages extends NLS
     public static String ColumnLastTransactionDate;
     public static String ColumnLastDividendPayment;
     public static String ColumnLastDividendPayment_MenuLabel;
+    public static String ColumnLastPurchaseChange;
+    public static String ColumnLastPurchaseChange_Description;
+    public static String ColumnLastPurchaseDate;
+    public static String ColumnLastPurchasePrice;
     public static String ColumnLatest;
     public static String ColumnLatest_MenuLabel;
     public static String ColumnLatestDate;
@@ -484,6 +488,7 @@ public class Messages extends NLS
     public static String GroupLabelAttributes;
     public static String GroupLabelDataQuality;
     public static String GroupLabelDividends;
+    public static String GroupLabelLastPurchase;
     public static String GroupLabelPerformance;
     public static String GroupLabelQuoteFeed;
     public static String HeatmapOrnamentAverage;
