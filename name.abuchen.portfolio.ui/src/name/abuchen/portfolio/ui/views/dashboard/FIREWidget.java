@@ -115,7 +115,7 @@ public class FIREWidget extends WidgetDelegate<FIREWidget.FIREData>
                             new LabelOnly(MessageFormat.format(Messages.LabelColonSeparated, label, display)));
 
             manager.add(new SimpleAction(label + "...", a -> { //$NON-NLS-1$
-                var initial = money != null ? Values.Amount.format(money.getAmount()) : ""; //$NON-NLS-1$
+                var initial = money != null ? Values.AmountFullPrecision.format(money.getAmount()) : ""; //$NON-NLS-1$
                 var dialog = new InputDialog(Display.getCurrent().getActiveShell(), label, label, initial, null);
 
                 if (dialog.open() != Window.OK)
@@ -313,7 +313,7 @@ public class FIREWidget extends WidgetDelegate<FIREWidget.FIREData>
         if (currentFireNumber != null)
         {
             fireNumberLabel.setText(Values.MoneyShort.format(currentFireNumber, currency));
-            fireNumberInput.setText(Values.Amount.format(currentFireNumber.getAmount()));
+            fireNumberInput.setText(Values.AmountFullPrecision.format(currentFireNumber.getAmount()));
         }
         else
         {
@@ -331,7 +331,7 @@ public class FIREWidget extends WidgetDelegate<FIREWidget.FIREData>
         if (currentMonthlySavings != null)
         {
             monthlySavingsLabel.setText(Values.MoneyShort.format(currentMonthlySavings, currency));
-            monthlySavingsInput.setText(Values.Amount.format(currentMonthlySavings.getAmount()));
+            monthlySavingsInput.setText(Values.AmountFullPrecision.format(currentMonthlySavings.getAmount()));
         }
         else
         {
@@ -523,7 +523,7 @@ public class FIREWidget extends WidgetDelegate<FIREWidget.FIREData>
     {
         Money currentFireNumber = get(FIRENumberConfig.class).getFireNumber();
         if (currentFireNumber != null)
-            fireNumberInput.setText(Values.Amount.format(currentFireNumber.getAmount()));
+            fireNumberInput.setText(Values.AmountFullPrecision.format(currentFireNumber.getAmount()));
         else
             fireNumberInput.setText(DEFAULT_FIRE_NUMBER_INPUT);
     }
@@ -532,7 +532,7 @@ public class FIREWidget extends WidgetDelegate<FIREWidget.FIREData>
     {
         Money currentMonthlySavings = get(FIREMonthlySavingsConfig.class).getMonthlySavings();
         if (currentMonthlySavings != null)
-            monthlySavingsInput.setText(Values.Amount.format(currentMonthlySavings.getAmount()));
+            monthlySavingsInput.setText(Values.AmountFullPrecision.format(currentMonthlySavings.getAmount()));
         else
             monthlySavingsInput.setText(DEFAULT_MONTHLY_SAVINGS_INPUT);
     }
@@ -603,14 +603,14 @@ public class FIREWidget extends WidgetDelegate<FIREWidget.FIREData>
                 setter.accept(newValue);
 
             label.setText(Values.MoneyShort.format(newValue, currency));
-            input.setText(Values.Amount.format(newValue.getAmount()));
+            input.setText(Values.AmountFullPrecision.format(newValue.getAmount()));
         }
         catch (IllegalArgumentException e)
         {
             if (currentValue != null)
             {
                 label.setText(Values.MoneyShort.format(currentValue, currency));
-                input.setText(Values.Amount.format(currentValue.getAmount()));
+                input.setText(Values.AmountFullPrecision.format(currentValue.getAmount()));
             }
             else
             {
@@ -786,7 +786,7 @@ public class FIREWidget extends WidgetDelegate<FIREWidget.FIREData>
         if (userFireNumber != null)
         {
             fireNumberLabel.setText(Values.MoneyShort.format(userFireNumber, currency));
-            fireNumberInput.setText(Values.Amount.format(userFireNumber.getAmount()));
+            fireNumberInput.setText(Values.AmountFullPrecision.format(userFireNumber.getAmount()));
         }
         else
         {
@@ -800,7 +800,7 @@ public class FIREWidget extends WidgetDelegate<FIREWidget.FIREData>
             monthlySavingsLabel.setText(Values.MoneyShort.format(userMonthlySavings, currency));
             monthlySavingsLabel.setTextColor(userMonthlySavings.isNegative() ? Colors.theme().redForeground()
                             : Colors.theme().greenForeground());
-            monthlySavingsInput.setText(Values.Amount.format(userMonthlySavings.getAmount()));
+            monthlySavingsInput.setText(Values.AmountFullPrecision.format(userMonthlySavings.getAmount()));
         }
         else
         {

@@ -137,6 +137,9 @@ public interface UIConstants
          */
         String FORMAT_SHARES_DIGITS = "FORMAT_SHARES_DIGITS"; //$NON-NLS-1$
 
+        /** Display precision of money labels; does not change monetary storage or input. */
+        String FORMAT_MONEY_DIGITS = "FORMAT_MONEY_DIGITS"; //$NON-NLS-1$
+
         /*
          * Preference key for display precision of quote values
          */
