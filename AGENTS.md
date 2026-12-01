@@ -53,3 +53,15 @@ Add or update tests for any business logic change, especially in `name.abuchen.p
   Rebuild existing releases from their pinned export/commits. Apply official
   technical escaping and canonical formatting without editing the translation
   wording. Keep API credentials outside Git and logs.
+
+- Release packages are Windows x86_64 ZIP/EXE and Linux GTK x86_64 tar.gz, with
+  platform-specific bundled runtimes. Reuse verified Maven evidence only for
+  the exact source/tree, manifest, toolchain and preserved product files.
+  Keep STANDARD/FULL; packaging reuse is not a third qualification mode.
+- Store binaries as GitHub Release assets outside Git. Generate SHA256SUMS.txt
+  and English notes from the qualified commit's CHANGELOG plus actual evidence.
+  Never call a static Linux inspection a native runtime test. A documentation
+  maintenance head may follow an immutable application release tag.
+- Prepare an exact publication plan before approval. Publish only after explicit
+  approval of its SHA-256, refs, custom lease and latest release assets. Never
+  replace tags/assets, create implicit tags, activate Actions or enable an updater.
