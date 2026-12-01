@@ -54,6 +54,8 @@ def validate_assets(plan):
 def prepare(repo,build_result,qualification,output):
     repo=pathlib.Path(repo).resolve();build_result=pathlib.Path(build_result).resolve();output=pathlib.Path(output).resolve()
     if output.exists():raise Failure('Publication preparation directory already exists')
+    worktrees=[pathlib.Path(line.removeprefix('worktree ')).resolve() for line in git(repo,'worktree','list','--porcelain').splitlines() if line.startswith('worktree ')]
+    if any(output.is_relative_to(worktree) for worktree in worktrees):raise Failure('Release binaries must remain outside every Git worktree')
     verify_origin(repo)
     built=read(build_result);scope=read(qualification);source=built['source_sha'];tag=built['custom_identity']['release']
     if built['status']!='passed' or built['tests']['failures'] or built['tests']['errors'] or not built['tests']['tests']:raise Failure('Successful build/tests required')
@@ -91,6 +93,8 @@ def prepare(repo,build_result,qualification,output):
         if old and not ref.startswith('refs/tags/'):
             nonfast=git(repo,'merge-base','--is-ancestor',old,sha,check=False).returncode!=0
             if nonfast and ref!='refs/heads/custom':raise Failure('Non-fast-forward is allowed only for generated custom')
+            if nonfast and old not in {value for key,value in remote.items() if key.startswith('refs/tags/kibkib-v')}:
+                raise Failure('Previous remote custom must first be retained by an immutable release tag')
         audit(repo,ref)
         updates.append({'ref':ref,'old':old,'new':sha,'refspec':ref+':'+ref,'force_with_lease':nonfast})
     protected={r:remote.get(r) for r in ['refs/heads/master','refs/heads/upstream-baseline']}
@@ -143,6 +147,10 @@ def publish(repo,path,approval,execute=False):
         result['refs_verified']=True;save(evidence,result)
         command(['gh','release','create',plan['tag'],'--repo',REPOSITORY,'--verify-tag','--draft','--title','Portfolio Performance Custom '+plan['tag'],'--notes-file',plan['notes_file']])
         command(['gh','release','upload',plan['tag'],'--repo',REPOSITORY,*[a['path'] for a in plan['assets']]])
+        draft=gh_json('repos/'+REPOSITORY+'/releases/tags/'+plan['tag'])
+        expected_names={a['name'] for a in plan['assets']}
+        if not draft['draft'] or {a['name'] for a in draft['assets']}!=expected_names:raise Failure('Draft assets differ from the approved plan')
+        verified_asset_ids={a['id'] for a in draft['assets']}
         with tempfile.TemporaryDirectory(prefix='pp-release-verify-') as tmp:
             command(['gh','release','download',plan['tag'],'--repo',REPOSITORY,'--dir',tmp,*[v for a in plan['assets'] for v in ['--pattern',a['name']]]])
             for a in plan['assets']:
@@ -151,6 +159,9 @@ def publish(repo,path,approval,execute=False):
         # A concurrent publication must not be hidden by silently changing latest.
         releases=gh_json('repos/'+REPOSITORY+'/releases')
         if sorted(r['id'] for r in releases if r['tag_name']!=plan['tag'])!=plan['remote_release_ids']:raise Failure('Another Release appeared; leave this one as a draft')
+        draft=gh_json('repos/'+REPOSITORY+'/releases/tags/'+plan['tag'])
+        if not draft['draft'] or {a['id'] for a in draft['assets']}!=verified_asset_ids or {a['name'] for a in draft['assets']}!=expected_names or draft['body'].strip()!=pathlib.Path(plan['notes_file']).read_text(encoding='utf-8').strip():raise Failure('Verified draft changed; do not publish')
+        if remote_refs(repo).get('refs/tags/'+plan['tag'])!=plan['tag_object']:raise Failure('Release tag changed before publication')
         command(['gh','release','edit',plan['tag'],'--repo',REPOSITORY,'--draft=false','--latest'])
         final=gh_json('repos/'+REPOSITORY+'/releases/tags/'+plan['tag'])
         if final['draft'] or {a['name'] for a in final['assets']}!={a['name'] for a in plan['assets']}:raise Failure('Published Release verification failed')

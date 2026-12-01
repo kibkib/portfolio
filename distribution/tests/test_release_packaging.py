@@ -61,5 +61,27 @@ class ReleasePlanTest(unittest.TestCase):
                 p=root/name;p.write_bytes(b'original');plan['assets'].append({'path':str(p),'name':name,'bytes':8,'sha256':digest(p)})
             validate_assets(plan);(root/names[0]).write_bytes(b'tampered')
             with self.assertRaises(Failure):validate_assets(plan)
+    def test_changed_draft_is_never_published(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=pathlib.Path(tmp);tag='kibkib-v0.90.0-r7';source='c'*40
+            names=[f'PortfolioPerformanceCustom-{tag}-win32-x86_64.zip',f'PortfolioPerformanceCustom-{tag}-setup.exe',f'PortfolioPerformanceCustom-{tag}-linux-gtk-x86_64.tar.gz','SHA256SUMS.txt']
+            notes=root/'notes.md';notes.write_text('approved notes');q=root/'qualification.json';q.write_text('{}')
+            plan={'repository':'kibkib/portfolio','tag':tag,'source_commit':source,'tag_object':'d'*40,'assets':[],'notes_file':str(notes),'notes_sha256':digest(notes),'qualification_file':str(q),'qualification_sha256':digest(q),'updates':[{'ref':'refs/heads/custom','old':'a'*40,'new':'b'*40,'refspec':'refs/heads/custom:refs/heads/custom','force_with_lease':True}],'protected_refs':{},'existing_tags':{},'remote_release_ids':[]}
+            for name in names:
+                p=root/name;p.write_bytes(b'original');plan['assets'].append({'path':str(p),'name':name,'bytes':8,'sha256':digest(p)})
+            file=root/'plan.json';file.write_text(json.dumps(plan))
+            draft={'id':1,'tag_name':tag,'draft':True,'body':'approved notes','assets':[{'id':i,'name':n} for i,n in enumerate(names)]}
+            def execute(argv,check=True):
+                if argv[:3]==['gh','release','download']:
+                    dest=pathlib.Path(argv[argv.index('--dir')+1])
+                    for name in names:(dest/name).write_bytes(b'original')
+            def local_git(repo,*args,**kwargs):
+                if args==('rev-parse',tag+'^{commit}'):return source
+                if args==('rev-parse',tag):return plan['tag_object']
+                return 'b'*40
+            from types import SimpleNamespace
+            with patch('releases.verify_origin'),patch('releases.newest_local_release',return_value=tag),patch('releases.git',side_effect=local_git),patch('releases.audit'),patch('releases.remote_refs',side_effect=[{'refs/heads/custom':'a'*40},{'refs/heads/custom':'b'*40}]),patch('releases.gh_json',side_effect=[[],{'workflows':[]},draft,[draft],{**draft,'body':'unapproved replacement'}]),patch('releases.command',side_effect=execute) as commands:
+                with self.assertRaisesRegex(Failure,'Verified draft changed'):publish(root,file,digest(file),True)
+                self.assertFalse(any(c.args[0][:3]==['gh','release','edit'] for c in commands.call_args_list))
 
 if __name__=='__main__':unittest.main()
