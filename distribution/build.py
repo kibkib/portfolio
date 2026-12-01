@@ -73,7 +73,7 @@ def verified_maven_witness(path,source,manifest_file,tool_lock):
     if test_results(source)!=b['tests']:raise Failure('Maven test reports changed or were removed')
     return b
 
-def run(source,home,offline=False,installer=False,distribution_manifest=None,cache_lock=None,defer_success=False,result_pointer=None,resume_maven=None,mode='FULL'):
+def run(source,home,offline=False,installer=False,distribution_manifest=None,cache_lock=None,defer_success=False,result_pointer=None,resume_maven=None,mode='FULL',linux_archive=False):
     if mode not in ('STANDARD','FULL') or (mode=='STANDARD' and installer):raise Failure('STANDARD forbids installer packaging')
     source=pathlib.Path(source).resolve();home=pathlib.Path(home).resolve()
     if not source.is_relative_to(home):raise Failure('Source checkout must be inside the designated workspace home')
@@ -114,7 +114,7 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
     result['git_version']=subprocess.check_output(['git','--version'],text=True).strip()
     result['custom_identity']=identity
     runner=out/'runner';runner.mkdir()
-    for name in ['build.py','common.py','cache_lock.py']:
+    for name in ['build.py','common.py','cache_lock.py','linux_archive.py']:
         shutil.copy2(pathlib.Path(__file__).with_name(name),runner/name)
     if cache_lock:
         shutil.copy2(cache_lock,out/'dependency-cache.lock.json')
@@ -174,6 +174,17 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
                 result['resumed_product_matches_zip']=True
             result['bundled_java_version']=subprocess.check_output([str(directory/java.relative_to(runtime_root)),'-version'],stderr=subprocess.STDOUT,text=True,creationflags=subprocess.CREATE_NO_WINDOW)
         selected=[zips[0]]
+        if linux_archive:
+            if not identity:raise Failure('Linux release packaging requires Custom identity')
+            from linux_archive import package
+            linux_products=list(products.glob('PortfolioPerformance-distro-*-linux.gtk.x86_64.tar.gz'))
+            if len(linux_products)!=1:raise Failure('Expected one Linux GTK x64 Tycho archive')
+            linux_name=f"{launcher}-{identity['release']}-linux-gtk-x86_64.tar.gz"
+            linux_path=out/linux_name
+            linux_result=package(linux_products[0],linux_path,identity,epoch)
+            save(out/'linux-inspection.json',linux_result)
+            result['linux_inspection']='linux-inspection.json'
+            result['artifacts'].append({'file':linux_name,'bytes':linux_path.stat().st_size,'sha256':digest(linux_path)})
         if installer:
             selected.append(compile_installer(source,nsis,env,out,identity))
             result['installer_returncode']=0
@@ -192,6 +203,6 @@ def run(source,home,offline=False,installer=False,distribution_manifest=None,cac
         raise
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--home',type=pathlib.Path,required=True);p.add_argument('--source',type=pathlib.Path,required=True);p.add_argument('--offline',action='store_true');p.add_argument('--installer',action='store_true');p.add_argument('--distribution-manifest',type=pathlib.Path);p.add_argument('--cache-lock',type=pathlib.Path);p.add_argument('--defer-success',action='store_true');p.add_argument('--result-pointer',type=pathlib.Path);p.add_argument('--resume-maven',type=pathlib.Path);p.add_argument('--mode',choices=['STANDARD','FULL'],default='FULL');args=p.parse_args()
-    try:run(args.source,args.home,args.offline,args.installer,args.distribution_manifest,args.cache_lock,args.defer_success,args.result_pointer,args.resume_maven,args.mode)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--home',type=pathlib.Path,required=True);p.add_argument('--source',type=pathlib.Path,required=True);p.add_argument('--offline',action='store_true');p.add_argument('--installer',action='store_true');p.add_argument('--distribution-manifest',type=pathlib.Path);p.add_argument('--cache-lock',type=pathlib.Path);p.add_argument('--defer-success',action='store_true');p.add_argument('--result-pointer',type=pathlib.Path);p.add_argument('--resume-maven',type=pathlib.Path);p.add_argument('--mode',choices=['STANDARD','FULL'],default='FULL');p.add_argument('--linux-archive',action='store_true');args=p.parse_args()
+    try:run(args.source,args.home,args.offline,args.installer,args.distribution_manifest,args.cache_lock,args.defer_success,args.result_pointer,args.resume_maven,args.mode,args.linux_archive)
     except Failure as exc:print(str(exc),file=sys.stderr);sys.exit(1)

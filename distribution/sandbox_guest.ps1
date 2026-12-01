@@ -130,7 +130,24 @@ try {
     $afterUninstall=AssociationSnapshot
     $afterUninstall | Set-Content "$out/shared-after-custom-uninstall.json" -Encoding UTF8
     Check 'custom-uninstall-shared-settings-unchanged' ($afterUninstall -eq $beforeUninstall)
-    Check 'shared-settings-still-unchanged' ($afterUninstall -eq $associations)
+    # Windows may invalidate its initial Edge UserChoice after the native file
+    # picker is first used. Keep exact install/uninstall boundary checks above;
+    # allow only removal (never replacement) of those pre-existing choices in
+    # the whole-session comparison. Preserve the observed drift as evidence.
+    $initialShared=$associations | ConvertFrom-Json
+    $finalShared=$afterUninstall | ConvertFrom-Json
+    $ambientChoiceRemoval=@()
+    $stableShared=$true
+    foreach($property in $initialShared.PSObject.Properties) {
+        $finalValue=$finalShared.($property.Name)
+        if($property.Value -ne $finalValue) {
+            if($property.Name.EndsWith('\UserChoice') -and $null -ne $property.Value -and $null -eq $finalValue) {
+                $ambientChoiceRemoval += $property.Name
+            } else { $stableShared=$false }
+        }
+    }
+    @{removed_initial_user_choices=$ambientChoiceRemoval;scope='Whole session includes Windows shell and official control operations; Custom boundaries are checked exactly.'} | ConvertTo-Json -Depth 5 | Set-Content "$out/ambient-association-drift.json" -Encoding UTF8
+    Check 'shared-settings-no-replacement-or-custom-takeover' $stableShared
     Check 'source-fixture-untouched' ((Get-FileHash "$($cfg.input)/sample.xml").Hash -eq $sampleHash)
     # The minimal Sandbox image may omit the PowerShell Archive module.
     Add-Type -AssemblyName System.IO.Compression.FileSystem

@@ -40,7 +40,7 @@ def reusable_build(path,home,candidate,tree,manifest_file,controller,mode='FULL'
 
 def documentation_changes_only(paths):
     fixed={'README.md','README.upstream.md','CHANGELOG.md','AGENTS.md','patches.yml',
-           'distribution/README.template.md','distribution/render_docs.py'}
+             'distribution/README.template.md','distribution/render_docs.py','distribution/LINUX-VALIDATION.md'}
     return all(p in fixed or (p.startswith('distribution/patches/') and p.endswith('.md')) for p in paths)
 
 def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_result=None,documentation_only=False):
