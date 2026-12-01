@@ -1,0 +1,276 @@
+package name.abuchen.portfolio.ui.views.dashboard;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.util.Arrays;
+import java.util.Map;
+import java.util.Properties;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
+
+import org.eclipse.jface.action.ActionContributionItem;
+import org.eclipse.jface.action.IAction;
+import org.eclipse.jface.action.MenuManager;
+import org.eclipse.jface.action.Separator;
+import org.eclipse.jface.preference.PreferenceStore;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Shell;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+import name.abuchen.portfolio.junit.AccountBuilder;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.Dashboard;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
+import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
+
+@SuppressWarnings("nls")
+public class WidgetResetLabelTest
+{
+    private Shell shell;
+
+    @Before
+    public void setup()
+    {
+        shell = new Shell(Display.getDefault());
+    }
+
+    private static class TestDelegate extends WidgetDelegate<Object>
+    {
+        private int updates;
+        private String displayedLabel;
+
+        TestDelegate(Dashboard.Widget widget, DashboardData data)
+        {
+            super(widget, data);
+        }
+
+        @Override
+        public Composite createControl(Composite parent, DashboardResources resources)
+        {
+            return null;
+        }
+
+        @Override
+        public Control getTitleControl()
+        {
+            return null;
+        }
+
+        @Override
+        public Supplier<Object> getUpdateTask()
+        {
+            return () -> null;
+        }
+
+        @Override
+        public void update(Object data)
+        {
+            updates++;
+            displayedLabel = getWidget().getLabel();
+        }
+    }
+
+    private static class TestRatio extends RatioWidget
+    {
+        private String displayedLabel;
+
+        TestRatio(Dashboard.Widget widget, DashboardData data)
+        {
+            super(widget, data);
+        }
+
+        @Override
+        public Supplier<Object> getUpdateTask()
+        {
+            return () -> 1d;
+        }
+
+        @Override
+        public void update(Object data)
+        {
+            displayedLabel = getWidget().getLabel();
+        }
+    }
+
+    private DashboardData data(Client client)
+    {
+        return new DashboardData(client, new PreferenceStore(), null, new ExchangeRateProviderFactory(client), null);
+    }
+
+    private MenuManager menu(WidgetDelegate<?> delegate)
+    {
+        var manager = new MenuManager();
+        manager.add(new Separator(DashboardView.INFO_MENU_GROUP_NAME));
+        delegate.get(LabelConfig.class).menuAboutToShow(manager);
+        return manager;
+    }
+
+    private IAction reset(WidgetDelegate<?> delegate)
+    {
+        return Arrays.stream(menu(delegate).getItems()).filter(ActionContributionItem.class::isInstance)
+                        .map(ActionContributionItem.class::cast).map(ActionContributionItem::getAction)
+                        .filter(a -> Messages.MenuResetLabel.equals(a.getText())).findFirst().orElseThrow();
+    }
+
+    @After
+    public void dispose()
+    {
+        if (shell != null)
+            shell.dispose();
+    }
+
+    @Test
+    public void oldLabelAlwaysOffersResetBesideRenameWithoutAutomaticChanges()
+    {
+        var widget = WidgetFactory.HEADING.constructWidget();
+        widget.setLabel("Old translated heading");
+        var delegate = new TestDelegate(widget, data(new Client()));
+        var actions = Arrays.stream(menu(delegate).getItems()).filter(ActionContributionItem.class::isInstance)
+                        .map(ActionContributionItem.class::cast).map(ActionContributionItem::getAction).toList();
+        int rename = -1;
+        for (int index = 0; index < actions.size(); index++)
+            if (Messages.MenuRenameLabel.equals(actions.get(index).getText()))
+                rename = index;
+        assertTrue(rename >= 0);
+        assertEquals(Messages.MenuResetLabel, actions.get(rename + 1).getText());
+        assertTrue(actions.get(rename + 1).isEnabled());
+        assertEquals("Old translated heading", widget.getLabel());
+        assertTrue(widget.getConfiguration().isEmpty());
+        assertEquals(0, delegate.updates);
+    }
+
+    @Test
+    public void resetImmediatelyUpdatesRealHeadingAndTouchesClientOnce()
+    {
+        var client = new Client();
+        var widget = WidgetFactory.HEADING.constructWidget();
+        widget.setLabel("My custom heading");
+        var delegate = new HeadingWidget(widget, data(client));
+        delegate.createControl(shell, null);
+        var touches = new AtomicInteger();
+        client.addPropertyChangeListener("touch", event -> touches.incrementAndGet());
+
+        reset(delegate).run();
+
+        assertEquals(WidgetFactory.HEADING.getLabel(), widget.getLabel());
+        assertEquals(widget.getLabel(), ((Label) delegate.getTitleControl()).getText());
+        assertEquals(1, touches.get());
+        assertTrue(widget.getConfiguration().isEmpty());
+    }
+
+    @Test
+    public void resetUsesCurrentDataSeriesWithoutChangingConfiguration()
+    {
+        var client = new Client();
+        var account = new AccountBuilder().addTo(client);
+        account.setName("Vybraný účet");
+        var data = data(client);
+        var widget = WidgetFactory.TOTAL_SUM.constructWidget();
+        var delegate = new TestDelegate(widget, data);
+        var config = new DataSeriesConfig(delegate, false);
+        delegate.addConfig(config);
+        var selected = data.getDataSeriesSet().getAvailableSeries().stream()
+                        .filter(s -> s.getType() == DataSeries.Type.ACCOUNT).findFirst().orElseThrow();
+        config.setDataSeries(selected);
+        widget.setLabel("Old label in another language");
+        var before = Map.copyOf(widget.getConfiguration());
+        delegate.updates = 0;
+
+        reset(delegate).run();
+
+        assertEquals(WidgetFactory.TOTAL_SUM.getLabel() + ", " + selected.getLabel(), widget.getLabel());
+        assertEquals(widget.getLabel(), delegate.displayedLabel);
+        assertEquals(1, delegate.updates);
+        assertEquals(before, widget.getConfiguration());
+    }
+
+    @Test
+    public void ratioResetKeepsBothSelectedSeriesAndExistingLabelComposition()
+    {
+        var client = new Client();
+        new AccountBuilder().addTo(client).setName("Primary");
+        new AccountBuilder().addTo(client).setName("Secondary");
+        var data = data(client);
+        var delegate = new TestRatio(WidgetFactory.RATIO.constructWidget(), data);
+        var selected = data.getDataSeriesSet().getAvailableSeries().stream()
+                        .filter(s -> s.getType() == DataSeries.Type.ACCOUNT).toList();
+        delegate.get(DataSeriesConfig.class).setDataSeries(selected.get(0));
+        delegate.get(RatioWidget.BaseDataSeriesConfig.class).setDataSeries(selected.get(1));
+        delegate.getWidget().setLabel("Old ratio label");
+        var before = Map.copyOf(delegate.getWidget().getConfiguration());
+
+        reset(delegate).run();
+
+        assertEquals(WidgetFactory.RATIO.getLabel() + ", " + selected.get(0).getLabel() + " / "
+                        + selected.get(1).getLabel(), delegate.getWidget().getLabel());
+        assertEquals(delegate.getWidget().getLabel(), delegate.displayedLabel);
+        assertEquals(before, delegate.getWidget().getConfiguration());
+    }
+
+    @Test
+    public void resetWithNoSelectedSeriesUsesTypeDefault()
+    {
+        var widget = WidgetFactory.TOTAL_SUM.constructWidget();
+        var delegate = new TestDelegate(widget, data(new Client()));
+        delegate.addConfig(new DataSeriesConfig(delegate, false, true, null, Messages.LabelDataSeries,
+                        Dashboard.Config.DATA_SERIES));
+        widget.setLabel("Old label");
+
+        reset(delegate).run();
+
+        assertEquals(WidgetFactory.TOTAL_SUM.getLabel(), widget.getLabel());
+        assertTrue(widget.getConfiguration().isEmpty());
+    }
+
+    @Test
+    public void resetLabelPersistsThroughExistingXmlWithoutNewKeys() throws Exception
+    {
+        var client = new Client();
+        var dashboard = new Dashboard("widget-reset-label-test");
+        var column = new Dashboard.Column();
+        var widget = WidgetFactory.HEADING.constructWidget();
+        widget.setLabel("Old stored translation");
+        widget.getConfiguration().put(Dashboard.Config.LAYOUT.name(), "existing-setting");
+        column.getWidgets().add(widget);
+        dashboard.getColumns().add(column);
+        client.addDashboard(dashboard);
+        var loaded = ClientFactory.duplicate(client);
+        var loadedWidget = loaded.getDashboards().findFirst().orElseThrow().getColumns().get(0).getWidgets().get(0);
+        var before = Map.copyOf(loadedWidget.getConfiguration());
+
+        reset(new TestDelegate(loadedWidget, data(loaded))).run();
+
+        var saved = ClientFactory.duplicate(loaded).getDashboards().findFirst().orElseThrow().getColumns().get(0)
+                        .getWidgets().get(0);
+        assertEquals(WidgetFactory.HEADING.getLabel(), saved.getLabel());
+        assertEquals(before, saved.getConfiguration());
+    }
+
+    @Test
+    public void resetMenuHasEnglishAndCzechTranslations() throws Exception
+    {
+        var loader = Messages.class.getClassLoader();
+        var english = new Properties();
+        var czech = new Properties();
+        try (var input = loader.getResourceAsStream("name/abuchen/portfolio/ui/messages.properties"))
+        {
+            english.load(input);
+        }
+        try (var input = loader.getResourceAsStream("name/abuchen/portfolio/ui/messages_cs.properties"))
+        {
+            czech.load(input);
+        }
+        assertEquals("Reset label", english.getProperty("MenuResetLabel"));
+        assertEquals("Obnovit původní popisek", czech.getProperty("MenuResetLabel"));
+        assertNotNull(Messages.MenuRenameLabel);
+    }
+}
