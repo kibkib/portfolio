@@ -8,11 +8,11 @@
   },
   "distribution": {
     "id": "kibkib",
-    "revision": 7,
+    "revision": 8,
     "channel": "custom",
     "update_policy": "disabled",
     "data_format_changes": false,
-    "release_tag": "kibkib-v0.90.0-r7",
+    "release_tag": "kibkib-v0.90.0-r8",
     "official_control": {
       "build_id": "upstream-0.90.0-20261128T192219Z",
       "commit": "789cbb149c2d891d9c353dbac467a15f91e5890b",
@@ -191,6 +191,31 @@
         "original_author": "POEditor Czech contributors (individual authors not included in the export)",
         "supplied_by": "kibkib"
       }
+    },
+    {
+      "id": "widget-reset-label",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/widget-reset-label",
+      "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
+      "tip": "7e6bc22bc0b26a071d7f77d01f485d88bdf4eadc",
+      "commits": [
+        "7e6bc22bc0b26a071d7f77d01f485d88bdf4eadc"
+      ],
+      "order": 70,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/widget-reset-label.md",
+      "source_patch_sha256": "8e6a0fa517c67f55e16cbdb1c5c0f3cf019489998d570da3de501d1839ae9ce7",
+      "notes": "Exact supplied standalone commit; seven regressions. Reuses existing label hooks and persistence, no migration or new configuration keys. Clean merge with the Czech translation update.",
+      "documentation": {
+        "title": "Reset dashboard widget label",
+        "benefit": "Manually restores the current localized default and configured series label, including on existing widgets.",
+        "introduced_in": "kibkib-v0.90.0-r8",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
     }
   ],
   "gates": [
@@ -264,7 +289,7 @@
       "status": "reviewed",
       "source_branch": "feature/custom-distribution",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "2e7d40c24366322b22d4caaaad291b76c14d02bc",
+      "tip": "f89621c8cd10aa8786f22a15bb1eabd19d975975",
       "commits": [
         "a90905d2c3ddc5c1a346d4c4ce3e813aa78ac3c6",
         "175bf3290a42a57657f1c78988b4bb73d77b5cda",
@@ -279,7 +304,8 @@
         "01d47876ba71bfab6dd10fda1da39fe3ec869148",
         "ed5dab2c085dcf9ebda8a7c20fe975ac8a6597bf",
         "a213fd86483ae4f1f19d57db3ed0abb758a8f06c",
-        "2e7d40c24366322b22d4caaaad291b76c14d02bc"
+        "2e7d40c24366322b22d4caaaad291b76c14d02bc",
+        "f89621c8cd10aa8786f22a15bb1eabd19d975975"
       ],
       "order": 10000,
       "depends_on": [],

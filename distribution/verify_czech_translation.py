@@ -10,7 +10,7 @@ def verify(repo,manifest,home,output):
     changed=git(repo,'diff','--name-only',base,feature).splitlines()
     if not changed or any(not p.endswith('_cs.properties') for p in changed):raise ValueError('Translation feature changes non-Czech resources')
     if any(p not in {m['target'] for m in mapping.values()} for p in changed):raise ValueError('Unmapped Czech file')
-    refs=[base,feature]+[p['tip'] for p in manifest['patches'] if p['enabled'] and p['order']<entry['order']]
+    refs=[base,feature]+[p['tip'] for p in manifest['patches'] if p['enabled'] and p['id']!=entry['id']]
     paths={};files=[]
     for ref in dict.fromkeys(refs):
         for context,m in mapping.items():

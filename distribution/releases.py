@@ -119,6 +119,7 @@ def push_argv(repo,plan,dry_run):
 
 def publish(repo,path,approval,execute=False):
     repo=pathlib.Path(repo).resolve();path=pathlib.Path(path).resolve();plan=read(path)
+    if path.with_suffix(path.suffix+'.revoked.json').exists():raise Failure('Publication plan revoked; prepare and approve a new plan')
     if plan['repository']!=REPOSITORY or not approval or digest(path)!=approval:raise Failure('Exact approved plan SHA-256 required')
     verify_origin(repo)
     validate_assets(plan)
