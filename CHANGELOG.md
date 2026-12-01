@@ -3,7 +3,7 @@
 Custom revisions are based on official Portfolio Performance 0.90.0. Tags
 identify immutable source versions; asset availability and qualification
 scope are recorded separately. No upstream PR has been submitted for the
-three functional patches. Their author is **kibkib, with AI assistance**,
+four functional patches. Their author is **kibkib, with AI assistance**,
 confirmed by the user. No original PR URLs exist in the supplied records.
 Add verified author names and original PR links when importing external patches.
 
@@ -18,6 +18,27 @@ Add verified author names and original PR links when importing external patches.
   and operational documentation remain Czech.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
+
+## kibkib-v0.90.0-r5
+
+### Functional patches
+
+- **Last purchase columns** (`last-purchase-columns`): optional last buy date,
+  execution price and percentage quote change, under Last Purchase in Statement
+  of Assets, Performance → Securities and All Securities. No additions to
+  Securities Accounts. Preserve lazy history lookup and per-security price
+  caching, including when columns are hidden.
+  [Details](distribution/patches/last-purchase-columns.md).
+  Author: kibkib, with AI assistance. No upstream PR submitted.
+- Keep all three existing functional patches. The user manually verified r4
+  and confirmed the Trades patch after its STANDARD qualification.
+
+### Distribution and verification
+
+- STANDARD qualification: targeted regressions, complete Maven suite and a
+  portable Windows x64 ZIP. No interactive GUI, Sandbox or installer testing.
+- Preserve the bundled Java runtime and XML/settings compatibility. Keep the
+  registry-generated English documentation and immutable earlier releases.
 
 ## kibkib-v0.90.0-r4
 
