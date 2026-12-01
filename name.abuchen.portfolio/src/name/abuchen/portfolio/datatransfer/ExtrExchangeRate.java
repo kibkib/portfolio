@@ -79,7 +79,7 @@ public class ExtrExchangeRate
             if (!baseCurrency.equals(money.getCurrencyCode()))
                 throw new IllegalArgumentException(
                                 MessageFormat.format(Messages.MsgErrorCannotConvertToRequestedCurrency,
-                                                Values.Money.format(money), targetCurrencyCode, this));
+                                                Values.MoneyFullPrecision.format(money), targetCurrencyCode, this));
 
             return Money.of(targetCurrencyCode, BigDecimal.valueOf(money.getAmount()).multiply(rate)
                             .setScale(0, RoundingMode.HALF_UP).longValue());
@@ -90,7 +90,7 @@ public class ExtrExchangeRate
             if (!termCurrency.equals(money.getCurrencyCode()))
                 throw new IllegalArgumentException(
                                 MessageFormat.format(Messages.MsgErrorCannotConvertToRequestedCurrency,
-                                                Values.Money.format(money), targetCurrencyCode, this));
+                                                Values.MoneyFullPrecision.format(money), targetCurrencyCode, this));
 
             return Money.of(targetCurrencyCode, BigDecimal.valueOf(money.getAmount()).divide(rate, Values.MC)
                             .setScale(0, RoundingMode.HALF_UP).longValue());
@@ -98,7 +98,7 @@ public class ExtrExchangeRate
         else
         {
             throw new IllegalArgumentException(MessageFormat.format(Messages.MsgErrorCannotConvertToRequestedCurrency,
-                            Values.Money.format(money), targetCurrencyCode, this));
+                            Values.MoneyFullPrecision.format(money), targetCurrencyCode, this));
         }
     }
 

@@ -100,6 +100,6 @@ public final class MutableMoney
     @Override
     public String toString()
     {
-        return Values.Money.format(this.toMoney());
+        return Values.MoneyFullPrecision.format(this.toMoney());
     }
 }
