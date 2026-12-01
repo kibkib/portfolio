@@ -46,3 +46,10 @@ Add or update tests for any business logic change, especially in `name.abuchen.p
 - Documentation-only updates need no PP build or Sandbox. Preserve qualified
   build evidence and last-success pointers; record documentation-only commits
   separately from the immutable qualified release. Push requires user approval.
+
+- For a new translation update, use the latest POEditor export. Prefer the
+  official download/export workflow when API access is configured; otherwise
+  use a fresh user-supplied export. Record its provenance, filename and SHA-256.
+  Rebuild existing releases from their pinned export/commits. Apply official
+  technical escaping and canonical formatting without editing the translation
+  wording. Keep API credentials outside Git and logs.
