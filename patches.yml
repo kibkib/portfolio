@@ -8,11 +8,11 @@
   },
   "distribution": {
     "id": "kibkib",
-    "revision": 9,
+    "revision": 10,
     "channel": "custom",
     "update_policy": "disabled",
     "data_format_changes": false,
-    "release_tag": "kibkib-v0.90.0-r9",
+    "release_tag": "kibkib-v0.90.0-r10",
     "official_control": {
       "build_id": "upstream-0.90.0-20261128T192219Z",
       "commit": "789cbb149c2d891d9c353dbac467a15f91e5890b",
@@ -198,21 +198,22 @@
       "status": "reviewed",
       "source_branch": "feature/widget-reset-label",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "a6a98d294ea5dc2821372febbef47cec2f3f0ae6",
+      "tip": "2da52c454fb6235789622272f155aff2475067c1",
       "commits": [
         "7e6bc22bc0b26a071d7f77d01f485d88bdf4eadc",
-        "a6a98d294ea5dc2821372febbef47cec2f3f0ae6"
+        "a6a98d294ea5dc2821372febbef47cec2f3f0ae6",
+        "2da52c454fb6235789622272f155aff2475067c1"
       ],
       "order": 70,
       "depends_on": [],
       "conflicts_with": [],
       "upstream_pr": null,
       "test_plan": "distribution/patches/widget-reset-label.md",
-      "source_patch_sha256": "b327aa667c320fb499af40855aafd7627c424117c7721b1525c89bd74d5e467f",
-      "notes": "Exact supplied two-commit patch; 11 regressions. Standard JFace tooltip and exact-match disabled state. GTK4 ignores menu tooltips.",
+      "source_patch_sha256": "499b9651cfeb1ecbe239333d0e2b5b85b00046e30075dce1fce8f4478a79cf13",
+      "notes": "One logical patch with the complete three-commit history; 13 widget regressions.",
       "documentation": {
         "title": "Reset dashboard widget label",
-        "benefit": "Previews and restores the localized widget label with its selected series; disables reset when the label already matches.",
+        "benefit": "Shows the localized default and selected series in the widget tooltip and context menu, and restores it with one action.",
         "introduced_in": "kibkib-v0.90.0-r8",
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
@@ -290,7 +291,7 @@
       "status": "reviewed",
       "source_branch": "feature/custom-distribution",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "2cd49da5d35ee793bf8183ce2edac6d51e24efdc",
+      "tip": "2950392f3f479254b0b2af935496dd35cbac464c",
       "commits": [
         "a90905d2c3ddc5c1a346d4c4ce3e813aa78ac3c6",
         "175bf3290a42a57657f1c78988b4bb73d77b5cda",
@@ -308,7 +309,8 @@
         "2e7d40c24366322b22d4caaaad291b76c14d02bc",
         "f89621c8cd10aa8786f22a15bb1eabd19d975975",
         "43531cd9d9592855efbd327170390dd4626f10c8",
-        "2cd49da5d35ee793bf8183ce2edac6d51e24efdc"
+        "2cd49da5d35ee793bf8183ce2edac6d51e24efdc",
+        "2950392f3f479254b0b2af935496dd35cbac464c"
       ],
       "order": 10000,
       "depends_on": [],
