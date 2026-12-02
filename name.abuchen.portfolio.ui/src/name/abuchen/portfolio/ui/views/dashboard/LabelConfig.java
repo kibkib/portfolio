@@ -102,10 +102,8 @@ public class LabelConfig implements WidgetConfig
     @Override
     public void menuAboutToShow(IMenuManager manager)
     {
-        var label = delegate.getWidget().getLabel();
-
-        if (containsTags)
-            label = TextUtil.stripTags(label);
+        var defaultLabel = delegate.getDefaultLabel();
+        var label = plainLabel(defaultLabel);
 
         manager.appendToGroup(DashboardView.INFO_MENU_GROUP_NAME,
                         new LabelOnly(TextUtil.tooltip(TextUtil.limit(label, 60))));
@@ -123,13 +121,11 @@ public class LabelConfig implements WidgetConfig
             delegate.getClient().touch();
         }));
 
-        var defaultLabel = delegate.getDefaultLabel();
         var resetLabel = new SimpleAction(Messages.MenuResetLabel, a -> {
             delegate.getWidget().setLabel(delegate.getDefaultLabel());
             delegate.update();
             delegate.getClient().touch();
         });
-        resetLabel.setToolTipText(defaultLabel.replace("&", "&&")); //$NON-NLS-1$ //$NON-NLS-2$
         resetLabel.setEnabled(!defaultLabel.equals(delegate.getWidget().getLabel()));
         manager.add(resetLabel);
     }
@@ -170,11 +166,11 @@ public class LabelConfig implements WidgetConfig
     @Override
     public String getLabel()
     {
-        var label = delegate.getWidget().getLabel();
+        return Messages.ColumnLabel + ": " + plainLabel(delegate.getDefaultLabel()); //$NON-NLS-1$
+    }
 
-        if (containsTags)
-            label = TextUtil.stripTags(label);
-
-        return Messages.ColumnLabel + ": " + label; //$NON-NLS-1$
+    private String plainLabel(String label)
+    {
+        return containsTags ? TextUtil.stripTags(label) : label;
     }
 }
