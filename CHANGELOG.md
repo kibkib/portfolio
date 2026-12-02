@@ -19,6 +19,23 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.90.0-r10
+
+### Functional patches
+
+- **Reset dashboard widget label** (`widget-reset-label`): show the localized
+  default, including selected series, on the existing Label line in the widget
+  tooltip and in the first gray context-menu entry. Reset remains visible and
+  is disabled on exact equality. The widget title and Edit label continue to
+  use the stored value. The reset action has no separate tooltip.
+  [Behavior and regression coverage](distribution/patches/widget-reset-label.md).
+- Keep all six other patches, including the Czech translation update.
+
+### Distribution and verification
+
+- STANDARD: 13 widget regressions in the full Maven suite and a portable
+  Windows x64 ZIP. User-reported Ubuntu launch verification applies to r9.
+
 ## kibkib-v0.90.0-r9
 
 ### Functional patches
