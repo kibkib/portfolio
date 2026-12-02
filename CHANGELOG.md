@@ -19,6 +19,23 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.90.0-r9
+
+### Functional patches
+
+- **Reset dashboard widget label** (`widget-reset-label`): preview the localized
+  default, including selected data series, in the standard menu tooltip. Keep
+  the reset action visible and disable it when the label matches exactly.
+  The preview does not edit the widget. Author: kibkib, with AI assistance.
+  [Implementation and platform limitations](distribution/patches/widget-reset-label.md).
+- Keep all six other patches, including the Czech translation update.
+
+### Distribution and verification
+
+- STANDARD: 11 widget regressions in the full Maven suite and a portable
+  Windows x64 ZIP. The bundled SWT supports menu tooltips on Windows and GTK3;
+  GTK4 ignores them. Native Linux hover was not tested for this release.
+
 ## kibkib-v0.90.0-r8
 
 ### Functional patches
