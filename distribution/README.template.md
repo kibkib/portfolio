@@ -5,15 +5,14 @@ based on the official [Portfolio Performance](https://github.com/portfolio-perfo
 project. It keeps independent patches that can be reviewed and submitted upstream separately.
 
 Current source release: **{{release}}**, based on official **PP {{upstream}}**.
-Download packages from the [latest GitHub Release](https://github.com/kibkib/portfolio/releases/latest)
-once an approved release has been published. A local tag is not a public download.
+[Download the latest release](https://github.com/kibkib/portfolio/releases/latest).
 Supported release packages are Windows x86_64 ZIP/EXE and Linux GTK x86_64 tar.gz,
 each with its own Java runtime. Read the release notes for actual platform
 qualification and limitations; [Linux first-run checks](distribution/LINUX-VALIDATION.md)
 remain required until a native desktop run is recorded.
 See [CHANGELOG](CHANGELOG.md) for release history and qualification scope.
-{{qualification}} A local tag does
-not imply a published GitHub Release or downloadable assets.
+{{qualification}} See the release notes for additional package checks and
+platform limitations.
 Documentation-only maintenance may follow an immutable release tag on this
 branch. Existing archives and their original qualification manifests remain
 unchanged; documentation maintenance does not claim a new application build.
@@ -36,8 +35,10 @@ Eclipse workspace. Official and Custom installations can coexist. The
 Custom release appears in the window title, Welcome and About, including
 after upgrades that preserve an existing workspace. The official in-app
 updater is disabled; no Custom updater is active. File associations are not
-taken over automatically. Portfolio XML and settings remain compatible with
-official PP; the distribution does not introduce a custom data format.
+taken over automatically. Custom uses Portfolio Performance's existing XML and
+settings formats. For r9, a user reported that opening and saving one XML file
+created in official PP without making edits left that file byte for byte
+identical. This observation covers that file and the official-to-Custom direction.
 
 ## Source, verification and documentation
 
