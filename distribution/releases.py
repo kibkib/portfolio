@@ -51,7 +51,17 @@ def validate_assets(plan):
     if names!=required:raise Failure('Release assets do not match the approved version/platform set')
     if digest(pathlib.Path(plan['notes_file']))!=plan['notes_sha256']:raise Failure('Release notes changed')
 
-def prepare(repo,build_result,qualification,output):
+def default_branch_state():
+    state=gh_json('repos/'+REPOSITORY)
+    if state['full_name']!=REPOSITORY or not state.get('permissions',{}).get('admin'):
+        raise Failure('Repository admin access is required to change its default branch')
+    return {'repository_id':state['id'],'expected':state['default_branch'],'target':'custom'}
+
+def verify_default_branch(change):
+    if change != default_branch_state():
+        raise Failure('Repository or default branch changed; approve a new plan')
+
+def prepare(repo,build_result,qualification,output,make_custom_default=False):
     repo=pathlib.Path(repo).resolve();build_result=pathlib.Path(build_result).resolve();output=pathlib.Path(output).resolve()
     if output.exists():raise Failure('Publication preparation directory already exists')
     worktrees=[pathlib.Path(line.removeprefix('worktree ')).resolve() for line in git(repo,'worktree','list','--porcelain').splitlines() if line.startswith('worktree ')]
@@ -81,6 +91,7 @@ def prepare(repo,build_result,qualification,output):
         +'- Full Maven suite: '+str(built['tests']['tests'])+' cases, 0 failures/errors, '+str(built['tests']['skipped'])+' existing upstream skip. Tests are reused from the exact qualified source; packaging did not rerun them.\n'
         +'- Windows qualification: '+scope['windows']['summary']+'\n'
         +'- Linux qualification: '+scope['linux']['summary']+'\n'
+        +('- User verification: '+scope['user_verification']['summary']+'\n' if 'user_verification' in scope else '')
         +'- Verify downloads using SHA256SUMS.txt. The official in-app updater is disabled; no Custom updater or GitHub Actions was activated.\n',encoding='utf-8')
     remote=remote_refs(repo);local={ref:sha for ref,sha in (line.split() for line in git(repo,'for-each-ref','--format=%(refname) %(objectname)','refs/heads','refs/tags/kibkib*').splitlines())}
     updates=[];unchanged=[]
@@ -104,6 +115,9 @@ def prepare(repo,build_result,qualification,output):
     active=[w['path'] for w in workflows if w['state']=='active']
     if active:raise Failure('Active remote workflows require trigger review before source publication: '+str(active))
     plan={'schema_version':1,'created_at':timestamp(),'repository':REPOSITORY,'tag':tag,'source_commit':source,'tag_object':git(repo,'rev-parse',tag),'custom_documentation_head':git(repo,'rev-parse','custom'),'build_result':str(build_result),'qualification_file':str(pathlib.Path(qualification).resolve()),'qualification_sha256':digest(qualification),'qualification':scope,'updates':updates,'unchanged_managed_refs':unchanged,'protected_refs':protected,'existing_tags':{r:s for r,s in remote.items() if r.startswith('refs/tags/kibkib-')},'assets':assets,'notes_file':str(notes),'notes_sha256':digest(notes),'remote_release_ids':sorted(r['id'] for r in current_releases),'remote_active_workflows':active,'publication_order':['audit and exact ref checks','atomic explicit dry-run','atomic explicit push, custom lease only','verify all remote refs','create draft for existing tag','upload assets without clobber','download and verify uploaded assets','publish verified draft as latest'],'requires_new_explicit_user_approval':True,'executed':False}
+    if make_custom_default:
+        plan['default_branch_change']=default_branch_state()
+        plan['publication_order'].append('verify custom and set it as the default branch after Release verification')
     validate_assets(plan);save(output/'publication-plan.json',plan)
     print(json.dumps({'plan':str(output/'publication-plan.json'),'approval_sha256':digest(output/'publication-plan.json'),'refs_to_publish':len(updates),'tag':tag,'assets':[a['name'] for a in assets]}))
     return plan
@@ -134,6 +148,11 @@ def publish(repo,path,approval,execute=False):
     releases=gh_json('repos/'+REPOSITORY+'/releases')
     if sorted(r['id'] for r in releases)!=plan['remote_release_ids']:raise Failure('Remote Releases changed; a new plan is required')
     if any(w['state']=='active' for w in gh_json('repos/'+REPOSITORY+'/actions/workflows')['workflows']):raise Failure('Remote workflow state changed')
+    default_change=plan.get('default_branch_change')
+    if default_change:
+        verify_default_branch(default_change)
+        if git(repo,'rev-parse','refs/heads/custom')!=plan['custom_documentation_head']:
+            raise Failure('Custom documentation head changed')
     command(push_argv(repo,plan,True))
     if not execute:
         print('Dry-run passed. No remote writes. --execute requires user approval of this exact plan.');return
@@ -166,14 +185,24 @@ def publish(repo,path,approval,execute=False):
         command(['gh','release','edit',plan['tag'],'--repo',REPOSITORY,'--draft=false','--latest'])
         final=gh_json('repos/'+REPOSITORY+'/releases/tags/'+plan['tag'])
         if final['draft'] or {a['name'] for a in final['assets']}!={a['name'] for a in plan['assets']}:raise Failure('Published Release verification failed')
+        result['release_url']=final['html_url'];save(evidence,result)
+        if default_change:
+            verify_default_branch(default_change)
+            if remote_refs(repo).get('refs/heads/custom')!=plan['custom_documentation_head']:
+                raise Failure('Remote custom changed before default branch update')
+            if default_change['expected']!='custom':
+                gh_json('repos/'+REPOSITORY,'--method','PATCH','-f','default_branch=custom')
+            expected={**default_change,'expected':'custom'}
+            verify_default_branch(expected)
+            result['default_branch_verified']='custom'
         result.update(status='published',finished_at=timestamp(),url=final['html_url']);save(evidence,result)
     except BaseException as ex:
         result.update(status='failed',finished_at=timestamp(),error=str(ex));save(evidence,result);raise
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);sub=p.add_subparsers(dest='action',required=True)
-    a=sub.add_parser('prepare');a.add_argument('--repo',type=pathlib.Path,required=True);a.add_argument('--build-result',type=pathlib.Path,required=True);a.add_argument('--qualification',type=pathlib.Path,required=True);a.add_argument('--output',type=pathlib.Path,required=True)
+    a=sub.add_parser('prepare');a.add_argument('--repo',type=pathlib.Path,required=True);a.add_argument('--build-result',type=pathlib.Path,required=True);a.add_argument('--qualification',type=pathlib.Path,required=True);a.add_argument('--output',type=pathlib.Path,required=True);a.add_argument('--make-custom-default',action='store_true')
     a=sub.add_parser('publish');a.add_argument('--repo',type=pathlib.Path,required=True);a.add_argument('--plan',type=pathlib.Path,required=True);a.add_argument('--approval-sha256',required=True);a.add_argument('--execute',action='store_true')
     a=p.parse_args()
-    if a.action=='prepare':prepare(a.repo,a.build_result,a.qualification,a.output)
+    if a.action=='prepare':prepare(a.repo,a.build_result,a.qualification,a.output,a.make_custom_default)
     else:publish(a.repo,a.plan,a.approval_sha256,a.execute)

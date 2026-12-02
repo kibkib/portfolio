@@ -3,7 +3,7 @@ from unittest.mock import patch
 sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 from common import Failure,digest
 from linux_archive import safe_member,package,inspect
-from releases import push_argv,release_section,publish,validate_assets
+from releases import push_argv,release_section,publish,validate_assets,verify_default_branch
 
 class LinuxPackageTest(unittest.TestCase):
     identity={'archive_root':'portfolio-custom','launcher':'PortfolioPerformanceCustom','release':'kibkib-v0.90.0-r7','java_version':'21.0.5'}
@@ -34,6 +34,19 @@ class LinuxPackageTest(unittest.TestCase):
         with self.assertRaises(Failure):safe_member(member)
 
 class ReleasePlanTest(unittest.TestCase):
+    def test_default_branch_check_rejects_drift_and_missing_admin_access(self):
+        state={'full_name':'kibkib/portfolio','id':42,'default_branch':'master','permissions':{'admin':True}}
+        approved={'repository_id':42,'expected':'master','target':'custom'}
+        with patch('releases.gh_json',return_value=state) as api:
+            verify_default_branch(approved)
+            state['default_branch']='another-branch'
+            with self.assertRaisesRegex(Failure,'default branch changed'):
+                verify_default_branch(approved)
+            state['permissions']['admin']=False
+            with self.assertRaisesRegex(Failure,'admin access'):
+                verify_default_branch(approved)
+            self.assertTrue(all(call.args==('repos/kibkib/portfolio',) for call in api.call_args_list))
+
     def test_revoked_plan_stops_before_remote_access(self):
         with tempfile.TemporaryDirectory() as tmp:
             path=pathlib.Path(tmp)/'plan.json';path.write_text('{}')
