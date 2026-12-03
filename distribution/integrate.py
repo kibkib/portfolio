@@ -3,21 +3,33 @@ from __future__ import annotations
 import argparse,json,os,pathlib,subprocess,sys,uuid
 from common import Failure,digest,ensure_clean,git,plan,read,save,timestamp
 
-def qualification_gates(manifest):
-    mode=manifest.get('qualification_mode','FULL')
-    if mode not in ('STANDARD','FULL'):raise Failure('Unknown qualification mode')
+def qualification_gates(manifest,tests=(),modules=(),windows_zip=False):
+    mode=manifest.get('qualification_mode','QUICK')
+    if mode not in ('QUICK','STANDARD','FULL'):raise Failure('Unknown qualification mode')
+    if mode=='QUICK':
+        from build import quick_maven_args
+        quick_maven_args(tests,modules)
+    elif tests or modules or windows_zip:
+        raise Failure('Test selection and optional ZIP are QUICK-only')
     gates=[]
     for gate in manifest['gates']:
-        if mode not in gate.get('modes',['STANDARD','FULL']):continue
+        if mode=='QUICK':
+            if gate['name'] not in {'source-publication-audit','full-build-and-tests'}:continue
+        elif mode not in gate.get('modes',['STANDARD','FULL']):continue
         gate={**gate,'argv':list(gate['argv'])}
         if gate['name']=='full-build-and-tests':
-            if mode=='STANDARD':gate['argv']=[a for a in gate['argv'] if a!='--installer']
+            if mode!='FULL':gate['argv']=[a for a in gate['argv'] if a not in {'--installer','--linux-archive'}]
             gate['argv']+=['--mode',mode]
+            if mode=='QUICK':
+                gate['name']='targeted-development-tests'
+                gate['argv']+=[v for test in tests for v in ('--test',test)]
+                gate['argv']+=[v for module in modules for v in ('--module',module)]
+                if windows_zip:gate['argv'].append('--windows-zip')
         gates.append(gate)
-    if mode=='STANDARD' and any('sandbox_validate.py' in a or a=='--installer' for g in gates for a in g['argv']):
-        raise Failure('STANDARD cannot install or run Sandbox')
+    if mode!='FULL' and any('sandbox_validate.py' in a or a in {'--installer','--linux-archive'} for g in gates for a in g['argv']):
+        raise Failure('Installer, Sandbox and Linux packaging require FULL')
     if manifest.get('distribution',{}).get('channel')=='custom':
-        required={'source-publication-audit','full-build-and-tests'}
+        required={'source-publication-audit','targeted-development-tests' if mode=='QUICK' else 'full-build-and-tests'}
         if mode=='FULL':required.add('isolated-installer-and-runtime')
         if not required<={g['name'] for g in gates}:raise Failure('Missing required qualification gate')
     return mode,gates
@@ -26,6 +38,7 @@ def reusable_build(path,home,candidate,tree,manifest_file,controller,mode='FULL'
     path=pathlib.Path(path).resolve();home=pathlib.Path(home).resolve();controller=pathlib.Path(controller).resolve()
     if not path.is_relative_to(home/'build-results'):raise Failure('Reusable build must be inside this workspace')
     b=read(path)
+    if mode=='QUICK' or b.get('qualification_mode')=='QUICK' or b.get('development_only'):raise Failure('QUICK evidence cannot be reused for qualification')
     if b['status']!='passed' or b.get('maven_returncode')!=0:raise Failure('A successful complete Maven build is required for reuse')
     if b['source_sha']!=candidate or b['source_tree']!=tree:raise Failure('Reusable build source differs from this candidate')
     for key,file in [('distribution_manifest_sha256',manifest_file),('toolchain_lock_sha256',controller/'distribution/toolchains.lock.json'),('build_runner_sha256',controller/'distribution/build.py')]:
@@ -33,6 +46,8 @@ def reusable_build(path,home,candidate,tree,manifest_file,controller,mode='FULL'
     if not b['tests']['tests'] or b['tests']['failures'] or b['tests']['errors']:raise Failure('Reusable build lacks passing test evidence')
     if not any(a['file'].endswith('.zip') for a in b['artifacts']):raise Failure('Reusable build lacks the ZIP')
     if mode=='FULL' and not any(a['file'].endswith('-setup.exe') for a in b['artifacts']):raise Failure('FULL requires the installer')
+    if mode=='FULL' and read(manifest_file)['distribution'].get('channel')=='custom' and not any(a['file'].endswith('.tar.gz') for a in b['artifacts']):
+        raise Failure('Custom FULL requires the Linux archive')
     for artifact in b['artifacts']:
         file=(path.parent/artifact['file']).resolve()
         if not file.is_relative_to(path.parent) or not file.is_file() or digest(file)!=artifact['sha256']:raise Failure('Reusable artifact checksum/path changed')
@@ -43,12 +58,17 @@ def documentation_changes_only(paths):
              'distribution/README.template.md','distribution/render_docs.py','distribution/LINUX-VALIDATION.md'}
     return all(p in fixed or (p.startswith('distribution/patches/') and p.endswith('.md')) for p in paths)
 
-def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_result=None,documentation_only=False):
+def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_result=None,documentation_only=False,
+            tests=(),modules=(),windows_zip=False):
     repo=pathlib.Path(repo).resolve();home=pathlib.Path(home).resolve();controller=pathlib.Path(controller or repo).resolve()
+    quick=manifest.get('qualification_mode','QUICK')=='QUICK' and not documentation_only
+    if quick and (promote or reuse_build_result):raise Failure('QUICK cannot promote custom or reuse qualified evidence')
     p=plan(repo,manifest)
-    mode,gates=qualification_gates(manifest)
+    gate_manifest={**manifest,'qualification_mode':'STANDARD'} if documentation_only else manifest
+    mode,gates=qualification_gates(gate_manifest,tests,modules,windows_zip)
     if documentation_only:
-        if not manifest.get('public_documentation') or reuse_build_result:raise Failure('Documentation-only requires generated docs and forbids build reuse')
+        if not manifest.get('public_documentation') or reuse_build_result or manifest.get('qualification_mode')=='QUICK':
+            raise Failure('Documentation-only requires generated release docs and forbids QUICK or build reuse')
         gates=[g for g in gates if g['name']=='source-publication-audit']
         if not gates:raise Failure('Documentation-only still requires the source audit')
     ensure_clean(repo)
@@ -110,9 +130,15 @@ def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_resul
             built=read(build_pointer);build_result=pathlib.Path(built['result']).resolve()
             if not build_result.is_relative_to(home/'build-results'):raise Failure('Build evidence escaped the designated output directory')
             evidence=read(build_result)
-            if evidence['status']!='passed' or evidence['source_sha']!=result['candidate']:raise Failure('Build evidence does not match this candidate')
-            reusable_build(build_result,home,result['candidate'],result['tree'],run/'patches.yml',controller,mode)
+            expected_status='development-passed' if quick else 'passed'
+            if evidence['status']!=expected_status or evidence['source_sha']!=result['candidate']:raise Failure('Build evidence does not match this candidate')
+            if quick:
+                if evidence.get('qualification_mode')!='QUICK' or not evidence.get('development_only'):
+                    raise Failure('Missing QUICK evidence')
+            else:
+                reusable_build(build_result,home,result['candidate'],result['tree'],run/'patches.yml',controller,mode)
             result['build_result']=str(build_result)
+        if quick and not build_pointer.exists():raise Failure('Missing targeted build result pointer')
         if promote:
             # Preserve the former known-good head before atomic compare-and-swap.
             archive='refs/archive/custom/'+old
@@ -120,9 +146,9 @@ def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_resul
             git(repo,'update-ref','refs/heads/custom',result['candidate'],old)
             result['promoted']=True
         else:result['promoted']=False
-        result.update(status='passed',finished_at=timestamp());save(run/'integration.json',result)
+        result.update(status='development-passed' if quick else 'passed',finished_at=timestamp());save(run/'integration.json',result)
         # A failed run never touches this success pointer or previous artifacts.
-        if not documentation_only:
+        if not documentation_only and not quick:
             save(home/'integrations/latest-success.json',{'manifest':str(run/'integration.json'),'candidate':result['candidate'],'promoted':result['promoted']})
             if build_pointer.exists():save(home/'build-results/latest-success.json',built)
         return result
@@ -137,12 +163,21 @@ if __name__=='__main__':
     parser.add_argument('--home',type=pathlib.Path,required=True)
     parser.add_argument('--execute',action='store_true');parser.add_argument('--promote',action='store_true')
     parser.add_argument('--reuse-build-result',type=pathlib.Path)
+    parser.add_argument('--mode',choices=['QUICK','STANDARD','FULL'])
+    parser.add_argument('--test',action='append',default=[])
+    parser.add_argument('--module',action='append',default=[])
+    parser.add_argument('--windows-zip',action='store_true')
+    parser.add_argument('--json',action='store_true',help='Print the full execution record')
     parser.add_argument('--documentation-only',action='store_true',help='Only docs may differ from custom; no build and no qualification pointer update')
     args=parser.parse_args();manifest=read(args.manifest or args.repo/'patches.yml')
+    if args.mode or (not args.manifest and not args.documentation_only):
+        manifest={**manifest,'qualification_mode':args.mode or 'QUICK'}
     try:
         if args.promote and not args.execute:raise Failure('--promote requires --execute and all gates')
         if args.reuse_build_result and not args.execute:raise Failure('--reuse-build-result requires --execute')
         if args.documentation_only and not args.execute:raise Failure('--documentation-only requires --execute')
-        result=execute(args.repo,manifest,args.home,promote=args.promote,reuse_build_result=args.reuse_build_result,documentation_only=args.documentation_only) if args.execute else plan(args.repo,manifest)
+        result=execute(args.repo,manifest,args.home,promote=args.promote,reuse_build_result=args.reuse_build_result,documentation_only=args.documentation_only,tests=args.test,modules=args.module,windows_zip=args.windows_zip) if args.execute else plan(args.repo,manifest)
+        if args.execute and not args.json:
+            result={k:result[k] for k in ('status','qualification_mode','candidate','worktree','build_result','promoted') if k in result}
         print(json.dumps(result,ensure_ascii=False,indent=2))
     except Failure as exc:print(str(exc),file=sys.stderr);sys.exit(1)

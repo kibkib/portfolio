@@ -54,10 +54,19 @@ Add or update tests for any business logic change, especially in `name.abuchen.p
   technical escaping and canonical formatting without editing the translation
   wording. Keep API credentials outside Git and logs.
 
+- QUICK is the development default: review side effects and run selected tests.
+  Build a development Windows ZIP only when manual verification requires it.
+  QUICK evidence cannot qualify a release or promote custom. No Sandbox,
+  installer, Linux archive or full Maven suite in QUICK.
+- Use STANDARD for combined or significant changes: complete integrated Maven
+  tests and Windows x64 ZIP. Use FULL for public releases and distribution
+  changes. Financial calculations, data model, persistence and major shared
+  components require STANDARD or FULL as appropriate.
+- Save detailed logs to files and report concise results and errors.
 - Release packages are Windows x86_64 ZIP/EXE and Linux GTK x86_64 tar.gz, with
   platform-specific bundled runtimes. Reuse verified Maven evidence only for
   the exact source/tree, manifest, toolchain and preserved product files.
-  Keep STANDARD/FULL; packaging reuse is not a third qualification mode.
+  Reusing qualifying evidence is part of FULL.
 - Store binaries as GitHub Release assets outside Git. Generate SHA256SUMS.txt
   and English notes from the qualified commit's CHANGELOG plus actual evidence.
   Never call a static Linux inspection a native runtime test. A documentation

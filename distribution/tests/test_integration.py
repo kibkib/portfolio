@@ -16,7 +16,7 @@ class IntegrationTests(unittest.TestCase):
         (self.repo/'value.txt').write_text('base\n',encoding='utf-8');git(self.repo,'add','.');git(self.repo,'commit','-m','base')
         self.base=git(self.repo,'rev-parse','HEAD');git(self.repo,'tag','stable');git(self.repo,'branch','custom')
         self.manifest={'schema_version':1,'upstream':{'tag':'stable','commit':self.base},'distribution':{'data_format_changes':False},'patches':[],
-                       'gates':[{'name':'test','argv':[sys.executable,'-c','pass']}]}
+                       'qualification_mode':'STANDARD','gates':[{'name':'test','argv':[sys.executable,'-c','pass']}]}
     def tearDown(self):
         assert self.root.is_relative_to(self.area.resolve())
         def writable(function,path,exc):
@@ -60,6 +60,25 @@ class IntegrationTests(unittest.TestCase):
         pointer=self.root/'integrations/latest-success.json';save(pointer,{'previous':'keep'})
         with self.assertRaises(Failure):execute(self.repo,self.manifest,self.root,promote=True)
         self.assertEqual(git(self.repo,'rev-parse','custom'),self.base);self.assertEqual(read(pointer),{'previous':'keep'})
+    def test_quick_candidate_keeps_both_qualification_pointers(self):
+        pointers=[self.root/'integrations/latest-success.json',self.root/'build-results/latest-success.json']
+        for pointer in pointers:save(pointer,{'previous':'keep'})
+        output=self.root/'build-results/development.json'
+        gate = (
+            'import json,subprocess;from pathlib import Path;'
+            "sha=subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip();"
+            "Path(r'%s').write_text(json.dumps(dict(status='development-passed',"
+            "source_sha=sha,qualification_mode='QUICK',development_only=True)));"
+            "Path(r'{run}/build-result.json').write_text(json.dumps(dict(result=r'%s')))"
+        ) % (output,output)
+        self.manifest.update(qualification_mode='QUICK',
+                             gates=[{'name':'full-build-and-tests','argv':[sys.executable,'-c',gate]}])
+        result=execute(self.repo,self.manifest,self.root,tests=['example.WidgetTest'])
+        self.assertEqual('development-passed',result['status'])
+        self.assertEqual(str(output),result['build_result'])
+        self.assertFalse(result['promoted'])
+        self.assertEqual(self.base,git(self.repo,'rev-parse','custom'))
+        for pointer in pointers:self.assertEqual({'previous':'keep'},read(pointer))
     def test_failed_test_gate_preserves_custom(self):
         self.manifest['patches']=[self.patch('a')];self.manifest['gates'][0]['argv']=[sys.executable,'-c','raise SystemExit(7)']
         with self.assertRaises(Failure):execute(self.repo,self.manifest,self.root,promote=True)

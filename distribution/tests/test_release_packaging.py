@@ -87,6 +87,10 @@ class ReleasePlanTest(unittest.TestCase):
             names=[f'PortfolioPerformanceCustom-{tag}-win32-x86_64.zip',f'PortfolioPerformanceCustom-{tag}-setup.exe',f'PortfolioPerformanceCustom-{tag}-linux-gtk-x86_64.tar.gz','SHA256SUMS.txt']
             notes=root/'notes.md';notes.write_text('approved notes');q=root/'qualification.json';q.write_text('{}')
             plan={'repository':'kibkib/portfolio','tag':tag,'source_commit':source,'tag_object':'d'*40,'assets':[],'notes_file':str(notes),'notes_sha256':digest(notes),'qualification_file':str(q),'qualification_sha256':digest(q),'updates':[{'ref':'refs/heads/custom','old':'a'*40,'new':'b'*40,'refspec':'refs/heads/custom:refs/heads/custom','force_with_lease':True}],'protected_refs':{},'existing_tags':{},'remote_release_ids':[]}
+            result=root/'result.json'
+            result.write_text(json.dumps({'qualification_mode':'FULL','status':'passed','source_sha':source,
+                                          'tests':{'tests':1,'failures':0,'errors':0}}))
+            plan['build_result']=str(result)
             for name in names:
                 p=root/name;p.write_bytes(b'original');plan['assets'].append({'path':str(p),'name':name,'bytes':8,'sha256':digest(p)})
             file=root/'plan.json';file.write_text(json.dumps(plan))

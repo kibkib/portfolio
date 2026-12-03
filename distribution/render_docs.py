@@ -15,7 +15,12 @@ def render(repo,manifest,patch_docs,check=False):
         author=info.get('original_author') or 'Original author not provided; supplied by kibkib'
         pr=p.get('upstream_pr') or 'No upstream PR submitted'
         rows.append('| ['+info['title']+']('+str(path)+') | '+info['benefit']+' | `'+info['introduced_in']+'` | '+author+'; '+pr+' |')
-    scope='STANDARD covers full automated tests and a portable Windows x64 ZIP; interactive GUI and installer qualification are excluded.' if manifest.get('qualification_mode','FULL')=='STANDARD' else 'FULL includes the automated build/test gates and isolated installer/runtime qualification.'
+    scopes={
+        'QUICK':'QUICK is a development build with selected tests and an optional Windows ZIP. It is not qualified for release.',
+        'STANDARD':'STANDARD covers full automated tests and a portable Windows x64 ZIP; interactive GUI and installer qualification are excluded.',
+        'FULL':'FULL includes the automated build/test gates and isolated installer/runtime qualification.',
+    }
+    scope=scopes[manifest.get('qualification_mode','FULL')]
     readme=template.replace('{{release}}',manifest['distribution']['release_tag']).replace('{{upstream}}',manifest['upstream']['tag']).replace('{{patch_table}}','\n'.join(rows)).replace('{{qualification}}',scope)
     outputs['README.md']=readme
     outputs['patches.yml']=json.dumps(manifest,ensure_ascii=False,indent=2)+'\n'

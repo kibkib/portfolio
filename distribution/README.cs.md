@@ -48,9 +48,9 @@ Z aktuálního adresáře controlleru, za HOME dosadit celý kořen workspace:
 ```powershell
 python distribution/bootstrap_tools.py --home C:/Codex/PortfolioPerformance
 python distribution/integrate.py --home C:/Codex/PortfolioPerformance
-python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute
+python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute --mode STANDARD
 # Teprve požadované lokální povýšení po všech gates:
-python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute --promote
+python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute --mode STANDARD --promote
 ```
 
 Aktuální výchozí manifest vytváří Custom. Pro opakování oficiální reference
@@ -85,7 +85,7 @@ nedeterministická metadata.
 ```powershell
 # Až po dokončení online buildu, bez souběžného zápisu do cache:
 python distribution/cache_lock.py --repository C:/Codex/PortfolioPerformance/build-cache/m2 --lock C:/Codex/PortfolioPerformance/build-cache/baseline-0.90.0.lock.json
-python distribution/build.py --home C:/Codex/PortfolioPerformance --source C:/Codex/PortfolioPerformance/portfolio --distribution-manifest C:/Codex/PortfolioPerformance/build-results/789cbb149c2d-0ef84a33ae6843098732ba011c9aa282/patches.yml --offline --cache-lock C:/Codex/PortfolioPerformance/build-cache/baseline-0.90.0.lock.json --installer
+python distribution/build.py --home C:/Codex/PortfolioPerformance --source C:/Codex/PortfolioPerformance/portfolio --distribution-manifest C:/Codex/PortfolioPerformance/build-results/789cbb149c2d-0ef84a33ae6843098732ba011c9aa282/patches.yml --offline --mode FULL --cache-lock C:/Codex/PortfolioPerformance/build-cache/baseline-0.90.0.lock.json --installer
 ```
 
 Před uzamčeným během se porovnají součty všech obsahových souborů cache;
@@ -128,9 +128,9 @@ používá `{baseline}`, takže kontroluje vlastní změny proti skutečně vybr
 # Pouze validace a plán, žádné změny větví ani build:
 python distribution/integrate.py --home C:/Codex/PortfolioPerformance
 # Izolovaný kandidát, testy; bez změny custom:
-python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute
+python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute --mode STANDARD
 # Výslovné lokální povýšení až po všech úspěšných gates:
-python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute --promote
+python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute --mode STANDARD --promote
 python -m unittest discover -s distribution/tests -v
 ```
 
@@ -196,7 +196,7 @@ vedle stejného portfolia by oba programy používaly stejný kompatibilní soub
 Oficiální workspace se automaticky nekopíruje. REST/MCP je ve výchozím stavu
 vypnuté; při ručním zapnutí v obou aplikacích zvolit různé porty.
 
-## Režimy kvalifikace STANDARD a FULL
+## Režimy QUICK, STANDARD a FULL
 
 Veřejné README generuje `distribution/render_docs.py` z patches.yml a šablony
 v distribuční větvi. Technické plány patchů jsou pouze anglické `.md` soubory
@@ -213,21 +213,35 @@ DOCUMENTATION_ONLY a ukazatele poslední úspěšné kvalifikace zůstávají za
 Původní custom zůstane v archive ref a vydané tagy i artefakty se nemění.
 Dokumentační údržba není nové vydání aplikace ani automatické povolení k push.
 
-Manifest vybírá `qualification_mode`: `STANDARD` nebo `FULL`. Chybějící hodnota
-znamená původní `FULL`. Oba režimy používají stejný integrátor, piny a úplný
-`clean verify -Ppackage-distro --offline`, bez skipTests či local-dev.
+Běžný vývoj začíná režimem QUICK. Integrátor použije QUICK bez explicitního
+manifestu a režimu. Při explicitním `--manifest` použije jeho zaznamenaný
+režim, pokud ho nepřepíše `--mode`. Archivované manifesty zůstávají zachované.
 
-- STANDARD: source audit, úplné automatické testy a přenosný Windows x64 ZIP
-  s původním JRE. Nevolá Sandbox, GUI, NSIS, instalaci ani odinstalaci.
-- FULL: navíc instalátor a stávající úplná izolovaná kvalifikace v Sandboxu.
+- QUICK spouští jen vybrané regresní třídy. Každá zadaná třída musí skutečně
+  spustit test. Výsledek `development-passed` nepovyšuje custom ani nemění
+  ukazatele kvalifikovaných běhů. Volitelný `--windows-zip` použije existující
+  Tycho materializaci a zabalí jen Windows x64 produkt s předponou
+  `development-`. Bez Sandboxu, instalátoru a Linux archivu.
+- STANDARD ověří úplnou Maven sadu integrované verze a sestaví Windows x64
+  ZIP. Používejte po spojení více patchů nebo při významnějších změnách.
+- FULL pokrývá Windows ZIP a EXE, Linux GTK x64 TAR.GZ, izolovanou Windows
+  kvalifikaci a stávající publikační kontroly. Úplné testy lze převzít pouze
+  při ověřené shodě vstupů a artefaktů. Rozsah linuxových testů evidujte zvlášť.
 
-Instalační gate zůstává v registru s `modes: ["FULL"]`; STANDARD jej nepouští
-a z build argumentů odstraní `--installer`. Build API samostatně odmítá
-STANDARD s instalátorem. Pro Custom nelze vynechat povinný build/test gate.
-Evidence nese režim; FULL vyžaduje ZIP i instalátor a nemůže převzít samotný
-STANDARD ZIP jako plnou kvalifikaci. Předchozí úspěšné artefakty a archivní
-reference se zachovávají v obou režimech. Změna režimu vyžaduje nový evidovaný
-manifest; nejde o alternativní frontu patchů.
+Na samostatné feature větvi použijte `build.py --source <worktree>`. Stejné
+testovací volby lze použít v izolované QUICK integraci:
+
+```powershell
+python distribution/integrate.py --home C:/Codex/PortfolioPerformance --execute --mode QUICK `
+  --test name.abuchen.portfolio.ui.views.dashboard.WidgetResetLabelTest
+```
+
+`--test <plně kvalifikovaná třída>` a volitelný `--module <Maven artifact ID>`
+lze opakovat. Pokud vybíráte moduly, zahrňte závislosti daného testovacího
+reaktoru. Pro společnou kvalifikaci použijte `--execute --mode STANDARD`,
+pro plnou `--execute --mode FULL`. QUICK nemůže být podkladem pro publikaci
+ani převzetí testů. Podrobné logy a výsledky jsou v adresářích běhů.
+Integrátor vypisuje krátký souhrn, s `--json` celý záznam.
 
 ## Izolovaná FULL kvalifikace a opakování neúspěšné brány
 

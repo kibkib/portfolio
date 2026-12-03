@@ -2,7 +2,8 @@
 
 Tento postup rozšiřuje stávající build.py, integrátor a publikační standard
 CUSTOM-PUBLICATION.cs.md. Nevytváří další build systém ani kvalifikační režim.
-STANDARD zůstává výchozí pro patche; FULL zahrnuje instalační/runtime kontroly.
+Veřejné vydání vyžaduje FULL včetně instalačních a runtime kontrol.
+Vývojový QUICK ani společný STANDARD samy o sobě publikaci nekvalifikují.
 Rozsah skutečných kontrol se vždy eviduje po platformách. Linux se statickou
 kontrolou nesmí být označen jako runtime ani plně kvalifikovaný.
 
@@ -20,8 +21,9 @@ python distribution/build.py --home <workspace> --source <qualified-worktree> `
 ```
 
 Build runner kontroluje přesný commit/tree, manifest, toolchain, původní runner,
-úplné úspěšné testy bez skipTests/local-dev a shodu zachovaného Windows produktu
-s ověřeným ZIPem. Nový výstup má vlastní UUID; původní artefakty se nepřepisují.
+úplné úspěšné testy bez skipTests/local-dev, SHA-256 obou produktových archivů
+a shodu rozbaleného Windows produktu s ověřeným ZIPem. Nový výstup má vlastní
+UUID. Pro starší záznam bez ověřeného Linux hashe použijte čerstvý FULL běh.
 Při chybějících či změněných podkladech je nutný nový standardní Maven běh.
 Převzaté testy se nevydávají za nově provedené.
 

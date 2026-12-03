@@ -61,14 +61,21 @@ def verify_default_branch(change):
     if change != default_branch_state():
         raise Failure('Repository or default branch changed; approve a new plan')
 
+def require_release_build(built):
+    if built.get('qualification_mode')!='FULL' or built.get('development_only'):
+        raise Failure('Publication requires FULL build evidence')
+    if built['status']!='passed' or built['tests']['failures'] or built['tests']['errors'] or not built['tests']['tests']:
+        raise Failure('Successful build/tests required')
+
 def prepare(repo,build_result,qualification,output,make_custom_default=False):
     repo=pathlib.Path(repo).resolve();build_result=pathlib.Path(build_result).resolve();output=pathlib.Path(output).resolve()
     if output.exists():raise Failure('Publication preparation directory already exists')
     worktrees=[pathlib.Path(line.removeprefix('worktree ')).resolve() for line in git(repo,'worktree','list','--porcelain').splitlines() if line.startswith('worktree ')]
     if any(output.is_relative_to(worktree) for worktree in worktrees):raise Failure('Release binaries must remain outside every Git worktree')
+    built=read(build_result)
+    require_release_build(built)
     verify_origin(repo)
-    built=read(build_result);scope=read(qualification);source=built['source_sha'];tag=built['custom_identity']['release']
-    if built['status']!='passed' or built['tests']['failures'] or built['tests']['errors'] or not built['tests']['tests']:raise Failure('Successful build/tests required')
+    scope=read(qualification);source=built['source_sha'];tag=built['custom_identity']['release']
     if git(repo,'rev-parse',tag+'^{commit}')!=source or newest_local_release(repo)!=tag:raise Failure('Only the newest qualified source tag may have a Release')
     if scope['source_commit']!=source:raise Failure('Qualification is for a different source commit')
     if not scope['windows']['status']=='passed':raise Failure('Windows packaging/runtime qualification is incomplete')
@@ -118,6 +125,7 @@ def prepare(repo,build_result,qualification,output,make_custom_default=False):
     if make_custom_default:
         plan['default_branch_change']=default_branch_state()
         plan['publication_order'].append('verify custom and set it as the default branch after Release verification')
+    plan['build_result_sha256']=digest(build_result)
     validate_assets(plan);save(output/'publication-plan.json',plan)
     print(json.dumps({'plan':str(output/'publication-plan.json'),'approval_sha256':digest(output/'publication-plan.json'),'refs_to_publish':len(updates),'tag':tag,'assets':[a['name'] for a in assets]}))
     return plan
@@ -135,6 +143,11 @@ def publish(repo,path,approval,execute=False):
     repo=pathlib.Path(repo).resolve();path=pathlib.Path(path).resolve();plan=read(path)
     if path.with_suffix(path.suffix+'.revoked.json').exists():raise Failure('Publication plan revoked; prepare and approve a new plan')
     if plan['repository']!=REPOSITORY or not approval or digest(path)!=approval:raise Failure('Exact approved plan SHA-256 required')
+    if plan.get('build_result_sha256') and digest(plan['build_result'])!=plan['build_result_sha256']:
+        raise Failure('Publication build evidence changed')
+    built=read(plan['build_result'])
+    require_release_build(built)
+    if built['source_sha']!=plan['source_commit']:raise Failure('Publication build source changed')
     verify_origin(repo)
     validate_assets(plan)
     if digest(plan['qualification_file'])!=plan['qualification_sha256']:raise Failure('Qualification changed')
