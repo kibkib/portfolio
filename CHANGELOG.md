@@ -19,6 +19,24 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.90.0-r11
+
+### Fixes
+
+- **Reset dashboard widget label** (`widget-reset-label`): newly added
+  widgets start with their computed localized default, including selected
+  series, so Reset label is disabled immediately. Changing a series updates
+  a default label and preserves customized titles. Copied and loaded widgets
+  retain their stored labels.
+  [Behavior and regression coverage](distribution/patches/widget-reset-label.md).
+
+### Distribution
+
+- Includes all seven approved patches. Windows x64 portable ZIP and installer,
+  and Linux GTK x64 archive with their bundled runtimes.
+- The user confirmed the widget fix in the previous development build.
+  See the release qualification notes for the scope of r11 package testing.
+
 ## kibkib-v0.90.0-r10
 
 ### Functional patches
