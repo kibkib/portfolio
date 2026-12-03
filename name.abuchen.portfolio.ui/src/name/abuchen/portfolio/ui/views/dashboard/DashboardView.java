@@ -658,10 +658,16 @@ public class DashboardView extends AbstractHistoricView
                     WidgetFactory widgetType, Dashboard.Widget widget, Composite elementToMoveAbove)
     {
         WidgetDelegate<?> delegate = widgetType.constructDelegate(widget, dashboardData);
+        return buildDelegateAndMoveAboveElement(columnControl, delegate, elementToMoveAbove);
+    }
+
+    private Pair<WidgetDelegate<?>, Composite> buildDelegateAndMoveAboveElement(Composite columnControl,
+                    WidgetDelegate<?> delegate, Composite elementToMoveAbove)
+    {
         inject(delegate);
 
         Composite element = delegate.createControl(columnControl, resources);
-        element.setData(widget);
+        element.setData(delegate.getWidget());
         element.setData(DELEGATE_KEY, delegate);
 
         if (elementToMoveAbove != null)
@@ -925,10 +931,9 @@ public class DashboardView extends AbstractHistoricView
     {
         Dashboard.Column column = (Dashboard.Column) columnControl.getData();
 
-        Dashboard.Widget widget = widgetType.constructWidget();
-        column.getWidgets().add(widget);
-
-        WidgetDelegate<?> delegate = buildDelegateAndMoveAboveFiller(columnControl, widgetType, widget).getLeft();
+        WidgetDelegate<?> delegate = widgetType.constructNewWidget(dashboardData);
+        column.getWidgets().add(delegate.getWidget());
+        buildDelegateAndMoveAboveElement(columnControl, delegate, (Composite) columnControl.getData(FILLER_KEY));
 
         getClient().touch();
         delegate.update();

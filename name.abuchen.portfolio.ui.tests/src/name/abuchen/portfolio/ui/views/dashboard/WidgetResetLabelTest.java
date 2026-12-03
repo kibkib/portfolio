@@ -425,4 +425,61 @@ public class WidgetResetLabelTest
             assertEquals(configuration, widget.getConfiguration());
         }
     }
+
+    @Test
+    public void newlyAddedWidgetsAlreadyHaveTheirDefaultLabel()
+    {
+        var dashboardData = data(new Client());
+        for (var factory : WidgetFactory.values())
+        {
+            var delegate = factory.constructNewWidget(dashboardData);
+            assertEquals(factory.name(), delegate.getDefaultLabel(), delegate.getWidget().getLabel());
+            assertFalse(factory.name(), reset(delegate).isEnabled());
+        }
+    }
+
+    @Test
+    public void changingEitherRatioSeriesUpdatesOnlyTheDefaultLabel()
+    {
+        var client = new Client();
+        new AccountBuilder().addTo(client).setName("Primary");
+        new AccountBuilder().addTo(client).setName("Secondary");
+        var dashboardData = data(client);
+        var widget = WidgetFactory.RATIO.constructNewWidget(dashboardData).getWidget();
+        var delegate = new TestRatio(widget, dashboardData);
+        var selected = dashboardData.getDataSeriesSet().getAvailableSeries().stream()
+                        .filter(s -> s.getType() == DataSeries.Type.ACCOUNT).toList();
+        var primary = delegate.get(DataSeriesConfig.class);
+        var secondary = delegate.get(RatioWidget.BaseDataSeriesConfig.class);
+
+        primary.setDataSeries(selected.get(0));
+        assertEquals(delegate.getDefaultLabel(), widget.getLabel());
+        assertFalse(reset(delegate).isEnabled());
+        secondary.setDataSeries(selected.get(1));
+        assertEquals(WidgetFactory.RATIO.getLabel() + ", " + selected.get(0).getLabel() + " / "
+                        + selected.get(1).getLabel(), widget.getLabel());
+        assertFalse(reset(delegate).isEnabled());
+
+        widget.setLabel("My ratio");
+        primary.setDataSeries(selected.get(1));
+        secondary.setDataSeries(selected.get(0));
+        assertEquals("My ratio", widget.getLabel());
+        assertTrue(reset(delegate).isEnabled());
+    }
+
+    @Test
+    public void copiedWidgetsKeepTheirStoredLabels()
+    {
+        var factory = WidgetFactory.TOTAL_SUM;
+        var dashboardData = data(new Client());
+        var widget = factory.constructNewWidget(dashboardData).getWidget();
+        var defaultCopy = factory.constructDelegate(widget.copy(), dashboardData);
+        assertFalse(reset(defaultCopy).isEnabled());
+
+        widget.setLabel("My portfolio total");
+        var customCopy = factory.constructDelegate(widget.copy(), dashboardData);
+        assertEquals(widget.getLabel(), customCopy.getWidget().getLabel());
+        assertEquals(widget.getConfiguration(), customCopy.getWidget().getConfiguration());
+        assertTrue(reset(customCopy).isEnabled());
+    }
 }

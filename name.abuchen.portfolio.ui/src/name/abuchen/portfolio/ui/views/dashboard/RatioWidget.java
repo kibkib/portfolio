@@ -42,16 +42,6 @@ public class RatioWidget extends AbstractIndicatorWidget<Object>
     }
 
     @Override
-    public void onWidgetConfigEdited(Class<? extends WidgetConfig> type)
-    {
-        // construct label to indicate the data series (user can manually
-        // change the label later)
-        getWidget().setLabel(WidgetFactory.valueOf(getWidget().getType()).getLabel() + ", " //$NON-NLS-1$
-                        + get(DataSeriesConfig.class).getDataSeries().getLabel() + " / " //$NON-NLS-1$
-                        + get(BaseDataSeriesConfig.class).getDataSeries().getLabel());
-    }
-
-    @Override
     public Supplier<Object> getUpdateTask()
     {
         return () -> {
