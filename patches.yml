@@ -8,11 +8,11 @@
   },
   "distribution": {
     "id": "kibkib",
-    "revision": 10,
+    "revision": 11,
     "channel": "custom",
     "update_policy": "disabled",
     "data_format_changes": false,
-    "release_tag": "kibkib-v0.90.0-r10",
+    "release_tag": "kibkib-v0.90.0-r11",
     "official_control": {
       "build_id": "upstream-0.90.0-20261128T192219Z",
       "commit": "789cbb149c2d891d9c353dbac467a15f91e5890b",
@@ -198,22 +198,23 @@
       "status": "reviewed",
       "source_branch": "feature/widget-reset-label",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "2da52c454fb6235789622272f155aff2475067c1",
+      "tip": "cbbde06d705f6d87000b700aebdb2ed5d9094b34",
       "commits": [
         "7e6bc22bc0b26a071d7f77d01f485d88bdf4eadc",
         "a6a98d294ea5dc2821372febbef47cec2f3f0ae6",
-        "2da52c454fb6235789622272f155aff2475067c1"
+        "2da52c454fb6235789622272f155aff2475067c1",
+        "cbbde06d705f6d87000b700aebdb2ed5d9094b34"
       ],
       "order": 70,
       "depends_on": [],
       "conflicts_with": [],
       "upstream_pr": null,
       "test_plan": "distribution/patches/widget-reset-label.md",
-      "source_patch_sha256": "499b9651cfeb1ecbe239333d0e2b5b85b00046e30075dce1fce8f4478a79cf13",
-      "notes": "One logical patch with the complete three-commit history; 13 widget regressions.",
+      "source_patch_sha256": "8e0b50c8207a3b44c424572e265f2696909e5a24d4e511ada4f6f0ff710178c6",
+      "notes": "One logical patch through r11; 16 widget regressions. Initializes the default for new widgets and preserves edited labels.",
       "documentation": {
         "title": "Reset dashboard widget label",
-        "benefit": "Shows the localized default and selected series in the widget tooltip and context menu, and restores it with one action.",
+        "benefit": "Shows and restores the localized widget default, including selected data series, while preserving customized labels on series changes.",
         "introduced_in": "kibkib-v0.90.0-r8",
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
@@ -291,7 +292,7 @@
       "status": "reviewed",
       "source_branch": "feature/custom-distribution",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "6e61a847e5daf4eeb868c4c24779636639f43d16",
+      "tip": "6d676aa00fb88bc207b06a84668cfb92fe01fb82",
       "commits": [
         "a90905d2c3ddc5c1a346d4c4ce3e813aa78ac3c6",
         "175bf3290a42a57657f1c78988b4bb73d77b5cda",
@@ -311,7 +312,8 @@
         "43531cd9d9592855efbd327170390dd4626f10c8",
         "2cd49da5d35ee793bf8183ce2edac6d51e24efdc",
         "2950392f3f479254b0b2af935496dd35cbac464c",
-        "6e61a847e5daf4eeb868c4c24779636639f43d16"
+        "6e61a847e5daf4eeb868c4c24779636639f43d16",
+        "6d676aa00fb88bc207b06a84668cfb92fe01fb82"
       ],
       "order": 10000,
       "depends_on": [],
@@ -320,6 +322,6 @@
       "notes": "Distribution identity only; never include in functional upstream PRs."
     }
   ],
-  "qualification_mode": "STANDARD",
+  "qualification_mode": "FULL",
   "public_documentation": true
 }

@@ -1,9 +1,8 @@
 # Reset dashboard widget label
 
 The reset action first appeared in Custom r8. Custom r9 added the exact-match
-disabled state and a tooltip on the action. This follow-up on
-`feature/widget-reset-label` shows the default in the widget's existing
-configuration views. Custom r10 includes this implementation on PP 0.90.0.
+disabled state. Custom r10 moved the default label into the widget's existing
+configuration views. Custom r11 fixes initialization of newly added widgets and preserves custom labels on series changes.
 
 ## Behavior
 
@@ -18,6 +17,8 @@ configuration views. Custom r10 includes this implementation on PP 0.90.0.
   with the current stored label. It has no tooltip of its own.
 - An explicit reset writes the computed default using the existing label
   property, refreshes the widget and calls `Client.touch()`.
+- A widget added from the dashboard menu starts with the computed default,
+  so Reset label is already disabled when the menu first opens.
 
 ## Implementation and scope
 
@@ -26,6 +27,19 @@ selected primary data series when available. `RatioWidget` also includes its
 secondary series. A missing primary series falls back to the type name. A
 missing secondary series adds no suffix. Computation reads the current
 configuration without changing the model, configuration, cache or client.
+
+`WidgetFactory.constructNewWidget`, called by the dashboard's Add Widget
+action, sets the label after the delegate resolves its configured series and
+before the first control is rendered. In r10 the factory stored only the
+type name, which differed from the reset value for types with selected data
+series, including All-Time High. Ordinary delegate construction still reads
+the stored label on load, drag-and-drop copy and template creation.
+
+On a series change, the label follows the new default only when it exactly
+matched the previous computed default. Any other stored label, including an
+old type-only label or customized title, stays as entered. Either series in
+a ratio can trigger this behavior. The comparison uses the stored text and
+requires no extra state or migration.
 
 `LabelConfig` uses that method for the existing tooltip line, the first gray
 menu entry, the comparison and reset. The display paths retain their existing
@@ -37,7 +51,7 @@ The default comes from the current localization. Generic heading and
 description widgets restore their type default. Custom text from an old
 template requires stored metadata to reconstruct. XML and settings continue
 using the existing widget label field. The widget title and its edit dialog
-continue to display the stored label until a reset or edit.
+display the stored label.
 
 ## Regression coverage
 
@@ -45,14 +59,17 @@ continue to display the stored label until a reset or edit.
 secondary series, missing series, literal ampersands in tooltip text, native
 menu order and enabled state, XML persistence, and unchanged widget/client
 state when displaying a preview. The exact-match check distinguishes case
-and whitespace. English and Czech menu labels are covered.
+and whitespace. English and Czech menu labels are covered. The new-widget
+test enters through the same factory method as the Add Widget action for all
+63 widget types and checks the initial disabled state. Additional tests
+change both ratio series and copy widgets with either a default or a custom
+title through the existing copy and delegate construction path.
 
 The standalone feature keeps its original commits for reproducing historical
-revisions. The current patch export is a single diff against PP 0.90.0. Use the
-existing integrator and update the logical patch's pin only when preparing
-the next distribution revision.
+revisions. Use the existing integrator and update the logical patch's pin
+only when preparing the next distribution revision.
 
 Author: kibkib, with AI assistance.
 
-Source tip: `2da52c454fb6235789622272f155aff2475067c1`. Focused regressions: 13 passed. Full standalone
-Maven suite: 5605 cases, 0 failures, 0 errors, 1 skipped.
+Source tip: cbbde06d705f6d87000b700aebdb2ed5d9094b34. All 16 widget regressions passed.
+Full standalone Maven suite: 5,608 cases, 0 failures, 0 errors, 1 upstream skip.
