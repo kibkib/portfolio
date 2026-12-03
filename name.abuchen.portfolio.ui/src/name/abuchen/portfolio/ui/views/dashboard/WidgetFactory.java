@@ -626,6 +626,13 @@ public enum WidgetFactory
         return this.createFunction.apply(widget, data);
     }
 
+    WidgetDelegate<?> constructNewWidget(DashboardData data)
+    {
+        WidgetDelegate<?> delegate = constructDelegate(constructWidget(), data);
+        delegate.getWidget().setLabel(delegate.getDefaultLabel());
+        return delegate;
+    }
+
     public Widget constructWidget()
     {
         Dashboard.Widget widget = new Dashboard.Widget();
