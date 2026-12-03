@@ -88,17 +88,6 @@ public abstract class WidgetDelegate<D>
                         .map(series -> label + ", " + series.getLabel()).orElse(label); //$NON-NLS-1$
     }
 
-    public void onWidgetConfigEdited(Class<? extends WidgetConfig> type)
-    {
-        if (type == DataSeriesConfig.class)
-        {
-            // construct label to indicate the data series (user can manually
-            // change the label later)
-            getWidget().setLabel(WidgetFactory.valueOf(getWidget().getType()).getLabel() + ", " //$NON-NLS-1$
-                            + get(DataSeriesConfig.class).getDataSeries().getLabel());
-        }
-    }
-
     public abstract Composite createControl(Composite parent, DashboardResources resources);
 
     /**
