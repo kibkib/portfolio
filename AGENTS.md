@@ -88,3 +88,15 @@ Add or update tests for any business logic change, especially in `name.abuchen.p
   Používej relativní odkazy, anglický alternativní text a popisky. Postup je
   v `distribution/screenshots/README.md`. Při dokumentační změně ověř výstup
   generátoru a odkazy bez Maven testů a sestavení aplikace.
+
+## GitHub Actions
+
+- Custom build workflow spouštěj výhradně ručně z větve custom. Před nasazením
+  zkontroluj zděděné upstream workflow a jejich stav na forku. Změny nastavení
+  a přesné vzdálené reference schvaluj předem.
+- Verzuj workflow v distribuční vrstvě. Připínej externí Actions, controller
+  a schválené zdrojové tagy a commity. Přidání dalšího zdroje vyžaduje kontrolu
+  tagu, commitu a stromu. Změnu workflow kontroluj také přes Git blob.
+- Použij stávající build runner, read-only oprávnění a pouze dočasné Actions
+  artefakty. Zachovej lokální FULL kvalifikaci pro Release. Hostované výsledky
+  nenahrazují izolované kontroly a nesmí změnit poslední kvalifikovanou verzi.
