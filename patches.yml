@@ -246,7 +246,9 @@
         "--refs",
         "HEAD",
         "--base",
-        "{baseline}"
+        "{baseline}",
+        "--reviewed-workflow-blob",
+        "00be8f753c7d8928133ffa9d95bd751af950db99"
       ]
     },
     {
@@ -306,7 +308,7 @@
       "status": "reviewed",
       "source_branch": "feature/custom-distribution",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "6301def57e885871c0254c4deb4ae0d75fd3d27a",
+      "tip": "25272a3fb61667a106d5771c514cf241aca093b4",
       "commits": [
         "a90905d2c3ddc5c1a346d4c4ce3e813aa78ac3c6",
         "175bf3290a42a57657f1c78988b4bb73d77b5cda",
@@ -330,7 +332,8 @@
         "6d676aa00fb88bc207b06a84668cfb92fe01fb82",
         "11709ecaba14a70526fa26e5f757536003e881c0",
         "c3f087faf119add926bc78fec633431fc6656c1d",
-        "6301def57e885871c0254c4deb4ae0d75fd3d27a"
+        "6301def57e885871c0254c4deb4ae0d75fd3d27a",
+        "25272a3fb61667a106d5771c514cf241aca093b4"
       ],
       "order": 10000,
       "depends_on": [],

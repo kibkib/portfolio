@@ -1,12 +1,15 @@
 # Vlastní distribuce PP – infrastruktura
 
 Výsledky: [první etapa](STAGE1.cs.md), [druhá etapa](STAGE2.cs.md),
-[třetí etapa](STAGE3.cs.md).
+[třetí etapa](STAGE3.cs.md) a [ruční GitHub Actions](STAGE17.cs.md).
 
 Řídicí větev: `feature/distribution-infrastructure`. Výpočty, importéry a uživatelský
 datový formát se nemění. `patches.yml` odděluje `distribution_patches` od funkčních
-`patches`; plánovaný funkční patch je vypnutý a čeká na předání. Soubory `actions/*.yml.in` jsou neaktivní návrhy,
-nikoli nainstalovaná GitHub Actions workflow.
+`patches`. Soubory `actions/*.yml.in` zůstávají historickými návrhy.
+Ruční workflow STAGE17 a anglický návod jsou součástí distribuční větve.
+Pro kontrolu tohoto workflow bez sestavení a povýšení použij
+`integrate.py --execute --workflow-infrastructure-only --home <workspace>`.
+Audit očekává přesný Git blob distribučního workflow v registru patchů.
 
 ## Výchozí stav a větve
 

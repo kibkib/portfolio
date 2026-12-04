@@ -5,8 +5,10 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+from audit import DISPATCH_WORKFLOW, audit
 from ci_build import DEFAULT_TEST, request, reviewed_source, stage, verify_checkout
 from common import Failure, digest, read
+from integrate import execute
 from releases import require_release_build
 
 
@@ -36,6 +38,28 @@ class HostedBuildTests(unittest.TestCase):
         git.side_effect = [pin['commit'], pin['tree'], 'd' * 40]
         with self.assertRaisesRegex(Failure, 'Source identity mismatch'):
             verify_checkout(pathlib.Path('.'), 'kibkib-v0.90.0-r11', pin)
+
+    @patch('audit.git')
+    def test_workflow_audit_pins_the_blob_and_only_accepts_custom_dispatch_path(self, git):
+        blob = 'a' * 40
+        sha = 'b' * 40
+        def commands(_, *args):
+            if args[0] == 'ls-tree':
+                return DISPATCH_WORKFLOW if args[-1] == 'HEAD' else ''
+            if args[0] == 'diff':
+                return DISPATCH_WORKFLOW
+            if args[0] == 'show':
+                return 'on: workflow_dispatch'
+            return blob if args[-1] == 'HEAD:'+DISPATCH_WORKFLOW else sha
+        git.side_effect = commands
+        self.assertEqual(audit('.', reviewed_workflow_blob=blob)['findings'], [])
+        for reviewed in (None, 'c' * 40):
+            with self.assertRaisesRegex(Failure, 'workflow differs'):
+                audit('.', reviewed_workflow_blob=reviewed)
+
+    def test_workflow_review_cannot_promote_custom(self):
+        with self.assertRaisesRegex(Failure, 'cannot promote'):
+            execute('.', {}, '.', promote=True, workflow_infrastructure_only=True)
 
     def test_only_selected_verified_artifacts_are_exposed(self):
         with tempfile.TemporaryDirectory() as area:
