@@ -1,6 +1,6 @@
 """Plan by default. --execute creates an isolated candidate; --promote is local only."""
 from __future__ import annotations
-import argparse,json,os,pathlib,subprocess,sys,uuid
+import argparse,json,os,pathlib,re,subprocess,sys,uuid
 from common import Failure,digest,ensure_clean,git,plan,read,save,timestamp
 
 def qualification_gates(manifest,tests=(),modules=(),windows_zip=False):
@@ -55,8 +55,11 @@ def reusable_build(path,home,candidate,tree,manifest_file,controller,mode='FULL'
 
 def documentation_changes_only(paths):
     fixed={'README.md','README.upstream.md','CHANGELOG.md','AGENTS.md','patches.yml',
-             'distribution/README.template.md','distribution/render_docs.py','distribution/LINUX-VALIDATION.md'}
-    return all(p in fixed or (p.startswith('distribution/patches/') and p.endswith('.md')) for p in paths)
+             'distribution/README.template.md','distribution/render_docs.py','distribution/LINUX-VALIDATION.md',
+             'distribution/screenshots/README.md'}
+    screenshot = re.compile(r'distribution/screenshots/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:png|webp|jpg|jpeg)')
+    return all(p in fixed or (p.startswith('distribution/patches/') and p.endswith('.md'))
+               or screenshot.fullmatch(p) for p in paths)
 
 def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_result=None,documentation_only=False,
             tests=(),modules=(),windows_zip=False):

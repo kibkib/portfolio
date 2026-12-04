@@ -39,8 +39,10 @@
       "source_patch_sha256": "0eb0cd944ffffeb580ec1524ac3e8dba92f156eb790ff9049b77197eb33884e8",
       "documentation": {
         "title": "Security performance period refresh",
-        "benefit": "Keeps the lower calculation pane in sync when the reporting period changes without reselecting a security.",
+        "type": "Bug fix",
+        "benefit": "In **Performance → Securities**, changing the reporting period refreshes the details for the selected security. Review what contributed to its performance in the new period without selecting it again.",
         "introduced_in": "kibkib-v0.90.0-r2",
+        "last_updated_in": "kibkib-v0.90.0-r2",
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
       }
@@ -64,8 +66,10 @@
       "source_patch_sha256": "a99694aec7e4c01c514e6576f4b575252576cc688123836dfd76bc9b30a6ee41",
       "documentation": {
         "title": "Calculation Items labels",
-        "benefit": "Clarifies calculation inputs and distinguishes initial and final valuations while preserving other transaction labels.",
+        "type": "Enhancement",
+        "benefit": "In **Performance → Securities**, **Calculation Items** replaces the lower **Transactions** tab and labels opening and closing valuations separately. See which values and transactions went into the calculation.",
         "introduced_in": "kibkib-v0.90.0-r3",
+        "last_updated_in": "kibkib-v0.90.0-r3",
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
       }
@@ -89,8 +93,10 @@
       "source_patch_sha256": "bfe6c4998d07b41da19aeee53c404b6cba5ab1fe2c7caf031a1cb0d288af622a",
       "documentation": {
         "title": "Trades shared period and totals",
-        "benefit": "Filters trades by start date in the shared Performance period and totals the selected trades by currency.",
+        "type": "Enhancement",
+        "benefit": "**Performance → Trades** uses the same reporting period as the other Performance reports. It selects trades by their start date, keeps your other filters and shows totals by currency in the ungrouped view.",
         "introduced_in": "kibkib-v0.90.0-r4",
+        "last_updated_in": "kibkib-v0.90.0-r4",
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
       }
@@ -114,8 +120,10 @@
       "source_patch_sha256": "83f642ce5b49b2441cf2e30e627c8a35973f8b4f31ff8eced53bbf328d6daf53",
       "documentation": {
         "title": "Last purchase columns",
-        "benefit": "Shows the latest buy date, execution price and quote change in three security views, with lazy cached lookup.",
+        "type": "New feature",
+        "benefit": "Enable **Last Purchase** columns in **Statement of Assets**, **Performance → Securities** or **All Securities** to see your latest buy date, execution price and how far the quote has moved since then.",
         "introduced_in": "kibkib-v0.90.0-r5",
+        "last_updated_in": "kibkib-v0.90.0-r5",
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
       }
@@ -139,8 +147,10 @@
       "source_patch_sha256": "0c74c6b5336578848edd6cce9301df1c735449a421716891841b2aafd74a5ccb",
       "documentation": {
         "title": "Money display precision",
-        "benefit": "Choose 0, 1 or 2 monetary decimal places in reports and CSV without changing input, calculations or stored amounts.",
+        "type": "New feature",
+        "benefit": "In **Preferences → Formatting**, choose 0, 1 or 2 decimal places for monetary amounts. Make reports easier to scan and export the displayed precision to CSV while retaining cents in saved data and editing.",
         "introduced_in": "kibkib-v0.90.0-r6",
+        "last_updated_in": "kibkib-v0.90.0-r6",
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
       }
@@ -186,8 +196,10 @@
       },
       "documentation": {
         "title": "Czech translation update",
-        "benefit": "Refreshes 759 Czech translations across 19 PP contexts while retaining Custom labels and all existing functionality.",
+        "type": "Localization",
+        "benefit": "The Czech interface includes 759 updated translations from POEditor. Use Czech for updated wording across reports, menus and other parts of the app, with Custom labels preserved.",
         "introduced_in": "kibkib-v0.90.0-r7",
+        "last_updated_in": "kibkib-v0.90.0-r7",
         "original_author": "POEditor Czech contributors (individual authors not included in the export)",
         "supplied_by": "kibkib"
       }
@@ -214,8 +226,10 @@
       "notes": "One logical patch through r11; 16 widget regressions. Initializes the default for new widgets and preserves edited labels.",
       "documentation": {
         "title": "Reset dashboard widget label",
-        "benefit": "Shows and restores the localized widget default, including selected data series, while preserving customized labels on series changes.",
+        "type": "New feature",
+        "benefit": "In a **dashboard widget’s menu**, preview its localized default, including selected data series, and restore it with **Reset label**. The action is disabled when the current title already matches.",
         "introduced_in": "kibkib-v0.90.0-r8",
+        "last_updated_in": "kibkib-v0.90.0-r11",
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
       }
@@ -292,7 +306,7 @@
       "status": "reviewed",
       "source_branch": "feature/custom-distribution",
       "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "6d676aa00fb88bc207b06a84668cfb92fe01fb82",
+      "tip": "11709ecaba14a70526fa26e5f757536003e881c0",
       "commits": [
         "a90905d2c3ddc5c1a346d4c4ce3e813aa78ac3c6",
         "175bf3290a42a57657f1c78988b4bb73d77b5cda",
@@ -313,7 +327,8 @@
         "2cd49da5d35ee793bf8183ce2edac6d51e24efdc",
         "2950392f3f479254b0b2af935496dd35cbac464c",
         "6e61a847e5daf4eeb868c4c24779636639f43d16",
-        "6d676aa00fb88bc207b06a84668cfb92fe01fb82"
+        "6d676aa00fb88bc207b06a84668cfb92fe01fb82",
+        "11709ecaba14a70526fa26e5f757536003e881c0"
       ],
       "order": 10000,
       "depends_on": [],

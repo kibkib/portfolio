@@ -1,5 +1,41 @@
 # Trades: shared reporting period and filtered totals
 
+## Overview
+
+**Type:** Enhancement
+
+The Trades report shares the Performance reporting period and shows totals for the trades currently listed.
+
+## Problem in original Portfolio Performance
+
+Trades did not follow the same period selector as the other Performance reports, making it harder to review a specific period across views.
+
+## What this patch changes
+
+The period selects trades by start date. Portfolio, open/closed, profit/loss and text filters still apply. Ungrouped totals are shown separately by currency.
+
+## How to use
+
+Open **Performance → Trades**, choose a period and apply the filters you need. Show the top or bottom total rows to review the selected trades.
+
+## Practical example
+
+For a 2024 report, a trade opened in 2024 and closed in 2025 is included. A trade opened in 2023 and closed in 2024 falls outside the period.
+
+## Limitations and important notes
+
+Combined trades are selected by their first start date. Open trades are not revalued at the historical period end. A dashboard drill-down keeps its existing selection.
+
+## Version history
+
+First included and last updated in [r4](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r4).
+
+## Screenshots
+
+See the [screenshot guide](../screenshots/README.md) for suggested captures.
+
+## Technical details
+
 Introduced in **kibkib-v0.90.0-r4**. This independent patch starts at PP 0.90.0.
 The supplied implementation was adapted only for blank context lines; the
 filter stream was extracted unchanged into a package-private method for

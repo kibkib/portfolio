@@ -1,5 +1,44 @@
 # Reset dashboard widget label
 
+## Overview
+
+**Type:** New feature
+
+Dashboard widgets can restore the default title for their type, language and configured data series.
+
+## Problem in original Portfolio Performance
+
+After editing a title, there was no command to restore its default. Recreating it manually could miss the current translation or the names of selected data series.
+
+## What this patch changes
+
+The first gray menu entry and the existing widget tooltip show the default. **Reset label** applies it immediately and stays visible but disabled when the title already matches exactly.
+
+## How to use
+
+Open a dashboard widget’s menu and choose **Reset label** next to **Edit label**. In Czech, choose **Obnovit původní popisek**.
+
+## Practical example
+
+After giving a ratio widget a personal title, inspect the default in its menu. Reset it to restore the localized title with both selected series, when available.
+
+## Limitations and important notes
+
+Existing widgets keep their stored titles until explicitly edited or reset. If a widget is using its default title, changing a selected series updates that title. A custom title survives a series change and copying.
+
+## Version history
+
+- [r8](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r8) added Reset label.
+- [r9](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r9) disabled the action on an exact match and previewed the default on the menu action.
+- [r10](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r10) moved the preview to the existing widget tooltip and menu heading.
+- [r11](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r11) aligned new widget titles with the reset default and preserved custom titles on series changes.
+
+## Screenshots
+
+See the [screenshot guide](../screenshots/README.md) for suggested captures.
+
+## Technical details
+
 The reset action first appeared in Custom r8. Custom r9 added the exact-match
 disabled state. Custom r10 moved the default label into the widget's existing
 configuration views. Custom r11 fixes initialization of newly added widgets and preserves custom labels on series changes.
@@ -69,7 +108,9 @@ The standalone feature keeps its original commits for reproducing historical
 revisions. Use the existing integrator and update the logical patch's pin
 only when preparing the next distribution revision.
 
-Author: kibkib, with AI assistance.
-
 Source tip: cbbde06d705f6d87000b700aebdb2ed5d9094b34. All 16 widget regressions passed.
 Full standalone Maven suite: 5,608 cases, 0 failures, 0 errors, 1 upstream skip.
+
+### Provenance
+
+Author: kibkib, with AI assistance. No upstream PR has been submitted for this patch.

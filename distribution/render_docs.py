@@ -1,20 +1,46 @@
 """Render public documentation from the pinned registry; no builds or network."""
-import argparse,json,pathlib,shutil
+import argparse,json,pathlib,re
+
+PATCH_TYPES = {'New feature', 'Enhancement', 'Bug fix', 'Localization'}
+TAG_PATTERN = re.compile(r'kibkib-v(\d+)\.(\d+)\.(\d+)-r(\d+)')
+TAG_URL = 'https://github.com/kibkib/portfolio/tree/'
+
+def release_version(tag):
+    match = TAG_PATTERN.fullmatch(tag)
+    if not match:
+        raise ValueError(f'Invalid Custom release tag: {tag}')
+    return tuple(map(int, match.groups()))
+
+def revision_link(tag):
+    return f'[r{release_version(tag)[-1]}]({TAG_URL}{tag})'
 
 def render(repo,manifest,patch_docs,check=False):
     repo=pathlib.Path(repo);patch_docs=pathlib.Path(patch_docs)
     template=(repo/'distribution/README.template.md').read_text(encoding='utf-8')
     entries=sorted((p for p in manifest['patches'] if p.get('enabled')),key=lambda p:(p['order'],p['id']))
     rows=[];outputs={}
+    changelog = (repo/'CHANGELOG.md').read_text(encoding='utf-8')
+    releases = set(re.findall(r'^## (kibkib-v\S+)', changelog, re.MULTILINE))
+    release = manifest['distribution']['release_tag']
+    if release not in releases:
+        raise ValueError('Update CHANGELOG.md for the current release')
     for p in entries:
         info=p['documentation'];path=pathlib.PurePosixPath(p['test_plan'])
         if path.parts[:2]!=('distribution','patches') or path.suffix!='.md' or '.cs.' in path.name or '..' in path.parts:
             raise ValueError('Invalid English patch document path')
         content=(patch_docs/path.name).read_text(encoding='utf-8')
         outputs[str(path)]=content
-        author=info.get('original_author') or 'Original author not provided; supplied by kibkib'
-        pr=p.get('upstream_pr') or 'No upstream PR submitted'
-        rows.append('| ['+info['title']+']('+str(path)+') | '+info['benefit']+' | `'+info['introduced_in']+'` | '+author+'; '+pr+' |')
+        patch_type = info['type']
+        if patch_type not in PATCH_TYPES:
+            raise ValueError(f'Invalid public patch type for {p["id"]}: {patch_type}')
+        first, last = info['introduced_in'], info['last_updated_in']
+        if not release_version(first) <= release_version(last) <= release_version(release):
+            raise ValueError(f'Invalid release order for {p["id"]}')
+        if {first, last} - releases:
+            raise ValueError(f'Patch revision missing from changelog: {p["id"]}')
+        cells = (f'[{info["title"]}]({path})', patch_type, info['benefit'],
+                 revision_link(first), revision_link(last))
+        rows.append('| ' + ' | '.join(cell.replace('|', r'\|') for cell in cells) + ' |')
     scopes={
         'QUICK':'QUICK is a development build with selected tests and an optional Windows ZIP. It is not qualified for release.',
         'STANDARD':'STANDARD covers full automated tests and a portable Windows x64 ZIP; interactive GUI and installer qualification are excluded.',
@@ -31,12 +57,6 @@ def render(repo,manifest,patch_docs,check=False):
             if not target.is_file() or target.read_text(encoding='utf-8')!=content:raise ValueError('Stale documentation: '+path)
         else:
             target.parent.mkdir(parents=True,exist_ok=True);target.write_text(content,encoding='utf-8',newline='\n')
-    if not (repo/'CHANGELOG.md').is_file():raise ValueError('Missing distribution changelog')
-    if '## '+manifest['distribution']['release_tag'] not in (repo/'CHANGELOG.md').read_text(encoding='utf-8'):
-        raise ValueError('Update CHANGELOG.md for the current release')
-    for entry in entries:
-        if entry['documentation']['introduced_in'] not in (repo/'CHANGELOG.md').read_text(encoding='utf-8'):
-            raise ValueError('Patch introduction missing from changelog: '+entry['id'])
     return sorted(outputs)
 
 if __name__=='__main__':

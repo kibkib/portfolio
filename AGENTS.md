@@ -74,3 +74,17 @@ Add or update tests for any business logic change, especially in `name.abuchen.p
 - Prepare an exact publication plan before approval. Publish only after explicit
   approval of its SHA-256, refs, custom lease and latest release assets. Never
   replace tags/assets, create implicit tags, activate Actions or enable an updater.
+
+## Veřejná dokumentace patchů
+
+- Udržuj anglické uživatelské popisy v registru a podrobných stránkách patchů,
+  společné části v šabloně distribuce. README generuj z registru.
+- Používej kategorie New feature, Enhancement, Bug fix a Localization také
+  v dokumentaci patchů a v nových záznamech CHANGELOG a Release Notes.
+  Údaj Last updated měň pouze při funkční změně. Veřejná tabulka má pět
+  sloupců bez autorství. Ověřený původ, autory a odkazy na upstream PR eviduj
+  v registru a dokumentaci patchů.
+- Screenshoty přebírej pouze od uživatele a ověř, že neobsahují soukromé údaje.
+  Používej relativní odkazy, anglický alternativní text a popisky. Postup je
+  v `distribution/screenshots/README.md`. Při dokumentační změně ověř výstup
+  generátoru a odkazy bez Maven testů a sestavení aplikace.

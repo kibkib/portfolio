@@ -1,5 +1,41 @@
 # Security performance: refresh details when the reporting period changes
 
+## Overview
+
+**Type:** Bug fix
+
+The details under **Performance → Securities** follow the same reporting period as the selected security’s performance figures.
+
+## Problem in original Portfolio Performance
+
+Changing the period could leave the lower panel showing the previous period until you selected the security again.
+
+## What this patch changes
+
+The panel refreshes even if you keep the same security selected. This keeps the figures and their supporting details in sync.
+
+## How to use
+
+Select a security, open a lower panel such as **Calculation Items**, and choose another reporting period without changing the selection.
+
+## Practical example
+
+Switch from 2023 to 2024 while a security is selected. You can compare the selected security’s new performance figures with the inputs for 2024 immediately.
+
+## Limitations and important notes
+
+The fix affects what the report displays. Calculations and portfolio files are unchanged.
+
+## Version history
+
+First included and last updated in [r2](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r2).
+
+## Screenshots
+
+See the [screenshot guide](../screenshots/README.md) for suggested captures.
+
+## Technical details
+
 Introduced in **kibkib-v0.90.0-r2**. The user-supplied implementation is tracked
 in `patches.yml`. Its independent `feature/security-performance-info-period`
 branch starts at the clean PP 0.90.0 baseline and contains no branding or

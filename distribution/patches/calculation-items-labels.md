@@ -1,5 +1,41 @@
 # Calculation Items labels and separate start/end valuations
 
+## Overview
+
+**Type:** Enhancement
+
+The security performance report uses clearer names for the values that contribute to its calculations.
+
+## Problem in original Portfolio Performance
+
+The lower **Transactions** tab also included valuation rows, and both ends of the period could be labeled **Quote**.
+
+## What this patch changes
+
+**Calculation Items** replaces the tab name. **Initial Valuation** and **Final Valuation** distinguish the two ends of the reporting period.
+
+## How to use
+
+In **Performance → Securities**, select a security and open **Calculation Items** below the performance table.
+
+## Practical example
+
+When comparing one year’s results with the next, use the two valuation rows to identify the opening and closing values for the selected year.
+
+## Limitations and important notes
+
+The labels do not change the calculation. Other reports keep their original Transactions labels. The new labels are translated into Czech and otherwise fall back to English.
+
+## Version history
+
+First included and last updated in [r3](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r3).
+
+## Screenshots
+
+See the [screenshot guide](../screenshots/README.md) for suggested captures.
+
+## Technical details
+
 Introduced in **kibkib-v0.90.0-r3**. The supplied `pp-calculation-items.patch`
 is pinned, including its SHA-256, in `patches.yml`. Its independent feature
 branch starts at clean PP 0.90.0 and includes neither the first functional

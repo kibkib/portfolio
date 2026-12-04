@@ -1,5 +1,41 @@
 # Czech translation update
 
+## Overview
+
+**Type:** Localization
+
+The Czech interface includes 759 updated translations from the POEditor contributors.
+
+## Problem in original Portfolio Performance
+
+The Czech text shipped with PP 0.90.0 predates the supplied export and contains older wording in menus, reports and other parts of the app.
+
+## What this patch changes
+
+Custom applies the updated Czech wording to existing keys while keeping the Czech labels added by its own patches.
+
+## How to use
+
+Select Czech under **Preferences → Language** and restart the application.
+
+## Practical example
+
+Open a sample portfolio in Czech and compare the wording in the reports, menus and example files you use regularly.
+
+## Limitations and important notes
+
+The update is for the Czech interface of PP 0.90.0. Other languages, stored portfolio data and calculations are unaffected.
+
+## Version history
+
+First included and last updated in [r7](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r7).
+
+## Screenshots
+
+See the [screenshot guide](../screenshots/README.md) for suggested captures.
+
+## Technical details
+
 Introduced in **kibkib-v0.90.0-r7**, based on official PP 0.90.0.
 Source: **Portfolio_Performance_Czech_po_update.json** (2,684 entries,
 19 contexts); SHA-256:

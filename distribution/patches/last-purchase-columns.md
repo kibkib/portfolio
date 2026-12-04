@@ -1,5 +1,41 @@
 # Last purchase columns
 
+## Overview
+
+**Type:** New feature
+
+Optional columns show when you last bought a security, its gross execution price and the percentage change from that price.
+
+## Problem in original Portfolio Performance
+
+Comparing the latest buy with the current quote previously meant looking up the transaction separately.
+
+## What this patch changes
+
+The columns bring the last recorded buy into the securities views you already use. The execution price excludes taxes and fees.
+
+## How to use
+
+Open the column menu in **Statement of Assets**, **Performance → Securities** or **All Securities**. Enable the columns under **Last Purchase**.
+
+## Practical example
+
+If your last buy was at €40 and the applicable quote is €44, the change column shows 10%. In Performance, the period end determines the cutoff for finding the buy and quote.
+
+## Limitations and important notes
+
+The change measures quote movement from the last buy, not cost basis or total return. Sales, transfers and deliveries do not count as buys. A missing purchase or quote can leave values blank. The columns are unavailable in Securities Accounts.
+
+## Version history
+
+First included and last updated in [r5](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r5).
+
+## Screenshots
+
+See the [screenshot guide](../screenshots/README.md) for suggested captures.
+
+## Technical details
+
 Introduced in **kibkib-v0.90.0-r5**. Author: **kibkib, with AI assistance**.
 Source: `PP-last-purchase-columns-024294dd4-optimized.patch`; exact input
 checksum and independent feature commit are pinned in `patches.yml`.

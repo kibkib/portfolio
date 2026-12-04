@@ -1,5 +1,41 @@
 # Money display precision
 
+## Overview
+
+**Type:** New feature
+
+Choose how many decimal places monetary report values display.
+
+## Problem in original Portfolio Performance
+
+Standard money labels showed two decimals even when a broad overview was sufficient.
+
+## What this patch changes
+
+Report money labels and applicable CSV exports use your chosen precision. The setting is saved. The default is two decimal places.
+
+## How to use
+
+Open **Preferences → Formatting** and set **Display precision (digits) for monetary values** to 0, 1 or 2.
+
+## Practical example
+
+Set zero decimals to scan a report in whole currency units. CSV exports that follow display precision use the same rounding, while actual transactions keep their cents.
+
+## Limitations and important notes
+
+A rounded total can differ from the sum of rounded rows. Editing, stored values, quantities, percentages and quotes retain their usual precision. Special-purpose formats keep their own rules.
+
+## Version history
+
+First included and last updated in [r6](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r6).
+
+## Screenshots
+
+See the [screenshot guide](../screenshots/README.md) for suggested captures.
+
+## Technical details
+
 Introduced in **kibkib-v0.90.0-r6**, based on official PP 0.90.0.
 Author: **kibkib, with AI assistance**. Supplied as
 `pp-money-display-precision.patch`; no upstream PR has been submitted.
