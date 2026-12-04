@@ -30,8 +30,19 @@ records the most recent functional change to each patch.
 
 ## Screenshots
 
-The [screenshot guide](distribution/screenshots/README.md) lists the views planned
-for this gallery and explains how to contribute screenshots.
+![Performance report with the Calculation Items tab and Final Valuation row highlighted](distribution/screenshots/calculation-items.png)
+
+*See the values behind a security’s performance in [Calculation Items](distribution/patches/calculation-items-labels.md).*
+
+![Statement of Assets with Last Purchase Date, Last Purchase Price and Change Since Last Purchase highlighted](distribution/screenshots/last-purchase-columns.png)
+
+*Compare the latest buy with the current quote using the [Last Purchase columns](distribution/patches/last-purchase-columns.md).*
+
+![Dashboard widget menu highlighting the default title and the Reset label command](distribution/screenshots/widget-reset-label.png)
+
+*See the localized default title in the widget menu and restore it with [Reset label](distribution/patches/widget-reset-label.md).*
+
+See the [screenshot gallery](distribution/screenshots/README.md) for more examples.
 
 ## Installation and compatibility
 
