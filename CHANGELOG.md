@@ -13,6 +13,8 @@ Add verified author names and original PR links when importing external patches.
 
 - Expand the generated patch overview with user-facing descriptions, patch
   types and revision links. Add usage examples and a screenshot guide.
+- Illustrate reporting and dashboard changes using screenshots of the bundled
+  Kommer example portfolio.
 - Introduce the Custom README, registry-generated active-patch table and
   release history. Publish complete English patch documentation without
   duplicate Czech copies. Establish English public documentation, code
