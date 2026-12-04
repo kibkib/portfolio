@@ -32,7 +32,9 @@ First included and last updated in [r4](https://github.com/kibkib/portfolio/tree
 
 ## Screenshots
 
-See the [screenshot guide](../screenshots/README.md) for suggested captures.
+![Trades report with the reporting period highlighted, start dates, open and closed trades, and Cash and Equity group totals](../screenshots/trades-report.png)
+
+*The Trades report shows trades that started in the selected Performance period. This example includes open and closed trades, with totals grouped by category.*
 
 ## Technical details
 

@@ -32,7 +32,9 @@ First included and last updated in [r3](https://github.com/kibkib/portfolio/tree
 
 ## Screenshots
 
-See the [screenshot guide](../screenshots/README.md) for suggested captures.
+![Performance report with Calculation Items and Final Valuation highlighted](../screenshots/calculation-items.png)
+
+*For the selected security, the Calculation Items tab shows the Final Valuation separately from the buy.*
 
 ## Technical details
 

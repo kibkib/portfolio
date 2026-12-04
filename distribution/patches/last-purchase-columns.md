@@ -32,7 +32,9 @@ First included and last updated in [r5](https://github.com/kibkib/portfolio/tree
 
 ## Screenshots
 
-See the [screenshot guide](../screenshots/README.md) for suggested captures.
+![Statement of Assets highlighting Last Purchase Date, Last Purchase Price and Change Since Last Purchase](../screenshots/last-purchase-columns.png)
+
+*The three columns show the latest recorded buy and subsequent quote movement. Rows without an applicable buy have blank cells.*
 
 ## Technical details
 

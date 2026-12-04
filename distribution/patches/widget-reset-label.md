@@ -35,7 +35,9 @@ Existing widgets keep their stored titles until explicitly edited or reset. If a
 
 ## Screenshots
 
-See the [screenshot guide](../screenshots/README.md) for suggested captures.
+![Dashboard menu highlighting the default Maximum Drawdown title with the Entire portfolio data series and the Reset label action](../screenshots/widget-reset-label.png)
+
+*The first gray menu entry previews the default title, including the data series. Choose Reset label to use that title.*
 
 ## Technical details
 

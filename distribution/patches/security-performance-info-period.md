@@ -32,7 +32,9 @@ First included and last updated in [r2](https://github.com/kibkib/portfolio/tree
 
 ## Screenshots
 
-See the [screenshot guide](../screenshots/README.md) for suggested captures.
+![Security Performance report with a ten-year period and the selected security’s Calculation Items open](../screenshots/calculation-items.png)
+
+*Change the period at the top right while keeping the security selected. The lower Calculation Items panel refreshes for the new period.*
 
 ## Technical details
 

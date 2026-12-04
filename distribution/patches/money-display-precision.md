@@ -16,7 +16,8 @@ Report money labels and applicable CSV exports use your chosen precision. The se
 
 ## How to use
 
-Open **Preferences → Formatting** and set **Display precision (digits) for monetary values** to 0, 1 or 2.
+Open **Settings** (or **Preferences**) and select **Presentation → Formatting**.
+Set **Display precision (digits) for monetary values** to 0, 1 or 2.
 
 ## Practical example
 
@@ -32,7 +33,13 @@ First included and last updated in [r6](https://github.com/kibkib/portfolio/tree
 
 ## Screenshots
 
-See the [screenshot guide](../screenshots/README.md) for suggested captures.
+![Formatting settings showing zero monetary decimal places alongside separate share and calculated quote settings](../screenshots/money-display-settings.png)
+
+*The monetary precision setting is separate from the settings for shares and calculated quotes.*
+
+![Statement of Assets with two decimal places highlighted in Purchase Value and Market Value](../screenshots/money-display-comparison.png)
+
+*Purchase Value and Market Value show two decimals here. Compare the same values rounded to whole units in the [Last Purchase screenshot](last-purchase-columns.md#screenshots).*
 
 ## Technical details
 

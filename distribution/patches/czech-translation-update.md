@@ -32,7 +32,7 @@ First included and last updated in [r7](https://github.com/kibkib/portfolio/tree
 
 ## Screenshots
 
-See the [screenshot guide](../screenshots/README.md) for suggested captures.
+A Czech interface capture is planned in the [screenshot guide](../screenshots/README.md).
 
 ## Technical details
 
