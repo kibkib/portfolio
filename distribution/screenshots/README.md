@@ -1,19 +1,21 @@
-# Screenshot guide
+# Screenshot gallery
 
-The gallery is awaiting screenshots of the application. The filenames below
-are suggestions for future captures.
+The images use Portfolio Performance’s Kommer example portfolio. Follow the
+patch links for larger context and usage instructions.
 
-| View | Suggested filename | What the image should show |
+| View | Screenshot | What it shows |
 |---|---|---|
-| Performance → Securities | `security-performance-calculation-items.png` | The period selector and the Calculation Items tab showing Initial Valuation and Final Valuation for the selected security. A second capture with a different period can show that the panel refreshes while the selection stays the same. |
-| Performance → Trades | `trades-period-and-currency-totals.png` | The reporting period, trade start dates and separate currency totals in the ungrouped view. |
-| Statement of Assets | `statement-of-assets-last-purchase.png` | The three optional Last Purchase columns for a few sample securities. |
-| Preferences → Formatting | `money-display-precision.png` | The monetary display precision setting. A report showing the chosen precision can accompany it. |
-| Czech interface | `czech-portfolio-reports.png` | Representative Czech report or menu labels in a sample portfolio. |
-| Dashboard | `dashboard-widget-reset-label.png` | A widget with a custom title and its menu showing the default title and Reset label. |
+| Performance → Securities | [Calculation Items](../patches/calculation-items-labels.md#screenshots) | The period selector, the selected security and the Final Valuation row. |
+| Performance → Trades | [Shared reporting period](../patches/trades-shared-period.md#screenshots) | The selected period, trade start dates, open and closed trades, and grouped totals. |
+| Statement of Assets | [Last Purchase columns](../patches/last-purchase-columns.md#screenshots) | The latest buy date, execution price and quote change. |
+| Settings → Formatting and Statement of Assets | [Money display precision](../patches/money-display-precision.md#screenshots) | The monetary-only setting and the effect of showing decimals in the report. |
+| Dashboard | [Reset widget label](../patches/widget-reset-label.md#screenshots) | The default title and the Reset label action in the widget menu. |
 
-Use the Securities, Trades and dashboard captures as candidates for the main
-README. Place additional captures on the relevant patch pages.
+For a future update, capture the same security before and after a period change
+to illustrate [the panel refresh](../patches/security-performance-info-period.md).
+A Czech capture can illustrate the [translation update](../patches/czech-translation-update.md).
+
+## Adding screenshots
 
 1. Capture the running app with a sample portfolio. Put supplied captures in
    the local workspace's `screenshots/` directory for review.
