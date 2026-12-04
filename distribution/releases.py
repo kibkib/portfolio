@@ -62,6 +62,8 @@ def verify_default_branch(change):
         raise Failure('Repository or default branch changed; approve a new plan')
 
 def require_release_build(built):
+    if built.get('hosted_ci'):
+        raise Failure('GitHub Actions artifacts do not qualify for release')
     if built.get('qualification_mode')!='FULL' or built.get('development_only'):
         raise Failure('Publication requires FULL build evidence')
     if built['status']!='passed' or built['tests']['failures'] or built['tests']['errors'] or not built['tests']['tests']:

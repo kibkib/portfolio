@@ -56,20 +56,23 @@ def reusable_build(path,home,candidate,tree,manifest_file,controller,mode='FULL'
 def documentation_changes_only(paths):
     fixed={'README.md','README.upstream.md','CHANGELOG.md','AGENTS.md','patches.yml',
              'distribution/README.template.md','distribution/render_docs.py','distribution/LINUX-VALIDATION.md',
-             'distribution/screenshots/README.md'}
+             'distribution/screenshots/README.md','distribution/CI-BUILDS.md'}
     screenshot = re.compile(r'distribution/screenshots/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:png|webp|jpg|jpeg)')
     return all(p in fixed or (p.startswith('distribution/patches/') and p.endswith('.md'))
                or screenshot.fullmatch(p) for p in paths)
 
 def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_result=None,documentation_only=False,
-            tests=(),modules=(),windows_zip=False):
+            workflow_infrastructure_only=False,tests=(),modules=(),windows_zip=False):
+    audit_only = documentation_only or workflow_infrastructure_only
+    if workflow_infrastructure_only and (documentation_only or promote):
+        raise Failure('Workflow infrastructure review is isolated and cannot promote custom')
     repo=pathlib.Path(repo).resolve();home=pathlib.Path(home).resolve();controller=pathlib.Path(controller or repo).resolve()
-    quick=manifest.get('qualification_mode','QUICK')=='QUICK' and not documentation_only
+    quick=manifest.get('qualification_mode','QUICK')=='QUICK' and not audit_only
     if quick and (promote or reuse_build_result):raise Failure('QUICK cannot promote custom or reuse qualified evidence')
     p=plan(repo,manifest)
-    gate_manifest={**manifest,'qualification_mode':'STANDARD'} if documentation_only else manifest
+    gate_manifest={**manifest,'qualification_mode':'STANDARD'} if audit_only else manifest
     mode,gates=qualification_gates(gate_manifest,tests,modules,windows_zip)
-    if documentation_only:
+    if audit_only:
         if not manifest.get('public_documentation') or reuse_build_result or manifest.get('qualification_mode')=='QUICK':
             raise Failure('Documentation-only requires generated release docs and forbids QUICK or build reuse')
         gates=[g for g in gates if g['name']=='source-publication-audit']
@@ -106,10 +109,18 @@ def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_resul
                     'GIT_AUTHOR_DATE':f'@{p["epoch"]+len(p["queue"])+1} +0000',
                     'GIT_COMMITTER_DATE':f'@{p["epoch"]+len(p["queue"])+1} +0000'})
         result['candidate']=git(wt,'rev-parse','HEAD');result['tree']=git(wt,'rev-parse','HEAD^{tree}')
-        if documentation_only:
+        if audit_only:
             changed=git(wt,'diff','--name-only',old,result['candidate']).splitlines()
+            if workflow_infrastructure_only:
+                from audit import DISPATCH_WORKFLOW
+                allowed={DISPATCH_WORKFLOW,'distribution/actions-controller.txt','distribution/linux-smoke.sh'}
+                changed=[path for path in changed if path not in allowed]
             if not documentation_changes_only(changed):raise Failure('Documentation-only would change application files')
-            result.update(documentation_only=True,application_equivalent_to=old,qualification_mode='DOCUMENTATION_ONLY')
+            result.update(application_equivalent_to=old)
+            if workflow_infrastructure_only:
+                result.update(workflow_infrastructure_only=True,qualification_mode='WORKFLOW_INFRASTRUCTURE_ONLY')
+            else:
+                result.update(documentation_only=True,qualification_mode='DOCUMENTATION_ONLY')
         reuse=reusable_build(reuse_build_result,home,result['candidate'],result['tree'],run/'patches.yml',controller,mode) if reuse_build_result else None
         if reuse and not any(g['name']=='full-build-and-tests' for g in manifest['gates']):raise Failure('The manifest has no full-build gate to reuse')
         if reuse:result['reused_build_result']=reuse['result']
@@ -151,7 +162,7 @@ def execute(repo,manifest,home,*,promote=False,controller=None,reuse_build_resul
         else:result['promoted']=False
         result.update(status='development-passed' if quick else 'passed',finished_at=timestamp());save(run/'integration.json',result)
         # A failed run never touches this success pointer or previous artifacts.
-        if not documentation_only and not quick:
+        if not audit_only and not quick:
             save(home/'integrations/latest-success.json',{'manifest':str(run/'integration.json'),'candidate':result['candidate'],'promoted':result['promoted']})
             if build_pointer.exists():save(home/'build-results/latest-success.json',built)
         return result
@@ -172,14 +183,17 @@ if __name__=='__main__':
     parser.add_argument('--windows-zip',action='store_true')
     parser.add_argument('--json',action='store_true',help='Print the full execution record')
     parser.add_argument('--documentation-only',action='store_true',help='Only docs may differ from custom; no build and no qualification pointer update')
+    parser.add_argument('--workflow-infrastructure-only',action='store_true',
+                        help='Review only the Custom workflow, its helpers and docs; no build or promotion')
     args=parser.parse_args();manifest=read(args.manifest or args.repo/'patches.yml')
-    if args.mode or (not args.manifest and not args.documentation_only):
+    if args.mode or (not args.manifest and not (args.documentation_only or args.workflow_infrastructure_only)):
         manifest={**manifest,'qualification_mode':args.mode or 'QUICK'}
     try:
         if args.promote and not args.execute:raise Failure('--promote requires --execute and all gates')
         if args.reuse_build_result and not args.execute:raise Failure('--reuse-build-result requires --execute')
-        if args.documentation_only and not args.execute:raise Failure('--documentation-only requires --execute')
-        result=execute(args.repo,manifest,args.home,promote=args.promote,reuse_build_result=args.reuse_build_result,documentation_only=args.documentation_only,tests=args.test,modules=args.module,windows_zip=args.windows_zip) if args.execute else plan(args.repo,manifest)
+        if (args.documentation_only or args.workflow_infrastructure_only) and not args.execute:
+            raise Failure('Audit-only flags require --execute')
+        result=execute(args.repo,manifest,args.home,promote=args.promote,reuse_build_result=args.reuse_build_result,documentation_only=args.documentation_only,workflow_infrastructure_only=args.workflow_infrastructure_only,tests=args.test,modules=args.module,windows_zip=args.windows_zip) if args.execute else plan(args.repo,manifest)
         if args.execute and not args.json:
             result={k:result[k] for k in ('status','qualification_mode','candidate','worktree','build_result','promoted') if k in result}
         print(json.dumps(result,ensure_ascii=False,indent=2))
