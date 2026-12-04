@@ -68,6 +68,8 @@ See the [CHANGELOG](CHANGELOG.md) for what changed in each release and the
 [official manual](https://help.portfolio-performance.info/en/) for help using
 Portfolio Performance. Individual patch pages document examples, limitations,
 tests and credits. The release notes record the checks for each published build.
+See [manual GitHub Actions builds](distribution/CI-BUILDS.md) for build artifacts
+and qualification scope.
 
 {{qualification}}
 
