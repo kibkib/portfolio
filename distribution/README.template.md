@@ -30,17 +30,17 @@ records the most recent functional change to each patch.
 
 ## Screenshots
 
-![Performance report with the Calculation Items tab and Final Valuation row highlighted](distribution/screenshots/calculation-items.png)
-
-*See the values behind a security’s performance in [Calculation Items](distribution/patches/calculation-items-labels.md).*
-
 ![Statement of Assets with Last Purchase Date, Last Purchase Price and Change Since Last Purchase highlighted](distribution/screenshots/last-purchase-columns.png)
 
-*Compare the latest buy with the current quote using the [Last Purchase columns](distribution/patches/last-purchase-columns.md).*
+*[Last purchase columns](distribution/patches/last-purchase-columns.md) show when you last bought a security, what you paid per share and how far the quote has moved since then.*
 
-![Dashboard widget menu highlighting the default title and the Reset label command](distribution/screenshots/widget-reset-label.png)
+![Trades report with the reporting period highlighted, trade start dates and grouped totals](distribution/screenshots/trades-report.png)
 
-*See the localized default title in the widget menu and restore it with [Reset label](distribution/patches/widget-reset-label.md).*
+*[Trades shared period and totals](distribution/patches/trades-shared-period.md) help you review trades that started in the same period as your other Performance reports and see totals for the filtered trades.*
+
+![Formatting settings showing zero decimal places for monetary values](distribution/screenshots/money-display-settings.png)
+
+*[Money display precision](distribution/patches/money-display-precision.md) lets you choose how many decimals monetary reports show, so you can scan amounts in whole currency units while keeping cents in your portfolio.*
 
 See the [screenshot gallery](distribution/screenshots/README.md) for more examples.
 
