@@ -67,6 +67,7 @@ import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.TaxesAndFees;
 import name.abuchen.portfolio.model.Taxonomy;
+import name.abuchen.portfolio.model.TaxonomyGrouping;
 import name.abuchen.portfolio.model.TransactionOwner;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.ExchangeRate;
@@ -95,6 +96,7 @@ import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.selection.SecuritySelection;
 import name.abuchen.portfolio.ui.selection.SelectionService;
 import name.abuchen.portfolio.ui.util.AttributeComparator;
+import name.abuchen.portfolio.ui.util.TaxonomyGroupingMenu;
 import name.abuchen.portfolio.ui.util.CacheKey;
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.LabelOnly;
@@ -141,6 +143,7 @@ public class StatementOfAssetsViewer
         private final IPreferenceStore preferences;
 
         private final Taxonomy taxonomy;
+        private final boolean useTaxonomyWeights;
         private final ClientFilter clientFilter;
         private final Client filteredClient;
         private CurrencyConverter converter;
@@ -158,6 +161,19 @@ public class StatementOfAssetsViewer
         public Model(IPreferenceStore preferences, Client client, ClientFilter filter, CurrencyConverter converter,
                         LocalDate date, Taxonomy taxonomy)
         {
+            this(preferences, client, filter, converter, date, taxonomy, TaxonomyGrouping.FIRST_LEVEL, false);
+        }
+
+        public Model(IPreferenceStore preferences, Client client, ClientFilter filter, CurrencyConverter converter,
+                        LocalDate date, Taxonomy taxonomy, int level)
+        {
+            this(preferences, client, filter, converter, date, taxonomy, level, true);
+        }
+
+        private Model(IPreferenceStore preferences, Client client, ClientFilter filter, CurrencyConverter converter,
+                        LocalDate date, Taxonomy taxonomy, int level, boolean useTaxonomyWeights)
+        {
+            this.useTaxonomyWeights = useTaxonomyWeights;
             this.preferences = preferences;
 
             this.clientFilter = filter;
@@ -170,7 +186,7 @@ public class StatementOfAssetsViewer
 
             this.clientSnapshot = ClientSnapshot.create(filteredClient, converter, date);
 
-            this.groupByTaxonomy = clientSnapshot.groupByTaxonomy(taxonomy);
+            this.groupByTaxonomy = clientSnapshot.groupByTaxonomy(taxonomy, level);
 
             this.hideTotalsAtTheTop = preferences.getBoolean(TOP);
             this.hideTotalsAtTheBottom = preferences.getBoolean(BOTTOM);
@@ -232,6 +248,8 @@ public class StatementOfAssetsViewer
             // totals elements
             Element totalTop = new Element(groupByTaxonomy, 0);
             Element totalBottom = new Element(groupByTaxonomy, Integer.MAX_VALUE);
+            totalTop.useTaxonomyWeights = useTaxonomyWeights;
+            totalBottom.useTaxonomyWeights = useTaxonomyWeights;
 
             answer.add(totalTop);
 
@@ -251,6 +269,7 @@ public class StatementOfAssetsViewer
                 for (AssetPosition p : cat.getPositions())
                 {
                     Element child = new Element(groupByTaxonomy, p, sortOrder);
+                    child.useTaxonomyWeights = useTaxonomyWeights;
                     answer.add(child);
                     category.addChild(child);
 
@@ -293,7 +312,8 @@ public class StatementOfAssetsViewer
                             .forEach(e -> {
                                 var index = new LazyValue<PerformanceIndex>(() -> PerformanceIndex.forClassification(
                                                 filteredClient, converter.with(currencyCode),
-                                                e.getCategory().getClassification(), interval, new ArrayList<>()));
+                                                groupByTaxonomy.getPerformanceClassification(e.getCategory()), interval,
+                                                new ArrayList<>()));
                                 e.setPerformanceForCategoryTotals(currencyCode, interval, index);
                             });
 
@@ -330,6 +350,8 @@ public class StatementOfAssetsViewer
 
     private final Client client;
     private Taxonomy taxonomy;
+    private boolean groupingLevelsEnabled;
+    private Map<AssetCategory, String> groupLabels = Map.of();
     private Model model;
 
     /** Identifies this viewer instance for folding state. */
@@ -360,6 +382,11 @@ public class StatementOfAssetsViewer
 
         if (assets != null)
             assets.refresh();
+    }
+
+    void enableGroupingLevels()
+    {
+        groupingLevelsEnabled = true;
     }
 
     public Control createControl(Composite parent, boolean isConfigurable)
@@ -487,7 +514,8 @@ public class StatementOfAssetsViewer
                 if (((Element) e).isGroupByTaxonomy())
                     return Messages.ColumnSum;
                 if (el.isCategory())
-                    return super.getText(el) + " (" + el.getChildren().count() + ")"; //$NON-NLS-1$ //$NON-NLS-2$
+                    return groupLabels.getOrDefault(el.getCategory(), super.getText(el)) + " (" //$NON-NLS-1$
+                                    + el.getChildren().count() + ")"; //$NON-NLS-1$
                 return super.getText(e);
             }
 
@@ -1308,6 +1336,10 @@ public class StatementOfAssetsViewer
             }, t.equals(taxonomy)));
         }
 
+        if (groupingLevelsEnabled)
+            TaxonomyGroupingMenu.add(manager, preference, viewId, taxonomy,
+                            () -> setInput(model.clientFilter, model.getDate(), model.getCurrencyConverter()));
+
         manager.add(new Separator());
         manager.add(new LabelOnly(Messages.LabelColumns));
         support.menuAboutToShow(manager);
@@ -1340,7 +1372,17 @@ public class StatementOfAssetsViewer
         assets.getTable().setRedraw(false);
         try
         {
-            this.model = new Model(preference, client, filter, converter, date, taxonomy);
+            if (groupingLevelsEnabled)
+                taxonomy = TaxonomyGroupingMenu.resolve(client.getTaxonomies(), taxonomy);
+
+            int level = groupingLevelsEnabled ? TaxonomyGroupingMenu.readLevel(preference, viewId, taxonomy)
+                            : TaxonomyGrouping.FIRST_LEVEL;
+            this.model = groupingLevelsEnabled ? new Model(preference, client, filter, converter, date, taxonomy, level)
+                            : new Model(preference, client, filter, converter, date, taxonomy);
+
+            if (groupingLevelsEnabled)
+                groupLabels = TaxonomyGroupingMenu.disambiguate(model.groupByTaxonomy.asList(),
+                                AssetCategory::getClassification, c -> c.getClassification().getName());
 
             // the taxonomy might have changed since the last call
             loadCollapsedCategories();
@@ -1392,6 +1434,7 @@ public class StatementOfAssetsViewer
 
     public static class Element implements Adaptable
     {
+        private boolean useTaxonomyWeights;
         /**
          * The sortOrder is used to separate asset categories and asset
          * positions and thereby sort positions only within a category even
@@ -1661,8 +1704,12 @@ public class StatementOfAssetsViewer
                 Object value = valueProvider.apply(record);
 
                 // if not a monetary value, no splitting is supported
-                if (!(value instanceof Money))
+                if (!(value instanceof Money money))
                     return value;
+
+                if (element.useTaxonomyWeights)
+                    return money.multiplyAndRound(element.getPosition().getTaxonomyWeight()
+                                    / (double) Classification.ONE_HUNDRED_PERCENT);
 
                 // check if asset has been split across multiple categories
 
@@ -1704,7 +1751,19 @@ public class StatementOfAssetsViewer
             else if (element.isGroupByTaxonomy())
             {
                 if (collector != null)
-                    return collectValue(element.getChildren().flatMap(Element::getChildren), currencyCode, interval);
+                {
+                    var positions = element.getChildren().flatMap(Element::getChildren);
+                    if (element.useTaxonomyWeights)
+                    {
+                        // Read the original record once per security, before group-level rounding.
+                        var securities = new HashSet<Security>();
+                        return collector.apply(positions.filter(Element::isSecurity)
+                                        .filter(child -> securities.add(child.getSecurity()))
+                                        .map(child -> child.getPerformance(currencyCode, interval))
+                                        .filter(Objects::nonNull).<Object>map(valueProvider).filter(Objects::nonNull));
+                    }
+                    return collectValue(positions, currencyCode, interval);
+                }
                 else if (valueProviderTotal != null)
                     return valueProviderTotal.apply(element.getPerformanceForCategoryTotals(currencyCode, interval));
 

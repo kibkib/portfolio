@@ -3,6 +3,7 @@ package name.abuchen.portfolio.snapshot;
 import java.time.LocalDate;
 import java.util.Comparator;
 
+import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.CurrencyConverter;
@@ -25,15 +26,28 @@ public class AssetPosition
     private final LocalDate date;
     private final Money totalAssets;
     private final Money valuation;
+    private final int taxonomyWeight;
 
     /* package */ AssetPosition(SecurityPosition position, CurrencyConverter converter, LocalDate date,
                     Money totalAssets)
     {
+        this(position, converter, date, totalAssets, Classification.ONE_HUNDRED_PERCENT);
+    }
+
+    /* package */ AssetPosition(SecurityPosition position, CurrencyConverter converter, LocalDate date,
+                    Money totalAssets, int taxonomyWeight)
+    {
+        this.taxonomyWeight = taxonomyWeight;
         this.position = position;
         this.converter = converter;
         this.date = date;
         this.totalAssets = totalAssets;
         this.valuation = position.calculateValue();
+    }
+
+    public int getTaxonomyWeight()
+    {
+        return taxonomyWeight;
     }
 
     public Money getValuation()
