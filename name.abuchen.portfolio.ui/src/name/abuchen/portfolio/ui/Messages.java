@@ -745,6 +745,9 @@ public class Messages extends NLS
     public static String LabelGross;
     public static String LabelGrossNetCalculation;
     public static String LabelGroupedAccounts;
+    public static String LabelGroupingLevel;
+    public static String LabelGroupingLevelDeepest;
+    public static String LabelGroupingLevelNumber;
     public static String LabelHeading;
     public static String LabelHeatmap;
     public static String LabelHeatmapEarnings;
