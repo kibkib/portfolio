@@ -137,6 +137,7 @@ public class StatementOfAssetsView extends AbstractFinanceView
     {
         assetViewer = make(StatementOfAssetsViewer.class);
         assetViewer.enableGroupingLevels();
+        assetViewer.enablePercentageTotals();
         Control control = assetViewer.createControl(parent, true);
         assetViewer.setToolBarManager(getViewToolBarManager());
 

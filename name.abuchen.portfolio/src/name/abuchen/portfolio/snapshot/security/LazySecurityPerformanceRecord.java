@@ -243,6 +243,11 @@ public final class LazySecurityPerformanceRecord extends BaseSecurityPerformance
         return delta.get();
     }
 
+    public Money getDeltaCost()
+    {
+        return deltaCalculation.get().getCost();
+    }
+
     public Double getDeltaPercent()
     {
         return deltaPercent.get();
