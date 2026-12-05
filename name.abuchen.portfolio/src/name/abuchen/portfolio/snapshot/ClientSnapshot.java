@@ -13,6 +13,7 @@ import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Taxonomy;
+import name.abuchen.portfolio.model.TaxonomyGrouping;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.MutableMoney;
@@ -130,7 +131,12 @@ public class ClientSnapshot
 
     public GroupByTaxonomy groupByTaxonomy(Taxonomy taxonomy)
     {
-        return new GroupByTaxonomy(taxonomy, this);
+        return groupByTaxonomy(taxonomy, TaxonomyGrouping.FIRST_LEVEL);
+    }
+
+    public GroupByTaxonomy groupByTaxonomy(Taxonomy taxonomy, int level)
+    {
+        return new GroupByTaxonomy(taxonomy, this, level);
     }
 
     public Map<InvestmentVehicle, AssetPosition> getPositionsByVehicle()

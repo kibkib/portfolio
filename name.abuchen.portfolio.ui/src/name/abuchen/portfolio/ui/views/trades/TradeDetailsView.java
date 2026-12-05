@@ -64,6 +64,7 @@ import name.abuchen.portfolio.ui.util.LabelOnly;
 import name.abuchen.portfolio.ui.util.ReportingPeriodDropDown;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.TableViewerCSVExporter;
+import name.abuchen.portfolio.ui.util.TaxonomyGroupingMenu;
 import name.abuchen.portfolio.ui.util.action.MenuContribution;
 import name.abuchen.portfolio.ui.views.SecurityContextMenu;
 import name.abuchen.portfolio.ui.views.TradesTableViewer;
@@ -197,6 +198,7 @@ public final class TradeDetailsView extends AbstractFinanceView
         private final Input preselectedInput;
         private final boolean useSecCurrency;
         private final TradeGrouping jobGrouping;
+        private final int jobGroupingLevel;
         private final CurrencyConverter jobConverter;
         private final Client jobFilteredClient;
         private final boolean onlyOpen;
@@ -217,6 +219,8 @@ public final class TradeDetailsView extends AbstractFinanceView
             this.preselectedInput = preselectedInput;
             this.useSecCurrency = useSecCurrency;
             this.jobGrouping = grouping;
+            this.jobGroupingLevel = TaxonomyGroupingMenu.readLevel(getPreferenceStore(),
+                            TradeDetailsView.class.getSimpleName(), taxonomy);
             this.jobConverter = converter;
             this.jobFilteredClient = filteredClient;
             this.onlyOpen = onlyOpen;
@@ -254,7 +258,7 @@ public final class TradeDetailsView extends AbstractFinanceView
                 if (jobTaxonomy != null)
                 {
                     TradesGroupedByTaxonomy groupedTrades = new TradesGroupedByTaxonomy(jobTaxonomy, trades,
-                                    jobConverter);
+                                    jobConverter, jobGroupingLevel);
                     finalTableInput = flattenToElements(groupedTrades, hideTotalsAtTheTopJob, hideTotalsAtTheBottomJob);
                 }
                 else
@@ -478,6 +482,9 @@ public final class TradeDetailsView extends AbstractFinanceView
                     update();
                 }, t.equals(taxonomy)));
             }
+
+            TaxonomyGroupingMenu.add(manager, getPreferenceStore(), TradeDetailsView.class.getSimpleName(), taxonomy,
+                            this::update);
 
             manager.add(new Separator());
             manager.add(new LabelOnly(Messages.LabelColumns));
@@ -755,6 +762,7 @@ public final class TradeDetailsView extends AbstractFinanceView
 
     private void update()
     {
+        taxonomy = TaxonomyGroupingMenu.resolve(getClient().getTaxonomies(), taxonomy);
         if (table == null)
             return;
 
@@ -990,6 +998,8 @@ public final class TradeDetailsView extends AbstractFinanceView
 
         int sortOrder = 1;
 
+        var labels = TaxonomyGroupingMenu.disambiguate(groupedTrades.asList(), TradeCategory::getTaxonomyClassification,
+                        category -> category.getClassification().getName());
         for (TradeCategory category : groupedTrades.asList())
         {
             // Do not show categories that have no matching trades
@@ -997,7 +1007,8 @@ public final class TradeDetailsView extends AbstractFinanceView
                 continue;
 
             // Add category row with current sortOrder
-            elements.add(new TradeElement(category, sortOrder));
+            elements.add(new TradeElement(category, sortOrder, labels.getOrDefault(category,
+                            category.getClassification().getName())));
             sortOrder++;
 
             // Add all trades in this category with the SAME sortOrder
