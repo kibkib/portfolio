@@ -11,6 +11,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -73,6 +74,7 @@ import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.ExchangeRate;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.MoneyCollectors;
+import name.abuchen.portfolio.money.MutableMoney;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.AssetCategory;
@@ -154,6 +156,12 @@ public class StatementOfAssetsViewer
 
         private final Interval globalInterval;
         private Set<CacheKey> calculated = new HashSet<>();
+        private final Map<PercentageKey, OptionalDouble> percentageTotals = new HashMap<>();
+
+        // A null category identifies the common top and bottom total.
+        private record PercentageKey(CacheKey period, AssetCategory category, PercentageMetric metric)
+        {
+        }
 
         private boolean hideTotalsAtTheTop;
         private boolean hideTotalsAtTheBottom;
@@ -285,6 +293,30 @@ public class StatementOfAssetsViewer
             return answer;
         }
 
+        /* package */ Double getPercentageTotal(Element element, String currency, Interval interval,
+                        PercentageMetric metric)
+        {
+            if (!element.isCategory() && !element.isGroupByTaxonomy())
+                return null;
+
+            calculatePerformanceAndInjectIntoElements(currency, interval);
+            var key = new PercentageKey(new CacheKey(currency, interval), element.getCategory(), metric);
+            var value = percentageTotals.computeIfAbsent(key, k -> {
+                var numerator = MutableMoney.of(currency);
+                var denominator = MutableMoney.of(currency);
+
+                contributions(element, currency, interval).forEach(contribution -> {
+                    numerator.add(contribution.weight(metric.numerator.apply(contribution.record())));
+                    denominator.add(contribution.weight(metric.denominator.apply(contribution.record())));
+                });
+
+                long divisor = denominator.getAmount();
+                return divisor == 0 ? OptionalDouble.empty()
+                                : OptionalDouble.of(numerator.getAmount() / (double) divisor);
+            });
+            return value.isPresent() ? value.getAsDouble() : null;
+        }
+
         /* package */ final void calculatePerformanceAndInjectIntoElements(String currencyCode, Interval interval)
         {
             CacheKey key = new CacheKey(currencyCode, interval);
@@ -351,6 +383,7 @@ public class StatementOfAssetsViewer
     private final Client client;
     private Taxonomy taxonomy;
     private boolean groupingLevelsEnabled;
+    private boolean percentageTotalsEnabled;
     private Map<AssetCategory, String> groupLabels = Map.of();
     private Model model;
 
@@ -382,6 +415,11 @@ public class StatementOfAssetsViewer
 
         if (assets != null)
             assets.refresh();
+    }
+
+    void enablePercentageTotals()
+    {
+        percentageTotalsEnabled = true;
     }
 
     void enableGroupingLevels()
@@ -936,8 +974,7 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("capitalgains", Messages.ColumnCapitalGains, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(record -> record.getCapitalGainsOnHoldings(CostMethod.FIFO),
-                        withSum(), true);
+        labelProvider = new ReportingPeriodLabelProvider(PercentageMetric.FIFO.numerator, withSum(), true);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnCapitalGains_Option, options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
         column.setDescription(Messages.ColumnCapitalGains_Description);
@@ -947,8 +984,7 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("capitalgains%", Messages.ColumnCapitalGainsPercent, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(
-                        record -> record.getCapitalGainsOnHoldingsPercent(CostMethod.FIFO));
+        labelProvider = new ReportingPeriodLabelProvider(PercentageMetric.FIFO);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnCapitalGainsPercent_Option, options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
         column.setDescription(Messages.ColumnCapitalGainsPercent_Description);
@@ -958,8 +994,7 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("capitalgainsmvavg", Messages.ColumnCapitalGainsMovingAverage, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(
-                        record -> record.getCapitalGainsOnHoldings(CostMethod.MOVING_AVERAGE), withSum(), true);
+        labelProvider = new ReportingPeriodLabelProvider(PercentageMetric.MOVING_AVERAGE.numerator, withSum(), true);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnCapitalGainsMovingAverage_Option, options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
         column.setDescription(Messages.ColumnCapitalGainsMovingAverage_Description);
@@ -969,8 +1004,7 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("capitalgainsmvavg%", Messages.ColumnCapitalGainsMovingAveragePercent, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(
-                        record -> record.getCapitalGainsOnHoldingsPercent(CostMethod.MOVING_AVERAGE));
+        labelProvider = new ReportingPeriodLabelProvider(PercentageMetric.MOVING_AVERAGE);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnCapitalGainsMovingAveragePercent_Option,
                         options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
@@ -981,7 +1015,7 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("delta", Messages.ColumnAbsolutePerformance_MenuLabel, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(LazySecurityPerformanceRecord::getDelta, withSum(), true);
+        labelProvider = new ReportingPeriodLabelProvider(PercentageMetric.ABSOLUTE_PERFORMANCE.numerator, withSum(), true);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnAbsolutePerformance_Option, options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
         column.setDescription(Messages.ColumnAbsolutePerformance_Description);
@@ -991,7 +1025,7 @@ public class StatementOfAssetsViewer
         support.addColumn(column);
 
         column = new Column("delta%", Messages.ColumnAbsolutePerformancePercent_MenuLabel, SWT.RIGHT, 80); //$NON-NLS-1$
-        labelProvider = new ReportingPeriodLabelProvider(LazySecurityPerformanceRecord::getDeltaPercent);
+        labelProvider = new ReportingPeriodLabelProvider(PercentageMetric.ABSOLUTE_PERFORMANCE);
         column.setOptions(new ReportingPeriodColumnOptions(Messages.ColumnAbsolutePerformancePercent_Option, options));
         column.setGroupLabel(Messages.GroupLabelPerformance);
         column.setDescription(Messages.ColumnAbsolutePerformancePercent_Description);
@@ -1667,6 +1701,75 @@ public class StatementOfAssetsViewer
         }
     }
 
+    /* package */ enum PercentageMetric
+    {
+        FIFO(CostMethod.FIFO), MOVING_AVERAGE(CostMethod.MOVING_AVERAGE), ABSOLUTE_PERFORMANCE(
+                        LazySecurityPerformanceRecord::getDeltaPercent, LazySecurityPerformanceRecord::getDelta,
+                        LazySecurityPerformanceRecord::getDeltaCost);
+
+        private final Function<LazySecurityPerformanceRecord, Double> securityValue;
+        private final Function<LazySecurityPerformanceRecord, Money> numerator;
+        private final Function<LazySecurityPerformanceRecord, Money> denominator;
+
+        PercentageMetric(CostMethod method)
+        {
+            this(record -> record.getCapitalGainsOnHoldingsPercent(method),
+                            record -> record.getCapitalGainsOnHoldings(method),
+                            record -> record.getCost(method, TaxesAndFees.INCLUDED));
+        }
+
+        PercentageMetric(Function<LazySecurityPerformanceRecord, Double> securityValue,
+                        Function<LazySecurityPerformanceRecord, Money> numerator,
+                        Function<LazySecurityPerformanceRecord, Money> denominator)
+        {
+            this.securityValue = securityValue;
+            this.numerator = numerator;
+            this.denominator = denominator;
+        }
+    }
+
+    // A null position means the original, unsplit record contributes to a report total.
+    private record Contribution(LazySecurityPerformanceRecord record, Element position)
+    {
+        private Money weight(Money value)
+        {
+            if (position == null)
+                return value;
+
+            if (position.useTaxonomyWeights)
+                return value.multiplyAndRound(position.getPosition().getTaxonomyWeight()
+                                / (double) Classification.ONE_HUNDRED_PERCENT);
+
+            // The record may use a different end date from the holdings snapshot.
+            // Legacy viewers allocate by the shares in the holdings snapshot.
+            long positionShares = position.getPosition().getPosition().getShares();
+            long totalShares = position.getGroupByTaxonomy().getCategories().flatMap(c -> c.getPositions().stream())
+                            .filter(p -> position.getSecurity().equals(p.getSecurity()))
+                            .mapToLong(p -> p.getPosition().getShares()).sum();
+
+            return positionShares == totalShares ? value : Money.of(value.getCurrencyCode(),
+                            Math.round(value.getAmount() * positionShares / (double) totalShares));
+        }
+    }
+
+    private static Stream<Contribution> contributions(Element aggregate, String currency, Interval interval)
+    {
+        boolean isTotal = aggregate.isGroupByTaxonomy();
+        boolean unsplitTotal = isTotal && aggregate.useTaxonomyWeights;
+        Stream<Element> positions = isTotal ? aggregate.getChildren().flatMap(Element::getChildren)
+                        : aggregate.getChildren();
+        positions = positions.filter(Element::isSecurity);
+
+        if (unsplitTotal)
+        {
+            var securities = new HashSet<Security>();
+            positions = positions.filter(position -> securities.add(position.getSecurity()));
+        }
+
+        return positions.map(position -> new Contribution(position.getPerformance(currency, interval),
+                        unsplitTotal ? null : position)).filter(contribution -> contribution.record() != null);
+    }
+
     /* testing */ static class ElementValueProvider
     {
         private final Function<LazySecurityPerformanceRecord, ?> valueProvider;
@@ -1693,93 +1796,27 @@ public class StatementOfAssetsViewer
         {
             if (element.isSecurity())
             {
-                // assumption: performance record has been calculated before!
-                LazySecurityPerformanceRecord record = element.getPerformance(currencyCode, interval);
-
-                // record is null if there are no transactions for the security
-                // in the given period
-                if (record == null)
-                    return null;
-
-                Object value = valueProvider.apply(record);
-
-                // if not a monetary value, no splitting is supported
-                if (!(value instanceof Money money))
-                    return value;
-
-                if (element.useTaxonomyWeights)
-                    return money.multiplyAndRound(element.getPosition().getTaxonomyWeight()
-                                    / (double) Classification.ONE_HUNDRED_PERCENT);
-
-                // check if asset has been split across multiple categories
-
-                // problem: we cannot use the "shares held" of the current
-                // record, because the record can have a different reporting
-                // period than the point in time of this particular snapshot
-                // (for example the snapshot is from today, but the reporting
-                // period is is for the year 2000). Therefore the "shares held"
-                // given in the record can be different due to other
-                // transactions.
-
-                long positionShares = element.getPosition().getPosition().getShares();
-
-                long totalShares = element.getGroupByTaxonomy().getCategories().flatMap(c -> c.getPositions().stream())
-                                .filter(p -> element.getSecurity().equals(p.getSecurity()))
-                                .mapToLong(p -> p.getPosition().getShares()).sum();
-
-                if (positionShares != totalShares)
-                {
-                    Money moneyValue = (Money) value;
-                    return Money.of(moneyValue.getCurrencyCode(),
-                                    Math.round(moneyValue.getAmount() * positionShares / (double) totalShares));
-                }
-                else
-                {
-                    return value;
-                }
+                var record = element.getPerformance(currencyCode, interval);
+                return record != null ? getValue(new Contribution(record, element)) : null;
             }
-            else if (element.isCategory())
+
+            if (element.isCategory() || element.isGroupByTaxonomy())
             {
                 if (collector != null)
-                    return collectValue(element.getChildren(), currencyCode, interval);
-                else if (valueProviderTotal != null && !Objects.equals(Classification.UNASSIGNED_ID,
-                                element.getCategory().getClassification().getId()))
-                    return valueProviderTotal.apply(element.getPerformanceForCategoryTotals(currencyCode, interval));
+                    return collector.apply(contributions(element, currencyCode, interval)
+                                    .map(this::getValue).filter(Objects::nonNull));
 
-                return null;
-            }
-            else if (element.isGroupByTaxonomy())
-            {
-                if (collector != null)
-                {
-                    var positions = element.getChildren().flatMap(Element::getChildren);
-                    if (element.useTaxonomyWeights)
-                    {
-                        // Read the original record once per security, before group-level rounding.
-                        var securities = new HashSet<Security>();
-                        return collector.apply(positions.filter(Element::isSecurity)
-                                        .filter(child -> securities.add(child.getSecurity()))
-                                        .map(child -> child.getPerformance(currencyCode, interval))
-                                        .filter(Objects::nonNull).<Object>map(valueProvider).filter(Objects::nonNull));
-                    }
-                    return collectValue(positions, currencyCode, interval);
-                }
-                else if (valueProviderTotal != null)
+                if (valueProviderTotal != null && (element.isGroupByTaxonomy() || !Objects.equals(
+                                Classification.UNASSIGNED_ID, element.getCategory().getClassification().getId())))
                     return valueProviderTotal.apply(element.getPerformanceForCategoryTotals(currencyCode, interval));
-
-                return null;
             }
-            else
-            {
-                return null;
-            }
+            return null;
         }
 
-        private Object collectValue(Stream<Element> elements, String currencyCode, Interval interval)
+        private Object getValue(Contribution contribution)
         {
-            return collector.apply(elements.filter(Element::isSecurity) //
-                            .map(child -> getValue(child, currencyCode, interval)) //
-                            .filter(Objects::nonNull));
+            Object value = valueProvider.apply(contribution.record());
+            return value instanceof Money money ? contribution.weight(money) : value;
         }
     }
 
@@ -1788,7 +1825,14 @@ public class StatementOfAssetsViewer
     {
         private boolean showColorAndArrows;
         private ElementValueProvider valueProvider;
+        private PercentageMetric percentageMetric;
         private Function<Element, String> currencyProvider;
+
+        public ReportingPeriodLabelProvider(PercentageMetric metric)
+        {
+            this(metric.securityValue);
+            this.percentageMetric = metric;
+        }
 
         public ReportingPeriodLabelProvider(Function<LazySecurityPerformanceRecord, ?> valueProvider)
         {
@@ -1844,6 +1888,9 @@ public class StatementOfAssetsViewer
 
             String currencyCode = currencyProvider != null ? currencyProvider.apply(element)
                             : model.getCurrencyConverter().getTermCurrency();
+
+            if (percentageTotalsEnabled && percentageMetric != null && !element.isSecurity())
+                return model.getPercentageTotal(element, currencyCode, interval, percentageMetric);
 
             model.calculatePerformanceAndInjectIntoElements(currencyCode, interval);
 
