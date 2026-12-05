@@ -19,6 +19,7 @@ import name.abuchen.portfolio.snapshot.trades.TradeTotals;
 public class TradeElement implements Adaptable
 {
     private final TradeCategory category;
+    private final String categoryLabel;
     private final Trade trade;
     private final TradeTotals totals;
     private final int sortOrder;
@@ -29,7 +30,13 @@ public class TradeElement implements Adaptable
      */
     public TradeElement(TradeCategory category, int sortOrder)
     {
+        this(category, sortOrder, category.getClassification().getName());
+    }
+
+    public TradeElement(TradeCategory category, int sortOrder, String categoryLabel)
+    {
         this.category = category;
+        this.categoryLabel = categoryLabel;
         this.trade = null;
         this.totals = null;
         this.sortOrder = sortOrder;
@@ -42,6 +49,7 @@ public class TradeElement implements Adaptable
     public TradeElement(Trade trade, int sortOrder, double weight)
     {
         this.category = null;
+        this.categoryLabel = null;
         this.trade = trade;
         this.totals = null;
         this.sortOrder = sortOrder;
@@ -54,6 +62,7 @@ public class TradeElement implements Adaptable
     public TradeElement(TradeTotals totals, int sortOrder)
     {
         this.category = null;
+        this.categoryLabel = null;
         this.trade = null;
         this.totals = totals;
         this.sortOrder = sortOrder;
@@ -78,6 +87,11 @@ public class TradeElement implements Adaptable
     public TradeCategory getCategory()
     {
         return category;
+    }
+
+    public String getCategoryLabel()
+    {
+        return categoryLabel;
     }
 
     public Trade getTrade()
