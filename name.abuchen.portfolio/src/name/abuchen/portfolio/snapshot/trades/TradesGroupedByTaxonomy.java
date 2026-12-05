@@ -1,11 +1,11 @@
 package name.abuchen.portfolio.snapshot.trades;
 
 import java.time.LocalDate;
-import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -14,16 +14,19 @@ import java.util.stream.Collectors;
 
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.model.Classification;
-import name.abuchen.portfolio.model.Classification.Assignment;
-import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Taxonomy;
+import name.abuchen.portfolio.model.TaxonomyGrouping;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.MoneyCollectors;
 
 public class TradesGroupedByTaxonomy
 {
+    private record CategoryKey(Classification classification, String currency)
+    {
+    }
+
     private final Taxonomy taxonomy;
     private final List<Trade> allTrades;
     private final CurrencyConverter converter;
@@ -31,14 +34,19 @@ public class TradesGroupedByTaxonomy
 
     public TradesGroupedByTaxonomy(Taxonomy taxonomy, List<Trade> trades, CurrencyConverter converter)
     {
+        this(taxonomy, trades, converter, TaxonomyGrouping.DEEPEST);
+    }
+
+    public TradesGroupedByTaxonomy(Taxonomy taxonomy, List<Trade> trades, CurrencyConverter converter, int level)
+    {
         this.taxonomy = taxonomy;
         this.allTrades = trades;
         this.converter = converter;
 
-        doGrouping();
+        doGrouping(level);
     }
 
-    private void doGrouping()
+    private void doGrouping(int level)
     {
         if (taxonomy == null)
             return;
@@ -55,60 +63,29 @@ public class TradesGroupedByTaxonomy
         for (Trade trade : allTrades)
             tradeAssignedWeights.put(trade, 0);
 
-        // create category for each classification and assign trades
-        Map<Object, TradeCategory> keyToCategory = new HashMap<>();
-
-        taxonomy.getRoot().accept(new Taxonomy.Visitor()
-        {
-            @Override
-            public void visit(Classification classification)
-            {
-                // Categories are created on-the-fly
-            }
-
-            @Override
-            public void visit(Classification classification, Assignment assignment)
-            {
-                if (classification.getParent() == null) // skip root
-                    return;
-
-                InvestmentVehicle vehicle = assignment.getInvestmentVehicle();
-                if (!(vehicle instanceof Security))
-                    return;
-
-                Security security = (Security) vehicle;
-
-                // find all trades for this security and add them to the
-                // category
-                for (Trade trade : allTrades)
-                {
-                    if (trade.getSecurity().equals(security))
-                    {
-                        if (trade.getProfitLoss() == null || trade.getProfitLoss().getCurrencyCode() == null)
-                            continue;
-
-                        String currencyCode = trade.getProfitLoss().getCurrencyCode();
-
-                        Object key = multiCurrencyMode
-                                        ? new AbstractMap.SimpleImmutableEntry<>(classification, currencyCode)
-                                        : classification;
-
-                        TradeCategory category = keyToCategory.computeIfAbsent(key,
-                                        k -> multiCurrencyMode
-                                                        ? new TradeCategory(classification, converter, currencyCode)
-                                                        : new TradeCategory(classification, converter));
-
-                        double weight = assignment.getWeight() / (double) Classification.ONE_HUNDRED_PERCENT;
-                        category.addTrade(trade, weight);
-
-                        tradeAssignedWeights.merge(trade, assignment.getWeight(), Integer::sum);
-                    }
-                }
-            }
+        Map<Security, List<Trade>> tradesBySecurity = allTrades.stream()
+                        .filter(t -> t.getProfitLoss() != null && t.getProfitLoss().getCurrencyCode() != null)
+                        .collect(Collectors.groupingBy(Trade::getSecurity));
+        Map<Classification, Map<Security, Integer>> weightsByClassification = new HashMap<>();
+        TaxonomyGrouping.forEachAssignment(taxonomy, level, (classification, assignment) -> {
+            if (assignment.getInvestmentVehicle() instanceof Security security && tradesBySecurity.containsKey(security))
+                weightsByClassification.computeIfAbsent(classification, c -> new LinkedHashMap<>())
+                                .merge(security, assignment.getWeight(), Integer::sum);
         });
 
-        categories.addAll(keyToCategory.values().stream().filter(c -> c.getTotalWeight() > 0)
-                        .collect(Collectors.toList()));
+        Map<CategoryKey, TradeCategory> categoriesByKey = new HashMap<>();
+        weightsByClassification.forEach((classification, weights) -> weights.forEach((security, weight) -> {
+            for (Trade trade : tradesBySecurity.get(security))
+            {
+                var key = new CategoryKey(classification, trade.getProfitLoss().getCurrencyCode());
+                var category = categoriesByKey.computeIfAbsent(key, k -> multiCurrencyMode
+                                ? new TradeCategory(classification, converter, k.currency())
+                                : new TradeCategory(classification, converter));
+                category.addTrade(trade, weight / (double) Classification.ONE_HUNDRED_PERCENT);
+                tradeAssignedWeights.merge(trade, weight, Integer::sum);
+            }
+        }));
+        categoriesByKey.values().stream().filter(c -> c.getTotalWeight() > 0).forEach(categories::add);
 
         // sort by classification rank, id, and currency to keep multi-currency
         // clones deterministic

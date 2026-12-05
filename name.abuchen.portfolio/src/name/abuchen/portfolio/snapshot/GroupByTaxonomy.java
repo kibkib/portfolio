@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -11,9 +12,9 @@ import java.util.stream.Stream;
 
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.model.Classification;
-import name.abuchen.portfolio.model.Classification.Assignment;
 import name.abuchen.portfolio.model.InvestmentVehicle;
 import name.abuchen.portfolio.model.Taxonomy;
+import name.abuchen.portfolio.model.TaxonomyGrouping;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Money;
 
@@ -31,22 +32,25 @@ public final class GroupByTaxonomy
     }
 
     private final Taxonomy taxonomy;
+    private final int level;
     private final CurrencyConverter converter;
     private final LocalDate date;
     private final Money valuation;
     private final List<AssetCategory> categories = new ArrayList<>();
 
-    private GroupByTaxonomy(Taxonomy taxonomy, CurrencyConverter converter, LocalDate date, Money valuation)
+    private GroupByTaxonomy(Taxonomy taxonomy, CurrencyConverter converter, LocalDate date, Money valuation,
+                    int level)
     {
         this.taxonomy = taxonomy;
+        this.level = level;
         this.converter = converter;
         this.date = date;
         this.valuation = valuation;
     }
 
-    /* package */ GroupByTaxonomy(Taxonomy taxonomy, ClientSnapshot snapshot)
+    /* package */ GroupByTaxonomy(Taxonomy taxonomy, ClientSnapshot snapshot, int level)
     {
-        this(taxonomy, snapshot.getCurrencyConverter(), snapshot.getTime(), snapshot.getMonetaryAssets());
+        this(taxonomy, snapshot.getCurrencyConverter(), snapshot.getTime(), snapshot.getMonetaryAssets(), level);
 
         Map<InvestmentVehicle, Item> vehicle2position = new HashMap<>();
 
@@ -71,7 +75,7 @@ public final class GroupByTaxonomy
 
     /* package */public GroupByTaxonomy(Taxonomy taxonomy, PortfolioSnapshot snapshot)
     {
-        this(taxonomy, snapshot.getCurrencyConverter(), snapshot.getTime(), snapshot.getValue());
+        this(taxonomy, snapshot.getCurrencyConverter(), snapshot.getTime(), snapshot.getValue(), TaxonomyGrouping.FIRST_LEVEL);
 
         Map<InvestmentVehicle, Item> vehicle2position = new HashMap<>();
 
@@ -96,55 +100,36 @@ public final class GroupByTaxonomy
 
     private void createCategoriesAndAllocate(final Map<InvestmentVehicle, Item> vehicle2position)
     {
-        for (Classification classification : taxonomy.getRoot().getChildren())
-        {
-            final Map<InvestmentVehicle, Item> vehicle2item = new HashMap<>();
-
-            // first: assign items to categories
-
-            // item.weight records the weight
-            // (a) already assigned to any category (in vechile2position)
-            // (b) assigned to this category (in vehicle2item)
-
-            classification.accept(new Taxonomy.Visitor()
+        Map<Classification, Map<InvestmentVehicle, Item>> allocations = new LinkedHashMap<>();
+        TaxonomyGrouping.forEachAssignment(taxonomy, level, (classification, assignment) -> {
+            InvestmentVehicle vehicle = assignment.getInvestmentVehicle();
+            Item item = vehicle2position.get(vehicle);
+            if (item != null)
             {
-                @Override
-                public void visit(Classification classification, Assignment assignment)
-                {
-                    Item item = vehicle2position.get(assignment.getInvestmentVehicle());
-                    if (item != null)
-                    {
-                        // record (a)
-                        item.weight += assignment.getWeight();
-
-                        // add to map of this classification + record (b)
-                        vehicle2item.computeIfAbsent(assignment.getInvestmentVehicle(),
-                                        v -> new Item(item.position)).weight += assignment.getWeight();
-                    }
-                }
-            });
-
-            // second: create asset category and positions
-
-            if (!vehicle2item.isEmpty())
-            {
-                AssetCategory category = new AssetCategory(classification, converter, date, valuation);
-                categories.add(category);
-
-                for (Entry<InvestmentVehicle, Item> entry : vehicle2item.entrySet())
-                {
-                    Item item = entry.getValue();
-                    SecurityPosition position = item.position;
-                    if (item.weight != Classification.ONE_HUNDRED_PERCENT)
-                        position = SecurityPosition.split(position, item.weight);
-
-                    category.addPosition(new AssetPosition(position, converter, date, getValuation()));
-                }
-
-                // sort positions by name
-                Collections.sort(category.getPositions(), new AssetPosition.ByDescription());
+                item.weight += assignment.getWeight();
+                allocations.computeIfAbsent(classification, c -> new HashMap<>())
+                                .computeIfAbsent(vehicle, v -> new Item(item.position)).weight += assignment.getWeight();
             }
-        }
+        });
+
+        allocations.forEach((classification, items) -> {
+            AssetCategory category = new AssetCategory(classification, converter, date, valuation);
+            categories.add(category);
+            for (Item item : items.values())
+            {
+                SecurityPosition position = item.position;
+                if (item.weight != Classification.ONE_HUNDRED_PERCENT)
+                    position = SecurityPosition.split(position, item.weight);
+
+                category.addPosition(new AssetPosition(position, converter, date, getValuation(), item.weight));
+            }
+            Collections.sort(category.getPositions(), new AssetPosition.ByDescription());
+        });
+    }
+
+    public Classification getPerformanceClassification(AssetCategory category)
+    {
+        return TaxonomyGrouping.forPerformance(category.getClassification(), level);
     }
 
     private void allocateLeftOvers(final Map<InvestmentVehicle, Item> vehicle2position)
@@ -159,11 +144,12 @@ public final class GroupByTaxonomy
 
             if (item.weight < Classification.ONE_HUNDRED_PERCENT)
             {
+                int remainingWeight = Classification.ONE_HUNDRED_PERCENT - item.weight;
                 SecurityPosition position = item.position;
                 if (item.weight != 0)
-                    position = SecurityPosition.split(position, Classification.ONE_HUNDRED_PERCENT - item.weight);
+                    position = SecurityPosition.split(position, remainingWeight);
 
-                unassigned.addPosition(new AssetPosition(position, converter, date, getValuation()));
+                unassigned.addPosition(new AssetPosition(position, converter, date, getValuation(), remainingWeight));
             }
         }
 

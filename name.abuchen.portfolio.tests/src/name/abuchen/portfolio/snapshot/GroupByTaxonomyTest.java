@@ -276,4 +276,79 @@ public class GroupByTaxonomyTest
         
         assertThat(unassigned, nullValue());
     }
+
+    @Test
+    public void testGroupingLevelPreservesHoldingsAndCash()
+    {
+        Client client = new Client();
+        Taxonomy taxonomy = new TaxonomyBuilder().addClassification("stocks").addClassification("stocks", "europe")
+                        .addClassification("europe", "technology").addClassification("bonds")
+                        .addClassification("bonds", "other").addClassification("cash").addTo(client);
+        var stocks = taxonomy.getClassificationById("stocks");
+        var europe = taxonomy.getClassificationById("europe");
+        var technology = taxonomy.getClassificationById("technology");
+        var other = taxonomy.getClassificationById("other");
+        europe.setName("Regional");
+        other.setName("Regional");
+
+        var security = new SecurityBuilder().addPrice("2020-02-01", Values.Quote.factorize(10))
+                        .assign(taxonomy, "stocks", 4000).assign(taxonomy, "technology", 3000)
+                        .assign(taxonomy, "other", 2000).addTo(client);
+        var cash = new AccountBuilder().deposit_("2020-01-01", 5000).addTo(client);
+        taxonomy.getClassificationById("cash").addAssignment(new Classification.Assignment(cash));
+        new PortfolioBuilder(cash).inbound_delivery(security, "2020-01-01", Values.Share.factorize(10), 8000)
+                        .addTo(client);
+        var snapshot = ClientSnapshot.create(client, new TestCurrencyConverter(), LocalDate.parse("2020-02-01"));
+        var first = snapshot.groupByTaxonomy(taxonomy, 1);
+        var second = snapshot.groupByTaxonomy(taxonomy, 2);
+        var deepest = snapshot.groupByTaxonomy(taxonomy, Integer.MAX_VALUE);
+
+        assertThat(first.byClassification(stocks).getValuation(), is(Money.of(CurrencyUnit.EUR, 7000)));
+        assertThat(first.byClassification(stocks).getPositions().size(), is(1));
+        assertThat(second.byClassification(stocks).getValuation(), is(Money.of(CurrencyUnit.EUR, 4000)));
+        assertThat(second.byClassification(europe).getValuation(), is(Money.of(CurrencyUnit.EUR, 3000)));
+        assertThat(second.byClassification(other).getValuation(), is(Money.of(CurrencyUnit.EUR, 2000)));
+        assertThat(second.byClassification(technology), nullValue());
+        assertThat(deepest.byClassification(technology).getValuation(), is(Money.of(CurrencyUnit.EUR, 3000)));
+        for (var grouping : List.of(first, second, deepest))
+        {
+            assertThat(grouping.getValuation(), is(Money.of(CurrencyUnit.EUR, 15000)));
+            assertThat(grouping.getCategories().mapToLong(c -> c.getValuation().getAmount()).sum(), is(15000L));
+            var unassigned = grouping.getCategories()
+                            .filter(c -> Classification.UNASSIGNED_ID.equals(c.getClassification().getId()))
+                            .findFirst().orElseThrow();
+            assertThat(unassigned.getValuation(), is(Money.of(CurrencyUnit.EUR, 1000)));
+        }
+    }
+
+    @Test
+    public void testWideTaxonomyRoutesLargeNumberOfAssignmentsExactlyOnce()
+    {
+        var taxonomy = new Taxonomy("wide");
+        var root = new Classification(null, "root", "root");
+        taxonomy.setRootNode(root);
+        var security = new SecurityBuilder().addTo(new Client());
+        var assignment = new Classification.Assignment(security);
+        int[] counts = new int[2];
+        for (int i = 0; i < 100; i++)
+        {
+            var parent = new Classification(root, "parent-" + i, "parent");
+            root.addChild(parent);
+            for (int j = 0; j < 100; j++)
+            {
+                var child = new Classification(parent, "child-" + j, "child");
+                parent.addChild(child);
+                for (int k = 0; k < 5; k++)
+                    child.addAssignment(assignment);
+            }
+        }
+
+        name.abuchen.portfolio.model.TaxonomyGrouping.forEachAssignment(taxonomy, 1, (target, a) -> {
+            counts[0]++;
+            if (target.getParent() == root)
+                counts[1]++;
+        });
+        assertThat(counts[0], is(50_000));
+        assertThat(counts[1], is(50_000));
+    }
 }
