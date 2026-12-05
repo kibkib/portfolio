@@ -90,6 +90,11 @@ import name.abuchen.portfolio.money.MutableMoney;
         return delta.toMoney();
     }
 
+    public Money getCost()
+    {
+        return cost.toMoney();
+    }
+
     public double getDeltaPercent()
     {
         if (delta.getAmount() == 0L && cost.getAmount() == 0L)
