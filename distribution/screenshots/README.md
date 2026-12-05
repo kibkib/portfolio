@@ -11,6 +11,7 @@ patch links for larger context and usage instructions.
 | Settings → Formatting and Statement of Assets | [Money display precision](../patches/money-display-precision.md#screenshots) | The monetary-only setting and the effect of showing decimals in the report. |
 | Dashboard | [Reset widget label](../patches/widget-reset-label.md#screenshots) | The default title and the Reset label action in the widget menu. |
 | Statement of Assets | [Grouping level](../patches/taxonomy-grouping-level.md#screenshots) | The submenu for selecting the depth of a taxonomy. |
+| Performance → Trades | [Grouping level in Trades](../patches/taxonomy-grouping-level.md#screenshots) | Level 2 of the Asset Allocation taxonomy. |
 | Statement of Assets | [Percentage totals](../patches/statement-of-assets-percentage-totals.md#screenshots) | Capital Gains and Absolute Performance percentages in classification groups and report totals. |
 
 For a future update, capture the same security before and after a period change
