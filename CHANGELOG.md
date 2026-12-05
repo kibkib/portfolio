@@ -23,6 +23,21 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.90.0-r13
+
+### Enhancement
+
+- **Taxonomy grouping level**. Choose the grouping depth in Statement of Assets
+  and Performance → Trades. Each report remembers the setting separately for
+  each taxonomy. See the [patch guide](distribution/patches/taxonomy-grouping-level.md).
+- **Percentage totals in Statement of Assets**. The report displays aggregate
+  Capital Gains % for FIFO and Moving Average, and Absolute Performance %,
+  in the total rows and classification groups. See the
+  [patch guide](distribution/patches/statement-of-assets-percentage-totals.md).
+
+The percentage totals patch builds on the taxonomy grouping level patch. The
+registry records the exact source commits and their integration order.
+
 ## kibkib-v0.90.0-r11
 
 ### Fixes
