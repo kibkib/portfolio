@@ -492,4 +492,52 @@ public class TradesGroupedByTaxonomyTest
                         .filter(c -> c.getTaxonomyClassification() == global) //
                         .toList();
     }
+
+    @Test
+    public void testGroupingLevelsPreserveTradeTotalsAndWeightedReturns() throws Exception
+    {
+        Client client = new Client();
+        var taxonomy = new TaxonomyBuilder().addClassification("stocks").addClassification("stocks", "europe")
+                        .addClassification("europe", "technology").addClassification("bonds").addTo(client);
+        var stock = new SecurityBuilder().addPrice("2020-02-01", Values.Quote.factorize(110))
+                        .assign(taxonomy, "stocks", 4000).assign(taxonomy, "technology", 3000)
+                        .assign(taxonomy, "bonds", 2000).addTo(client);
+        var account = new AccountBuilder().deposit_("2020-01-01", 200_000).addTo(client);
+        new PortfolioBuilder(account).buy(stock, "2020-01-01", Values.Share.factorize(10), 100_000)
+                        .sell(stock, "2020-02-01", Values.Share.factorize(10), 110_000).addTo(client);
+
+        var converter = new TestCurrencyConverter();
+        var trades = new TradeCollector(client, converter).collect(stock);
+        var first = new TradesGroupedByTaxonomy(taxonomy, trades, converter, 1);
+        var second = new TradesGroupedByTaxonomy(taxonomy, trades, converter, 2);
+        var deepest = new TradesGroupedByTaxonomy(taxonomy, trades, converter, Integer.MAX_VALUE);
+        var stocks = taxonomy.getClassificationById("stocks");
+        var europe = taxonomy.getClassificationById("europe");
+        var technology = taxonomy.getClassificationById("technology");
+
+        var merged = first.byClassification(stocks);
+        assertThat(merged.getTradeAssignments().size(), is(1));
+        assertThat(merged.getTradeAssignments().getFirst().getWeight(), is(0.7));
+        assertThat(merged.getTotalEntryValue(), is(Money.of(CurrencyUnit.EUR, 70_000)));
+        assertThat(merged.getTotalExitValue(), is(Money.of(CurrencyUnit.EUR, 77_000)));
+        assertThat(merged.getTotalProfitLoss(), is(Money.of(CurrencyUnit.EUR, 7000)));
+        org.junit.Assert.assertEquals(new TradeTotals(first).getAverageIRR(), merged.getAverageIRR(), 1e-8);
+        assertThat(second.byClassification(stocks).getTotalProfitLoss(), is(Money.of(CurrencyUnit.EUR, 4000)));
+        assertThat(second.byClassification(europe).getTotalProfitLoss(), is(Money.of(CurrencyUnit.EUR, 3000)));
+        assertThat(deepest.byClassification(technology).getTotalProfitLoss(), is(Money.of(CurrencyUnit.EUR, 3000)));
+
+        for (var grouped : List.of(first, second, deepest))
+        {
+            var totals = new TradeTotals(grouped);
+            assertThat(grouped.getTrades(), is(trades));
+            assertThat(grouped.getTotalProfitLoss(), is(Money.of(CurrencyUnit.EUR, 10_000)));
+            assertThat(totals.getTotalEntryValue(), is(Money.of(CurrencyUnit.EUR, 100_000)));
+            assertThat(totals.getTotalExitValue(), is(Money.of(CurrencyUnit.EUR, 110_000)));
+            assertThat(grouped.asList().stream().mapToLong(c -> c.getTotalProfitLoss().getAmount()).sum(), is(10_000L));
+            var unassigned = grouped.asList().stream()
+                            .filter(c -> Classification.UNASSIGNED_ID.equals(c.getClassification().getId()))
+                            .findFirst().orElseThrow();
+            assertThat(unassigned.getTotalProfitLoss(), is(Money.of(CurrencyUnit.EUR, 1000)));
+        }
+    }
 }
