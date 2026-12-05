@@ -290,7 +290,7 @@ public class TradesTableViewer
 
                     TradeCategory category = asCategory(e);
                     if (category != null)
-                        return category.getClassification().getName();
+                        return ((TradeElement) e).getCategoryLabel();
 
                     return null;
                 }
@@ -312,7 +312,7 @@ public class TradesTableViewer
                 if (isTotal(e))
                     return ""; //$NON-NLS-1$
                 TradeCategory category = asCategory(e);
-                return category != null ? category.getClassification().getName() : ""; //$NON-NLS-1$
+                return category != null ? ((TradeElement) e).getCategoryLabel() : ""; //$NON-NLS-1$
             }));
             column.getEditingSupport().addListener(new TouchClientListener(view.getClient()));
             column.getEditingSupport().addListener((element, newValue, oldValue) -> trades.refresh(true));
