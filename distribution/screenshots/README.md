@@ -13,6 +13,7 @@ patch links for larger context and usage instructions.
 | Statement of Assets | [Grouping level](../patches/taxonomy-grouping-level.md#screenshots) | The submenu for selecting the depth of a taxonomy. |
 | Performance → Trades | [Grouping level in Trades](../patches/taxonomy-grouping-level.md#screenshots) | Level 2 of the Asset Allocation taxonomy. |
 | Statement of Assets | [Percentage totals](../patches/statement-of-assets-percentage-totals.md#screenshots) | Capital Gains and Absolute Performance percentages in classification groups and report totals. |
+| Security charts | [Security chart currency](../patches/security-chart-currency.md#screenshots) | The chart currency menu and the same Amazon quote in EUR and USD. |
 
 For a future update, capture the same security before and after a period change
 to illustrate [the panel refresh](../patches/security-performance-info-period.md).

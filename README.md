@@ -10,6 +10,7 @@ on official Portfolio Performance **0.90.0**.
 
 - Review a security’s performance and the trades that started in the same reporting period.
 - See how far a security’s quote has moved since your latest purchase.
+- Compare security prices in a common currency and see the original quote in the chart tooltip.
 - Choose how many decimal places monetary reports display and restore a dashboard widget’s default title.
 
 ## Download
@@ -35,7 +36,7 @@ records the most recent functional change to each patch.
 | [Reset dashboard widget label](distribution/patches/widget-reset-label.md) | New feature | In a **dashboard widget’s menu**, preview its localized default, including selected data series, and restore it with **Reset label**. The action is disabled when the current title already matches. | [r8](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r8) | [r11](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r11) |
 | [Taxonomy grouping level](distribution/patches/taxonomy-grouping-level.md) | Enhancement | Choose how much classification detail to show in **Statement of Assets** and **Performance → Trades**. Each report remembers your choice for each taxonomy. | [r13](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r13) | [r13](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r13) |
 | [Percentage totals in Statement of Assets](distribution/patches/statement-of-assets-percentage-totals.md) | Enhancement | See **Capital Gains %** and **Absolute Performance %** for each classification group and for the entire Statement of Assets. | [r13](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r13) | [r13](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r13) |
-| [Security chart currency](distribution/patches/security-chart-currency.md) | Enhancement | Choose the currency of the security quote chart independently of the reporting currency, including multi-security comparisons. | [r14](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r14) | [r14](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r14) |
+| [Security chart currency](distribution/patches/security-chart-currency.md) | Enhancement | Choose the chart currency, compare securities in a common currency, and see the original quote in the tooltip. | [r14](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r14) | [r14](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r14) |
 
 ## Screenshots
 
@@ -50,6 +51,10 @@ records the most recent functional change to each patch.
 ![Formatting settings showing zero decimal places for monetary values](distribution/screenshots/money-display-settings.png)
 
 *[Money display precision](distribution/patches/money-display-precision.md) lets you choose how many decimals monetary reports show, so you can scan amounts in whole currency units while keeping cents in your portfolio.*
+
+![Amazon chart in EUR with a tooltip showing the original USD quote under the converted quote](distribution/screenshots/chart-currency-quote.png)
+
+*[Security chart currency](distribution/patches/security-chart-currency.md) shows the original quote alongside the converted quote.*
 
 See the [screenshot gallery](distribution/screenshots/README.md) for more examples.
 
@@ -81,6 +86,11 @@ See [manual GitHub Actions builds](distribution/CI-BUILDS.md) for build artifact
 and qualification scope.
 
 STANDARD covers full automated tests and a portable Windows x64 ZIP; interactive GUI and installer qualification are excluded.
+
+The r14 release uses the verified STANDARD Maven build and adds local Windows
+installer and Linux archive packaging. The maintainer verified the Windows ZIP
+interactively. The Windows Sandbox was skipped, and Linux was inspected
+statically. See the [r14 release notes](https://github.com/kibkib/portfolio/releases/tag/kibkib-v0.90.0-r14).
 
 ## Project and license
 

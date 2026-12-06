@@ -28,7 +28,9 @@ Add verified author names and original PR links when importing external patches.
 ### Enhancement
 
 - **Security chart currency**. Choose the currency of the historical quote
-  chart and compare securities in a common currency.
+  chart independently of the reporting currency and compare securities in a
+  common currency. The tooltip shows the converted quote and its original
+  currency amount together.
 
 ## kibkib-v0.90.0-r13
 
