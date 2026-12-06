@@ -193,6 +193,11 @@ public class ChartToolsManager
         return new Pair<>(tool, action);
     }
 
+    public void resetActiveTool()
+    {
+        currentTool = activeTool.createTool(chart, color);
+    }
+
     private void updateButtonImages(ChartTools activeTool)
     {
         buttons.forEach(p -> p.getRight().setImageDescriptor(

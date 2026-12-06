@@ -1403,6 +1403,14 @@ public class Messages extends NLS
     public static String RebalanceInexactTooltip;
     public static String RebalancingChartActualVsTarget;
     public static String SearchSecurityWizardPageSymbolAlreadyExistsInfo;
+    public static String SecuritiesChart_ChangeInCurrency;
+    public static String SecuritiesChart_ChartCurrency;
+    public static String SecuritiesChart_MissingRate;
+    public static String SecuritiesChart_PercentagePoints;
+    public static String SecuritiesChart_Points;
+    public static String SecuritiesChart_QuoteInCurrency;
+    public static String SecuritiesChart_QuoteInOriginalCurrency;
+    public static String SecuritiesChart_SecurityCurrency;
     public static String SecuritiesChart_MaxSecuritiesReachedForBenchmarkHint;
     public static String SecuritiesChart_NoDataMessage_NoHoldings;
     public static String SecuritiesChart_NoDataMessage_NoPrices;

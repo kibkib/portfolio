@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.ToDoubleFunction;
 
 import com.google.common.primitives.Doubles;
 
@@ -16,14 +17,21 @@ import name.abuchen.portfolio.ui.views.SecuritiesChart.ChartInterval;
 public class SimpleMovingAverage
 {
     private int rangeSMA;
-    private Security security;
+    private final List<SecurityPrice> prices;
+    private final ToDoubleFunction<SecurityPrice> quote;
     private ChartInterval interval;
     private ChartLineSeriesAxes result;
 
     public SimpleMovingAverage(int rangeSMA, Security security, ChartInterval interval)
     {
+        this(rangeSMA, security == null ? List.of() : security.getPricesIncludingLatest(), interval, null);
+    }
+
+    SimpleMovingAverage(int rangeSMA, List<SecurityPrice> prices, ChartInterval interval, ToDoubleFunction<SecurityPrice> quote)
+    {
         this.rangeSMA = rangeSMA;
-        this.security = security;
+        this.prices = prices;
+        this.quote = quote;
         this.interval = Objects.requireNonNull(interval);
 
         this.result = new ChartLineSeriesAxes();
@@ -49,10 +57,6 @@ public class SimpleMovingAverage
      */
     private void calculateSMAInternal()
     {
-        if (security == null)
-            return;
-
-        List<SecurityPrice> prices = security.getPricesIncludingLatest();
         if (prices == null || prices.size() < rangeSMA)
             return;
 
@@ -80,7 +84,8 @@ public class SimpleMovingAverage
                 break;
 
             List<SecurityPrice> filteredPrices = prices.subList(index - rangeSMA + 1, index + 1);
-            Double sma = calculateSma(filteredPrices);
+            double sma = quote == null ? calculateSma(filteredPrices)
+                            : filteredPrices.stream().mapToDouble(quote).average().orElseThrow();
 
             valuesSMA.add(sma);
             datesSMA.add(date);

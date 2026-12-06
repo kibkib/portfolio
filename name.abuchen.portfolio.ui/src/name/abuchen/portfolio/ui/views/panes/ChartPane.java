@@ -3,6 +3,7 @@ package name.abuchen.portfolio.ui.views.panes;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
 
+import org.eclipse.e4.core.di.annotations.Optional;
 import org.eclipse.jface.action.ToolBarManager;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.StackLayout;
@@ -26,6 +27,7 @@ public class ChartPane implements InformationPanePage
     @Inject
     private AbstractFinanceView view;
 
+    private Client filteredClient;
     private SecurityPriceChartPane securityChartPane;
     private AccountBalancePane accountBalancePane;
 
@@ -50,6 +52,7 @@ public class ChartPane implements InformationPanePage
 
         securityChartPane = view.make(SecurityPriceChartPane.class);
         securityChartControl = securityChartPane.createViewControl(stack);
+        securityChartPane.setFilteredClient(filteredClient);
 
         accountBalancePane = view.make(AccountBalancePane.class);
         accountBalanceControl = accountBalancePane.createViewControl(stack);
@@ -58,6 +61,15 @@ public class ChartPane implements InformationPanePage
         stack.layout();
 
         return stack;
+    }
+
+    @Inject
+    @Optional
+    void setFilteredClient(@Named(UIConstants.Context.FILTERED_CLIENT) Client filteredClient)
+    {
+        this.filteredClient = filteredClient;
+        if (securityChartPane != null)
+            securityChartPane.setFilteredClient(filteredClient);
     }
 
     @Override
@@ -73,11 +85,13 @@ public class ChartPane implements InformationPanePage
 
         if (security != null || input instanceof SecuritySelection)
         {
+            securityChartPane.setSecurityVisible(true);
             securityChartPane.setInput(input);
             layout.topControl = securityChartControl;
         }
         else
         {
+            securityChartPane.setSecurityVisible(false);
             accountBalancePane.setInput(input);
             layout.topControl = accountBalanceControl;
         }

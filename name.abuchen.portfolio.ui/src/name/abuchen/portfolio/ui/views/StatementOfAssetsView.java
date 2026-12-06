@@ -3,14 +3,11 @@ package name.abuchen.portfolio.ui.views;
 import java.beans.PropertyChangeListener;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.function.Function;
 
 import jakarta.inject.Inject;
 
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.jface.action.Action;
-import org.eclipse.jface.action.MenuManager;
-import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.action.ToolBarManager;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;
@@ -19,7 +16,6 @@ import org.eclipse.swt.widgets.Control;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
-import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
@@ -27,6 +23,7 @@ import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.selection.SecuritySelection;
 import name.abuchen.portfolio.ui.util.ClientFilterDropDown;
+import name.abuchen.portfolio.ui.util.CurrencyMenu;
 import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.TableViewerCSVExporter;
@@ -38,7 +35,6 @@ import name.abuchen.portfolio.ui.views.panes.InformationPanePage;
 import name.abuchen.portfolio.ui.views.panes.SecurityEventsPane;
 import name.abuchen.portfolio.ui.views.panes.TradesPane;
 import name.abuchen.portfolio.ui.views.panes.TransactionsPane;
-import name.abuchen.portfolio.util.Pair;
 
 public class StatementOfAssetsView extends AbstractFinanceView
 {
@@ -82,34 +78,11 @@ public class StatementOfAssetsView extends AbstractFinanceView
     {
         DropDown dropDown = new DropDown(getClient().getBaseCurrency());
 
-        Function<CurrencyUnit, Action> asAction = unit -> {
-            Action action = new SimpleAction(unit.getLabel(), a -> {
-                dropDown.setLabel(unit.getCurrencyCode());
-                getClient().setBaseCurrency(unit.getCurrencyCode());
-            });
-            action.setChecked(getClient().getBaseCurrency().equals(unit.getCurrencyCode()));
-            return action;
-        };
-
-        dropDown.setMenuListener(manager -> {
-
-            // put list of favorite units on top
-            getClient().getUsedCurrencies().forEach(unit -> manager.add(asAction.apply(unit)));
-
-            // add a separator marker
-            manager.add(new Separator());
-
-            // then all available units
-            List<Pair<String, List<CurrencyUnit>>> available = CurrencyUnit.getAvailableCurrencyUnitsGrouped();
-
-            for (Pair<String, List<CurrencyUnit>> pair : available)
-            {
-                MenuManager submenu = new MenuManager(pair.getLeft());
-                manager.add(submenu);
-
-                pair.getRight().forEach(unit -> submenu.add(asAction.apply(unit)));
-            }
-        });
+        dropDown.setMenuListener(manager -> CurrencyMenu.addCurrencies(manager, getClient(),
+                        getClient().getBaseCurrency(), unit -> {
+                            dropDown.setLabel(unit.getCurrencyCode());
+                            getClient().setBaseCurrency(unit.getCurrencyCode());
+                        }));
 
         toolBar.add(dropDown);
         currencyChangeListener = e -> dropDown.setLabel(e.getNewValue().toString());

@@ -1,11 +1,16 @@
 package name.abuchen.portfolio.ui.views.securitychart;
 
+import java.text.DecimalFormat;
+import java.text.MessageFormat;
+
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swtchart.IAxis;
 import org.eclipse.swtchart.IAxis.Position;
 import org.eclipse.swtchart.LineStyle;
 import org.eclipse.swtchart.Range;
 
+import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.chart.ChartUtil;
 import name.abuchen.portfolio.ui.util.chart.TimelineChart;
 import name.abuchen.portfolio.ui.util.format.AxisTickPercentNumberFormat;
@@ -70,6 +75,16 @@ public class PriceTimelineChart extends TimelineChart
         {
             setRedraw(true);
         }
+    }
+
+    @Override
+    protected String formatMeasurementDifference(double difference)
+    {
+        if (getToolTip().getDefaultValueFormat() instanceof DecimalFormat format && format.getMultiplier() == 100)
+            return MessageFormat.format(Messages.SecuritiesChart_PercentagePoints,
+                            Values.PercentPlain.format(difference * 100));
+
+        return super.formatMeasurementDifference(difference);
     }
 
     public void setFirstQuote(Double firstQuote)
