@@ -23,6 +23,13 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.90.0-r14
+
+### Enhancement
+
+- **Security chart currency**. Choose the currency of the historical quote
+  chart and compare securities in a common currency.
+
 ## kibkib-v0.90.0-r13
 
 ### Enhancement
