@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.function.ToDoubleFunction;
 
 import com.google.common.primitives.Doubles;
 
@@ -21,13 +22,13 @@ public class BollingerBands
     public static final int MIN_AVERAGE_PRICES_PER_WEEK = 2;
     private int BollingerBandsDays;
     private double BollingerBandsFactor;
-    private Security security;
+    private final List<SecurityPrice> prices;
+    private final ToDoubleFunction<SecurityPrice> quote;
     private ChartInterval interval;
     private ChartLineSeriesAxes BollingerBandsLowerBand;
     private ChartLineSeriesAxes BollingerBandsMiddleBand;
     private ChartLineSeriesAxes BollingerBandsUpperBand;
     private int calculatedMinimumDays;
-    private List<SecurityPrice> prices;
     private List<LocalDate> datesBollingerBands;
     private List<Double> valuesBollingerBandsLowerBands;
     private List<Double> valuesBollingerBandsMiddleBands;
@@ -36,9 +37,16 @@ public class BollingerBands
     public BollingerBands(int BollingerBandsDays, double BollingerBandsFactor, Security security,
                     ChartInterval interval)
     {
+        this(BollingerBandsDays, BollingerBandsFactor, security == null ? List.of() : security.getPricesIncludingLatest(), interval, null);
+    }
+
+    BollingerBands(int BollingerBandsDays, double BollingerBandsFactor, List<SecurityPrice> prices,
+                    ChartInterval interval, ToDoubleFunction<SecurityPrice> quote)
+    {
         this.BollingerBandsDays = BollingerBandsDays;
         this.BollingerBandsFactor = BollingerBandsFactor;
-        this.security = security;
+        this.prices = prices;
+        this.quote = quote;
         this.interval = interval;
         this.BollingerBandsLowerBand = new ChartLineSeriesAxes();
         this.BollingerBandsMiddleBand = new ChartLineSeriesAxes();
@@ -72,6 +80,11 @@ public class BollingerBands
         return this.BollingerBandsUpperBand;
     }
 
+    private double quoteValue(SecurityPrice price)
+    {
+        return quote == null ? price.getValue() / Values.Quote.divider() : quote.applyAsDouble(price);
+    }
+
     /**
      * Calculates the Simple Moving Average for the given range of days from the
      * given startDate on. The method returns an object containing the X and Y
@@ -79,10 +92,6 @@ public class BollingerBands
      */
     private void calculateBollingerBands()
     {
-        if (security == null)
-            return;
-
-        this.prices = security.getPricesIncludingLatest();
         int index;
 
 
@@ -113,12 +122,14 @@ public class BollingerBands
                 continue; // skip this date and try to calculate bollinger bands for next
                           // entry
 
-            double sum = filteredPrices.stream().mapToLong(SecurityPrice::getValue).sum();
-            double QuotePriceAverage = sum / Values.Quote.divider() / filteredPrices.size();
+            double QuotePriceAverage = quote == null ? SimpleMovingAverage.calculateSma(filteredPrices)
+                            : filteredPrices.stream().mapToDouble(quote).average().orElseThrow();
             double tempQuotePriceVariance = 0;
             for (int i = 0; i < filteredPrices.size(); i++)
             {
-                tempQuotePriceVariance += ((filteredPrices.get(i).getValue() / Values.Quote.divider()) - QuotePriceAverage) * ((filteredPrices.get(i).getValue() / Values.Quote.divider()) - QuotePriceAverage);
+                double value = quoteValue(filteredPrices.get(i));
+                double difference = value - QuotePriceAverage;
+                tempQuotePriceVariance += difference * difference;
             }
 
             Double StandardDeviationBollingerBands = Math.sqrt(tempQuotePriceVariance / (filteredPrices.size() - 1)) * BollingerBandsFactor;

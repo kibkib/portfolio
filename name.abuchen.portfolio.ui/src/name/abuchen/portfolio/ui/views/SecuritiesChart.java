@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.ui.views;
 
+import java.math.BigDecimal;
 import java.text.DecimalFormat;
 import java.text.MessageFormat;
 import java.time.LocalDate;
@@ -11,9 +12,15 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.function.ToDoubleFunction;
 import java.util.stream.Collectors;
 
 import org.eclipse.jface.action.Action;
@@ -61,16 +68,18 @@ import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.CurrencyConverter;
+import name.abuchen.portfolio.money.CurrencyUnit;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.money.Values;
-import name.abuchen.portfolio.snapshot.ClientSnapshot;
 import name.abuchen.portfolio.snapshot.filter.ClientSecurityFilter;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyClient;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceSnapshot;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.Colors;
+import name.abuchen.portfolio.ui.util.CurrencyMenu;
 import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.chart.ChartColorWheel;
@@ -78,6 +87,7 @@ import name.abuchen.portfolio.ui.util.chart.ChartLineWidth;
 import name.abuchen.portfolio.ui.util.chart.TimelineChartToolTip;
 import name.abuchen.portfolio.ui.util.chart.TimelineSeriesModel;
 import name.abuchen.portfolio.ui.util.format.AxisTickPercentNumberFormat;
+import name.abuchen.portfolio.ui.views.securitychart.ChartCurrencyConverter;
 import name.abuchen.portfolio.ui.views.securitychart.PriceTimelineChart;
 import name.abuchen.portfolio.ui.views.securitychart.SharesHeldChartSeries;
 import name.abuchen.portfolio.util.FormatHelper;
@@ -191,7 +201,7 @@ public class SecuritiesChart
             return tooltip;
         }
 
-        public ChartIntervalOrMessage getInterval(Client client, CurrencyConverter converter, Security security)
+        public ChartIntervalOrMessage getInterval(Client client, Security security)
         {
             LocalDate now = LocalDate.now();
 
@@ -222,8 +232,12 @@ public class SecuritiesChart
                         return new ChartIntervalOrMessage(Messages.SecuritiesChart_NoDataMessage_NoHoldings);
 
                     Collections.sort(tx, TransactionPair.BY_DATE);
-                    boolean hasHoldings = ClientSnapshot.create(client, converter, LocalDate.now())
-                                    .getPositionsByVehicle().containsKey(security);
+                    boolean hasHoldings = tx.stream().map(TransactionPair::getTransaction)
+                                    .filter(PortfolioTransaction.class::isInstance).map(PortfolioTransaction.class::cast)
+                                    .filter(transaction -> !transaction.getDateTime().toLocalDate().isAfter(now))
+                                    .mapToLong(transaction -> transaction.getType().isPurchase()
+                                                    ? transaction.getShares() : -transaction.getShares())
+                                    .sum() != 0;
 
                     return new ChartIntervalOrMessage(
                                     new ChartInterval(tx.get(0).getTransaction().getDateTime().toLocalDate(),
@@ -391,6 +405,8 @@ public class SecuritiesChart
 
     private static final String PREF_KEY = "security-chart-details"; //$NON-NLS-1$
 
+    private static final String CURRENCY_PREF_KEY = "security-chart-currency"; //$NON-NLS-1$
+
     private static final int MAX_SECURITIES_BENCHMARK = 10;
 
     private DateTimeFormatter dateTimeFormatter = DateTimeFormatter.ofPattern("d LLL"); //$NON-NLS-1$
@@ -398,7 +414,15 @@ public class SecuritiesChart
     private Composite container;
 
     private Client client;
-    private CurrencyConverter converter;
+    private Client filteredClient;
+    private final ExchangeRateProviderFactory factory;
+    private ChartCurrencyConverter chartConverter;
+    private ChartCurrencyConverter nativeOverlayConverter;
+    private String chartCurrency;
+    private boolean securityVisible = true;
+    private final Set<String> conversionWarnings = new LinkedHashSet<>();
+    private final Map<PortfolioTransaction, Quote> investmentQuotes = new HashMap<>();
+    private final Map<AccountTransaction, Money> dividendAmounts = new HashMap<>();
     private Security[] securities = new Security[0];
 
     private PriceTimelineChart chart;
@@ -435,10 +459,10 @@ public class SecuritiesChart
     private String investmentMarkerLabelBuy = PortfolioTransaction.Type.BUY.toString();
     private String investmentMarkerLabelSell = PortfolioTransaction.Type.SELL.toString();
 
-    public SecuritiesChart(Composite parent, Client client, CurrencyConverter converter)
+    public SecuritiesChart(Composite parent, Client client, ExchangeRateProviderFactory factory)
     {
         this.client = client;
-        this.converter = converter;
+        this.factory = factory;
 
         readChartConfig(client);
 
@@ -697,22 +721,107 @@ public class SecuritiesChart
         TimelineChartToolTip toolTip = chart.getToolTip();
 
         int precision = FormatHelper.getCalculatedQuoteDisplayPrecision();
-        DecimalFormat calculatedFormat = new DecimalFormat(Values.CalculatedQuote.pattern());
+        DecimalFormat calculatedFormat = quoteFormat(Values.CalculatedQuote.pattern(),
+                        securities.length == 1 && getQuoteCurrency(securities[0]) != null ? chartCurrency : null);
         calculatedFormat.setMinimumFractionDigits(precision);
         calculatedFormat.setMaximumFractionDigits(precision);
 
         toolTip.overrideValueFormat(seriesLabel, calculatedFormat);
     }
 
+    private static DecimalFormat quoteFormat(String pattern, String currency)
+    {
+        return new DecimalFormat(currency == null ? pattern : pattern + " '" + currency + "'"); //$NON-NLS-1$ //$NON-NLS-2$
+    }
+
+    static boolean showsOriginalQuote(String source, String target)
+    {
+        return source != null && target != null && !source.equals(target);
+    }
+
+    static final class ConvertedQuoteSeries extends TimelineSeriesModel
+    {
+        private final DecimalFormat originalQuoteFormat = new DecimalFormat(Values.Quote.pattern());
+        private final long[] originalQuotes;
+        private final String originalCurrency;
+        private final double[] comparisonQuotes;
+        private final DecimalFormat comparisonQuoteFormat;
+
+        ConvertedQuoteSeries(LocalDate[] dates, double[] plottedValues, long[] originalQuotes, String originalCurrency,
+                        double[] comparisonQuotes, String chartCurrency)
+        {
+            super(dates, plottedValues);
+            this.originalQuotes = originalQuotes;
+            this.originalCurrency = originalCurrency;
+            this.comparisonQuotes = comparisonQuotes;
+            this.comparisonQuoteFormat = comparisonQuotes == null ? null : quoteFormat(Values.Quote.pattern(), chartCurrency);
+        }
+
+        @Override
+        public List<TooltipDetail> getTooltipDetails(int pointIndex)
+        {
+            BigDecimal amount = BigDecimal.valueOf(originalQuotes[pointIndex], Values.Quote.precision());
+            var original = new TooltipDetail(Messages.SecuritiesChart_QuoteInOriginalCurrency,
+                            originalCurrency + " " + originalQuoteFormat.format(amount)); //$NON-NLS-1$
+            if (comparisonQuotes == null)
+                return List.of(original);
+
+            // Comparison values are percentages. Show the absolute quote and
+            // the source observation date alongside the matching original quote.
+            String converted = comparisonQuoteFormat.format(comparisonQuotes[pointIndex]);
+            String datedQuote = MessageFormat.format(Messages.TooltipQuoteAtDate, converted,
+                            Values.Date.format(getXDateSeries()[pointIndex]));
+            return List.of(new TooltipDetail(Messages.ColumnQuote, datedQuote), original);
+        }
+    }
+
+    private static String getQuoteCurrency(Security security)
+    {
+        return security.isExchangeRate() ? security.getTargetCurrencyCode() : security.getCurrencyCode();
+    }
+
+    private void warn(String label, ChartCurrencyConverter.MissingRate e)
+    {
+        String reason = MessageFormat.format(Messages.SecuritiesChart_MissingRate, e.getSource(), e.getTarget());
+        conversionWarnings.add(MessageFormat.format(Messages.LabelWithQualifier, label, reason));
+    }
+
+    private void withAvailableRate(String label, Runnable draw)
+    {
+        try
+        {
+            draw.run();
+        }
+        catch (ChartCurrencyConverter.MissingRate e)
+        {
+            warn(label, e);
+        }
+    }
+
+    private CurrencyConverter purchaseCurrency(Security security)
+    {
+        if (chartConverter != null)
+            return chartConverter;
+
+        if (nativeOverlayConverter == null)
+            nativeOverlayConverter = new ChartCurrencyConverter(factory, security.getCurrencyCode());
+        return nativeOverlayConverter;
+    }
+
+    private Quote getInvestmentQuote(PortfolioTransaction transaction)
+    {
+        return investmentQuotes.get(transaction);
+    }
+
     private List<String> investmentTooltipLines(PortfolioTransaction t)
     {
-        return List.of( //
-                        MessageFormat.format(Messages.LabelToolTipTransactionSummary, t.getType().toString(),
-                                        dateTimeFormatter.format(t.getDateTime().toLocalDate()),
-                                        t.getMonetaryAmount().toString()), //
-                        MessageFormat.format(Messages.LabelToolTipInvestmentDetails, Values.Share.format(t.getShares()),
-                                        Values.CalculatedQuote.format(t.getGrossPricePerShare(
-                                                        converter.with(t.getSecurity().getCurrencyCode())))));
+        String summary = MessageFormat.format(Messages.LabelToolTipTransactionSummary, t.getType().toString(),
+                        dateTimeFormatter.format(t.getDateTime().toLocalDate()), t.getMonetaryAmount().toString());
+        Quote quote = getInvestmentQuote(t);
+        if (quote == null)
+            return List.of(summary);
+        return List.of(summary, MessageFormat.format(Messages.LabelToolTipInvestmentDetails,
+                        Values.Share.format(t.getShares()), Values.CalculatedQuote.format(quote)));
     }
 
     private List<String> dividendTooltipLines(AccountTransaction t)
@@ -722,6 +831,14 @@ public class SecuritiesChart
         var lines = new ArrayList<String>();
         lines.add(MessageFormat.format(Messages.LabelToolTipTransactionSummary, t.getType().toString(),
                         dateTimeFormatter.format(t.getDateTime().toLocalDate()), amount));
+
+        if (chartConverter != null)
+        {
+            Money gross = dividendAmounts.get(t);
+            if (gross != null)
+                lines.add(getDividendLabel(t));
+            return lines;
+        }
 
         if (t.getShares() == 0L)
         {
@@ -761,10 +878,17 @@ public class SecuritiesChart
     private void configureSeriesPainter(ILineSeries<Integer> series, LocalDate[] dates, double[] values, Color color,
                     int lineWidth, LineStyle lineStyle, boolean enableArea, boolean visibleInLegend)
     {
+        configureSeriesPainter(series, new TimelineSeriesModel(dates, values), color, lineWidth, lineStyle, enableArea,
+                        visibleInLegend);
+    }
+
+    private void configureSeriesPainter(ILineSeries<Integer> series, TimelineSeriesModel model, Color color,
+                    int lineWidth, LineStyle lineStyle, boolean enableArea, boolean visibleInLegend)
+    {
         if (lineWidth != 0)
             series.setLineWidth(lineWidth);
 
-        series.setDataModel(new TimelineSeriesModel(dates, values));
+        series.setDataModel(model);
 
         series.setLineStyle(lineStyle);
         series.enableArea(enableArea);
@@ -830,8 +954,51 @@ public class SecuritiesChart
         toolBar.add(new DropDown(Messages.MenuConfigureChart, Images.CONFIG, SWT.NONE, this::chartConfigAboutToShow));
     }
 
+    public void setSecurityVisible(boolean visible)
+    {
+        this.securityVisible = visible;
+    }
+
+    static String getPreferredCurrency(Client client)
+    {
+        String currency = ReadOnlyClient.unwrap(client).getProperty(CURRENCY_PREF_KEY);
+        return CurrencyUnit.getInstance(currency) == null ? null : currency;
+    }
+
+    static boolean savePreferredCurrency(Client client, String currency)
+    {
+        Client preferences = ReadOnlyClient.unwrap(client);
+        if (Objects.equals(currency, preferences.getProperty(CURRENCY_PREF_KEY)))
+            return false;
+        if (currency == null)
+            preferences.removeProperty(CURRENCY_PREF_KEY);
+        else
+            preferences.setProperty(CURRENCY_PREF_KEY, currency);
+        return true;
+    }
+
+    private void selectChartCurrency(String currency)
+    {
+        if (savePreferredCurrency(client, currency))
+            updateChart();
+    }
+
     private void chartConfigAboutToShow(IMenuManager manager)
     {
+        if (securityVisible)
+        {
+            var currency = getPreferredCurrency(client);
+            var menu = new MenuManager(Messages.SecuritiesChart_ChartCurrency);
+            var own = new SimpleAction(Messages.SecuritiesChart_SecurityCurrency, IAction.AS_CHECK_BOX,
+                            action -> selectChartCurrency(null));
+            own.setChecked(currency == null);
+            menu.add(own);
+            menu.add(new Separator());
+            CurrencyMenu.addCurrencies(menu, ReadOnlyClient.unwrap(client), currency,
+                            unit -> selectChartCurrency(unit.getCurrencyCode()));
+            manager.add(menu);
+        }
+
         MenuManager subMenuChartScaling = new MenuManager(Messages.LabelChartDetailChartScaling, null);
         MenuManager subMenuChartDevelopment = new MenuManager(Messages.LabelChartDetailChartDevelopment, null);
         MenuManager subMenuChartMarker = new MenuManager(Messages.LabelChartDetailMarker, null);
@@ -956,15 +1123,11 @@ public class SecuritiesChart
         return action;
     }
 
-    public void updateChart(Client client, Security[] securities)
+    public void updateChart(Client client, Client filteredClient, Security[] securities)
     {
         this.client = client;
+        this.filteredClient = filteredClient;
         this.securities = securities;
-
-        // update the tooltip format: for single security we show quotes, for
-        // multiple securities we show percentages
-        chart.getToolTip().setDefaultValueFormat(securities.length <= 1 ? new DecimalFormat(Values.Quote.pattern())
-                        : new DecimalFormat(Values.Percent2.pattern()));
 
         updateChart();
     }
@@ -985,9 +1148,17 @@ public class SecuritiesChart
         chart.clearNonTradingDayMarker();
         customPaintListeners.clear();
         customTooltipEvents.clear();
-        chart.resetAxes();
         chart.setFirstQuote(null);
+        chart.resetAxes();
+        conversionWarnings.clear();
+        investmentQuotes.clear();
+        dividendAmounts.clear();
         messagePainter.setMessage(null);
+    }
+
+    static double relativeChange(double value, double reference)
+    {
+        return value / reference - 1;
     }
 
     private String getTitleText()
@@ -1001,6 +1172,10 @@ public class SecuritiesChart
     private void updateChart()
     {
         boolean isSingleSecurityMode = securities.length == 1;
+        String previousCurrency = chartCurrency;
+        chartCurrency = getPreferredCurrency(client);
+        chartConverter = chartCurrency == null ? null : new ChartCurrencyConverter(factory, chartCurrency);
+        nativeOverlayConverter = null;
 
         EnumSet<ChartDetails> chartConfigPainting = chartConfig;
         if (!isSingleSecurityMode)
@@ -1016,7 +1191,32 @@ public class SecuritiesChart
 
             clearChart();
 
+            String sourceCurrency = isSingleSecurityMode ? getQuoteCurrency(securities[0]) : null;
+            boolean showingPoints = isSingleSecurityMode && sourceCurrency == null && chartConverter != null;
+            String valueCurrency = showingPoints || !isSingleSecurityMode ? null : chartCurrency;
+            var oldFormat = chart.getToolTip().getDefaultValueFormat();
+            var valueFormat = isSingleSecurityMode || securities.length == 0
+                            ? quoteFormat(Values.Quote.pattern(), valueCurrency)
+                            : new DecimalFormat(Values.Percent2.pattern());
+            chart.getToolTip().setDefaultValueFormat(valueFormat);
+            chart.getToolTip().showToolTipOnlyForDatesInDataSeries(
+                            isSingleSecurityMode ? Messages.ColumnQuote : null);
+            if (!oldFormat.equals(valueFormat) || !Objects.equals(previousCurrency, chartCurrency))
+                chart.getChartToolsManager().resetActiveTool();
+
             chart.getTitle().setText(getTitleText());
+            chart.getTitle().setVisible(chartConverter != null);
+            if (showingPoints)
+                chart.getTitle().setText(getTitleText() + " — " + Messages.SecuritiesChart_Points); //$NON-NLS-1$
+            else if (chartConverter != null)
+                chart.getTitle().setText(MessageFormat.format(Messages.LabelWithQualifier, getTitleText(),
+                                isSingleSecurityMode ? chartCurrency
+                                                : MessageFormat.format(Messages.SecuritiesChart_ChangeInCurrency, chartCurrency)));
+
+            var priceAxis = chart.getAxisSet().getYAxis(0);
+            priceAxis.getTitle().setVisible(valueCurrency != null);
+            if (valueCurrency != null)
+                priceAxis.getTitle().setText(MessageFormat.format(Messages.SecuritiesChart_QuoteInCurrency, valueCurrency));
 
             if (securities.length == 0)
             {
@@ -1039,6 +1239,13 @@ public class SecuritiesChart
 
             for (Security security : securities)
             {
+                String quoteCurrency = getQuoteCurrency(security);
+                if (!isSingleSecurityMode && chartConverter != null && quoteCurrency == null)
+                {
+                    conversionWarnings.add(MessageFormat.format(Messages.LabelWithQualifier, security.getName(),
+                                    Messages.SecuritiesChart_Points));
+                    continue;
+                }
 
                 List<SecurityPrice> prices = security.getPricesIncludingLatest();
                 if (isSingleSecurityMode && prices.isEmpty())
@@ -1047,7 +1254,7 @@ public class SecuritiesChart
                     return;
                 }
 
-                ChartIntervalOrMessage chartIntervalOrMessage = intervalOption.getInterval(client, converter, security);
+                ChartIntervalOrMessage chartIntervalOrMessage = intervalOption.getInterval(client, security);
                 if (chartIntervalOrMessage.getMessage() != null)
                 {
                     if (isSingleSecurityMode)
@@ -1078,9 +1285,38 @@ public class SecuritiesChart
                 double[] valuesRelative = new double[range.size];
                 double[] valuesRelativePositive = new double[range.size];
                 double[] valuesRelativeNegative = new double[range.size];
-                double[] valuesZeroLine = new double[range.size];
-                Double firstQuote = null;
-                Double referenceQuote = (prices.get(range.start).getValue() / Values.Quote.divider());
+                double firstQuote;
+                ToDoubleFunction<SecurityPrice> converted = null;
+                if (showsOriginalQuote(quoteCurrency, chartCurrency))
+                {
+                    Map<LocalDate, Double> convertedQuotes = new HashMap<>();
+                    converted = point -> convertedQuotes.computeIfAbsent(point.getDate(),
+                                    date -> chartConverter.convertQuote(date, quoteCurrency, point.getValue()));
+                }
+                final ToDoubleFunction<SecurityPrice> indicatorQuote = converted;
+                ToDoubleFunction<SecurityPrice> quote = converted == null
+                                ? p -> p.getValue() / Values.Quote.divider() : converted;
+
+                long[] originalQuotes = converted == null ? null : new long[range.size];
+                try
+                {
+                    for (int i = 0; i < range.size; i++)
+                    {
+                        SecurityPrice point = prices.get(range.start + i);
+                        dates[i] = point.getDate();
+                        values[i] = quote.applyAsDouble(point);
+                        if (originalQuotes != null)
+                            originalQuotes[i] = point.getValue();
+                    }
+                }
+                catch (ChartCurrencyConverter.MissingRate e)
+                {
+                    warn(security.getName(), e);
+                    continue;
+                }
+                double referenceQuote = values[0];
+                if (!isSingleSecurityMode && referenceQuote == 0)
+                    continue;
 
                 // Disable SWT antialias for more than 1000 records due to SWT
                 // performance issue in Drawing
@@ -1098,12 +1334,19 @@ public class SecuritiesChart
 
                 if (costMethod != null)
                 {
-                    Optional<Double> purchasePrice = getLatestPurchasePrice(security, costMethod);
-                    if (purchasePrice.isPresent())
-                        firstQuote = purchasePrice.get();
-                    else
+                    Optional<Double> purchasePrice;
+                    try
                     {
-                        firstQuote = referenceQuote;
+                        purchasePrice = getLatestPurchasePrice(security, costMethod);
+                    }
+                    catch (ChartCurrencyConverter.MissingRate e)
+                    {
+                        warn(costMethod.getLabel(), e);
+                        purchasePrice = Optional.empty();
+                    }
+                    firstQuote = purchasePrice.orElse(referenceQuote);
+                    if (purchasePrice.isEmpty())
+                    {
                         showAreaRelativeToFirstQuote = false;
                     }
                 }
@@ -1112,18 +1355,23 @@ public class SecuritiesChart
                     firstQuote = referenceQuote;
                 }
 
-                addChartMarkerBackground(chartInterval, range, security, chartConfigPainting);
+                if (isSingleSecurityMode)
+                {
+                    var config = chartConfigPainting;
+                    withAvailableRate(Messages.LabelChartDetailIndicator,
+                                    () -> addChartMarkerBackground(chartInterval, prices, config, indicatorQuote));
+                    if (showMarkings && config.contains(ChartDetails.SHOW_LIMITS))
+                        addLimitLines(range, security, dates);
+                }
 
+                double[] comparisonQuotes = !isSingleSecurityMode && originalQuotes != null ? values.clone() : null;
                 for (int ii = 0; ii < range.size; ii++)
                 {
-                    SecurityPrice p = prices.get(ii + range.start);
-                    dates[ii] = p.getDate();
-                    values[ii] = isSingleSecurityMode ? p.getValue() / Values.Quote.divider()
-                                    : ((p.getValue() / Values.Quote.divider() / referenceQuote) - 1);
+                    if (!isSingleSecurityMode)
+                        values[ii] = relativeChange(values[ii], referenceQuote);
                     if (showAreaRelativeToFirstQuote)
                     {
-                        valuesRelative[ii] = (p.getValue() / Values.Quote.divider()) - firstQuote;
-                        valuesZeroLine[ii] = 0;
+                        valuesRelative[ii] = values[ii] - firstQuote;
                         if (valuesRelative[ii] >= 0)
                         {
                             valuesRelativePositive[ii] = valuesRelative[ii];
@@ -1158,21 +1406,33 @@ public class SecuritiesChart
                                     1, LineStyle.SOLID, true, false);
                 }
 
-                String seriesIdent = !isSingleSecurityMode ? security.getName() : Messages.ColumnQuote; // $NON-NLS-1$
+                String seriesIdent = isSingleSecurityMode ? Messages.ColumnQuote : security.getUUID();
                 @SuppressWarnings("unchecked")
                 ILineSeries<Integer> lineSeries = (ILineSeries<Integer>) chart.getSeriesSet()
                                 .createSeries(SeriesType.LINE, seriesIdent);
+                if (!isSingleSecurityMode)
+                {
+                    String label = security.getName();
+                    if (quoteCurrency != null
+                                    && Arrays.stream(securities).filter(s -> Objects.equals(s.getName(), security.getName()))
+                                                    .count() > 1)
+                        label = MessageFormat.format(Messages.LabelWithQualifier, label, quoteCurrency);
+                    lineSeries.setDescription(label);
+                }
                 lineSeries.setSymbolType(PlotSymbolType.NONE);
                 Color color = isSingleSecurityMode ? colorQuote : new Color(colorWheel.getRGB(security));
                 boolean enableArea = !showAreaRelativeToFirstQuote && isSingleSecurityMode;
-                configureSeriesPainter(lineSeries, dates, values, color, ChartLineWidth.get(), LineStyle.SOLID,
+                TimelineSeriesModel priceModel = originalQuotes == null ? new TimelineSeriesModel(dates, values)
+                                : new ConvertedQuoteSeries(dates, values, originalQuotes, quoteCurrency,
+                                                comparisonQuotes, chartCurrency);
+                configureSeriesPainter(lineSeries, priceModel, color, ChartLineWidth.get(), LineStyle.SOLID,
                                 enableArea, !isSingleSecurityMode);
 
-                chart.setFirstQuote(firstQuote);
+                chart.setFirstQuote(isSingleSecurityMode && firstQuote != 0 ? firstQuote : null);
                 chart.adjustRange();
 
-                addChartMarkerForeground(chartInterval, security, chartConfigPainting);
-
+                addChartMarkerForeground(chartInterval, security, chartConfigPainting,
+                                prices.subList(range.start, range.start + range.size), quote);
                 chart.adjustRange();
 
                 IAxis yAxis1st = chart.getAxisSet().getYAxis(0);
@@ -1185,7 +1445,7 @@ public class SecuritiesChart
                 yAxis1st.getTick().setVisible(true);
                 // hide percentage axis in logarithmic mode
                 yAxis3rd.getTick().setVisible(chartConfigPainting.contains(ChartDetails.SHOW_PERCENTAGE_AXIS)
-                                && !chartConfigPainting.contains(ChartDetails.SCALING_LOG));
+                                && !chartConfigPainting.contains(ChartDetails.SCALING_LOG) && firstQuote != 0);
 
                 // ensure that at least one set of horizontal lines is shown
                 if (!chartConfigPainting.contains(ChartDetails.SHOW_MAIN_HORIZONTAL_LINES)
@@ -1223,100 +1483,114 @@ public class SecuritiesChart
         }
         finally
         {
+            if (!conversionWarnings.isEmpty())
+            {
+                String warnings = String.join("\n", conversionWarnings); //$NON-NLS-1$
+                chart.getPlotArea().getControl().setToolTipText(warnings);
+                if (chart.getSeriesSet().getSeries().length == 0)
+                    messagePainter.setMessage(warnings);
+                else
+                {
+                    chart.getTitle().setText(chart.getTitle().getText() + "\n" + warnings); //$NON-NLS-1$
+                    chart.getTitle().setVisible(true);
+                }
+            }
+            else
+                chart.getPlotArea().getControl().setToolTipText(null);
+
             chart.suspendUpdate(false);
             chart.setRedraw(true);
             chart.redraw();
         }
     }
 
-    private void addChartMarkerBackground(ChartInterval chartInterval, ChartRange range, Security security,
-                    EnumSet<ChartDetails> chartConfig)
+    private void addChartMarkerBackground(ChartInterval chartInterval, List<SecurityPrice> prices,
+                    EnumSet<ChartDetails> chartConfig, ToDoubleFunction<SecurityPrice> quote)
     {
         if (chartConfig.contains(ChartDetails.BOLLINGERBANDS))
-            addBollingerBandsMarkerLines(chartInterval, 20, 2, security);
+            addBollingerBandsMarkerLines(chartInterval, 20, 2, prices, quote);
 
         if (chartConfig.contains(ChartDetails.MACD))
-            addMacdMarkerLines(chartInterval, colorMACD, security);
+            addMacdMarkerLines(chartInterval, colorMACD, prices, quote);
 
         if (chartConfig.contains(ChartDetails.SMA_5DAYS))
             addSMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageSMA,
-                            Messages.LabelChartDetailMovingAverage_5days, 5, colorSMA1, security);
+                            Messages.LabelChartDetailMovingAverage_5days, 5, colorSMA1, prices, quote);
 
         if (chartConfig.contains(ChartDetails.SMA_20DAYS))
             addSMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageSMA,
-                            Messages.LabelChartDetailMovingAverage_20days, 20, colorSMA2, security);
+                            Messages.LabelChartDetailMovingAverage_20days, 20, colorSMA2, prices, quote);
 
         if (chartConfig.contains(ChartDetails.SMA_30DAYS))
             addSMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageSMA,
-                            Messages.LabelChartDetailMovingAverage_30days, 30, colorSMA3, security);
+                            Messages.LabelChartDetailMovingAverage_30days, 30, colorSMA3, prices, quote);
 
         if (chartConfig.contains(ChartDetails.SMA_38DAYS))
             addSMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageSMA,
-                            Messages.LabelChartDetailMovingAverage_38days, 38, colorSMA4, security);
+                            Messages.LabelChartDetailMovingAverage_38days, 38, colorSMA4, prices, quote);
 
         if (chartConfig.contains(ChartDetails.SMA_50DAYS))
             addSMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageSMA,
-                            Messages.LabelChartDetailMovingAverage_50days, 50, colorSMA4, security);
+                            Messages.LabelChartDetailMovingAverage_50days, 50, colorSMA4, prices, quote);
 
         if (chartConfig.contains(ChartDetails.SMA_90DAYS))
             addSMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageSMA,
-                            Messages.LabelChartDetailMovingAverage_90days, 90, colorSMA5, security);
+                            Messages.LabelChartDetailMovingAverage_90days, 90, colorSMA5, prices, quote);
 
         if (chartConfig.contains(ChartDetails.SMA_100DAYS))
             addSMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageSMA,
-                            Messages.LabelChartDetailMovingAverage_100days, 100, colorSMA6, security);
+                            Messages.LabelChartDetailMovingAverage_100days, 100, colorSMA6, prices, quote);
 
         if (chartConfig.contains(ChartDetails.SMA_200DAYS))
             addSMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageSMA,
-                            Messages.LabelChartDetailMovingAverage_200days, 200, colorSMA7, security);
+                            Messages.LabelChartDetailMovingAverage_200days, 200, colorSMA7, prices, quote);
 
         if (chartConfig.contains(ChartDetails.EMA_5DAYS))
             addEMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageEMA,
-                            Messages.LabelChartDetailMovingAverage_5days, 5, colorEMA1, security);
+                            Messages.LabelChartDetailMovingAverage_5days, 5, colorEMA1, prices, quote);
 
         if (chartConfig.contains(ChartDetails.EMA_20DAYS))
             addEMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageEMA,
-                            Messages.LabelChartDetailMovingAverage_20days, 20, colorEMA2, security);
+                            Messages.LabelChartDetailMovingAverage_20days, 20, colorEMA2, prices, quote);
 
         if (chartConfig.contains(ChartDetails.EMA_30DAYS))
             addEMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageEMA,
-                            Messages.LabelChartDetailMovingAverage_30days, 30, colorEMA3, security);
+                            Messages.LabelChartDetailMovingAverage_30days, 30, colorEMA3, prices, quote);
 
         if (chartConfig.contains(ChartDetails.EMA_38DAYS))
             addEMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageEMA,
-                            Messages.LabelChartDetailMovingAverage_38days, 38, colorEMA4, security);
+                            Messages.LabelChartDetailMovingAverage_38days, 38, colorEMA4, prices, quote);
 
         if (chartConfig.contains(ChartDetails.EMA_50DAYS))
             addEMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageEMA,
-                            Messages.LabelChartDetailMovingAverage_50days, 50, colorEMA4, security);
+                            Messages.LabelChartDetailMovingAverage_50days, 50, colorEMA4, prices, quote);
 
         if (chartConfig.contains(ChartDetails.EMA_90DAYS))
             addEMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageEMA,
-                            Messages.LabelChartDetailMovingAverage_90days, 90, colorEMA5, security);
+                            Messages.LabelChartDetailMovingAverage_90days, 90, colorEMA5, prices, quote);
 
         if (chartConfig.contains(ChartDetails.EMA_100DAYS))
             addEMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageEMA,
-                            Messages.LabelChartDetailMovingAverage_100days, 100, colorEMA6, security);
+                            Messages.LabelChartDetailMovingAverage_100days, 100, colorEMA6, prices, quote);
 
         if (chartConfig.contains(ChartDetails.EMA_200DAYS))
             addEMAMarkerLines(chartInterval, Messages.LabelChartDetailMovingAverageEMA,
-                            Messages.LabelChartDetailMovingAverage_200days, 200, colorEMA7, security);
-
-        if (this.showMarkings && chartConfig.contains(ChartDetails.SHOW_LIMITS))
-            addLimitLines(range, security);
+                            Messages.LabelChartDetailMovingAverage_200days, 200, colorEMA7, prices, quote);
     }
 
     private void addChartMarkerForeground(ChartInterval chartInterval, Security security,
-                    EnumSet<ChartDetails> chartConfig)
+                    EnumSet<ChartDetails> chartConfig, List<SecurityPrice> prices, ToDoubleFunction<SecurityPrice> quote)
     {
         if (!this.showMarkings)
             return;
 
         if (chartConfig.contains(ChartDetails.FIFOPURCHASE))
-            addPurchasePrice(chartInterval, security, CostMethod.FIFO);
+            withAvailableRate(CostMethod.FIFO.getLabel(),
+                            () -> addPurchasePrice(chartInterval, security, CostMethod.FIFO));
 
         if (chartConfig.contains(ChartDetails.FLOATINGAVGPURCHASE))
-            addPurchasePrice(chartInterval, security, CostMethod.MOVING_AVERAGE);
+            withAvailableRate(CostMethod.MOVING_AVERAGE.getLabel(),
+                            () -> addPurchasePrice(chartInterval, security, CostMethod.MOVING_AVERAGE));
 
         if (chartConfig.contains(ChartDetails.INVESTMENT))
             addInvestmentMarkerLines(chartInterval, security, chartConfig);
@@ -1331,10 +1605,10 @@ public class SecuritiesChart
             addEventMarkerLines(chartInterval, security);
 
         if (chartConfig.contains(ChartDetails.EXTREMES))
-            addExtremesMarkerLines(chartInterval, security, chartConfig);
+            addExtremesMarkerLines(prices, quote, chartConfig);
     }
 
-    private void addLimitLines(ChartRange range, Security security)
+    private void addLimitLines(ChartRange range, Security security, LocalDate[] quoteDates)
     {
         security.getAttributes().getMap().forEach((key, val) -> {
             // null OR not Limit Price --> ignore
@@ -1354,14 +1628,31 @@ public class SecuritiesChart
 
             String lineID = attributeName.get().getName() + " (" + limitAttribute.toString() + ")"; //$NON-NLS-1$ //$NON-NLS-2$
 
-            // horizontal line: only two points required
-            LocalDate[] dates = new LocalDate[2];
-            dates[0] = range.startDate;
-            dates[1] = range.endDate;
-
-            // both points with same y-value
-            double[] values = new double[2];
-            values[0] = values[1] = limitAttribute.getValue() / Values.Quote.divider();
+            String source = getQuoteCurrency(security);
+            LocalDate[] dates;
+            double[] values;
+            if (chartConverter == null || source == null || chartCurrency.equals(source))
+            {
+                dates = new LocalDate[] { range.startDate, range.endDate };
+                double value = limitAttribute.getValue() / Values.Quote.divider();
+                values = new double[] { value, value };
+            }
+            else
+            {
+                dates = quoteDates;
+                try
+                {
+                    values = Arrays.stream(dates)
+                                    .mapToDouble(date -> chartConverter.convertQuote(date, source, limitAttribute.getValue()))
+                                    .toArray();
+                }
+                catch (ChartCurrencyConverter.MissingRate e)
+                {
+                    warn(attributeName.get().getName(), e);
+                    return;
+                }
+                lineID = MessageFormat.format(Messages.LabelWithQualifier, lineID, source);
+            }
 
             @SuppressWarnings("unchecked")
             ILineSeries<Integer> lineSeriesLimit = (ILineSeries<Integer>) chart.getSeriesSet()
@@ -1379,9 +1670,9 @@ public class SecuritiesChart
     }
 
     private void addSMAMarkerLines(ChartInterval chartInterval, String smaSeries, String smaDaysWording, int smaDays,
-                    Color smaColor, Security security)
+                    Color smaColor, List<SecurityPrice> prices, ToDoubleFunction<SecurityPrice> quote)
     {
-        ChartLineSeriesAxes smaLines = new SimpleMovingAverage(smaDays, security, chartInterval).getSMA();
+        ChartLineSeriesAxes smaLines = new SimpleMovingAverage(smaDays, prices, chartInterval, quote).getSMA();
         if (smaLines == null || smaLines.getValues() == null || smaLines.getDates() == null)
             return;
 
@@ -1399,12 +1690,13 @@ public class SecuritiesChart
         lineSeriesSMA.setLineColor(smaColor);
         lineSeriesSMA.setYAxisId(0);
         lineSeriesSMA.setVisibleInLegend(true);
+        setupTooltipDisplayCalculatedQuote(lineID);
     }
 
     private void addEMAMarkerLines(ChartInterval chartInterval, String emaSeries, String emaDaysWording, int emaDays,
-                    Color emaColor, Security security)
+                    Color emaColor, List<SecurityPrice> prices, ToDoubleFunction<SecurityPrice> quote)
     {
-        ChartLineSeriesAxes emaLines = new ExponentialMovingAverage(emaDays, security, chartInterval).getEMA();
+        ChartLineSeriesAxes emaLines = new ExponentialMovingAverage(emaDays, prices, chartInterval, quote).getEMA();
         if (emaLines == null || emaLines.getValues() == null || emaLines.getDates() == null)
             return;
 
@@ -1421,6 +1713,7 @@ public class SecuritiesChart
         lineSeriesEMA.setLineColor(emaColor);
         lineSeriesEMA.setYAxisId(0);
         lineSeriesEMA.setVisibleInLegend(true);
+        setupTooltipDisplayCalculatedQuote(lineID);
     }
 
     private void addInvestmentMarkerLines(ChartInterval chartInterval, Security security,
@@ -1433,7 +1726,7 @@ public class SecuritiesChart
                         .filter(t -> chartInterval.contains(t.getDateTime())) //
                         .sorted(Transaction.BY_DATE).toList();
 
-        addInvestmentMarkers(purchase, investmentMarkerLabelBuy, colorEventPurchase, PlotSymbolType.TRIANGLE, security,
+        addInvestmentMarkers(purchase, investmentMarkerLabelBuy, colorEventPurchase, PlotSymbolType.TRIANGLE,
                         chartConfig);
 
         List<PortfolioTransaction> sales = client.getPortfolios().stream().flatMap(p -> p.getTransactions().stream())
@@ -1444,27 +1737,34 @@ public class SecuritiesChart
                         .sorted(Transaction.BY_DATE).toList();
 
         addInvestmentMarkers(sales, investmentMarkerLabelSell, colorEventSale, PlotSymbolType.INVERTED_TRIANGLE,
-                        security, chartConfig);
+                        chartConfig);
     }
 
     private void addInvestmentMarkers(List<PortfolioTransaction> transactions, String seriesLabel, Color color,
-                    PlotSymbolType symbol, Security security, EnumSet<ChartDetails> chartConfig)
+                    PlotSymbolType symbol, EnumSet<ChartDetails> chartConfig)
     {
         if (transactions.isEmpty())
             return;
 
         customTooltipEvents.addAll(transactions);
+        if (transactions.getFirst().getSecurity().getCurrencyCode() != null)
+        {
+            CurrencyConverter target = purchaseCurrency(transactions.getFirst().getSecurity());
+            for (var transaction : transactions)
+                withAvailableRate(seriesLabel,
+                                () -> investmentQuotes.put(transaction, transaction.getGrossPricePerShare(target)));
+        }
 
         if (chartConfig.contains(ChartDetails.SHOW_MARKER_LINES))
         {
             var showLabels = chartConfig.contains(ChartDetails.SHOW_DATA_DIVESTMENT_INVESTMENT_LABEL);
             transactions.forEach(t -> {
-                if (showLabels)
+                Quote quote = showLabels ? getInvestmentQuote(t) : null;
+                if (quote != null)
                 {
                     String label = Values.Share.format(t.getType().isPurchase() ? t.getShares() : -t.getShares());
-                    double value = t.getGrossPricePerShare(converter.with(t.getSecurity().getCurrencyCode()))
-                                    .getAmount() / Values.Quote.divider();
-                    chart.addMarkerLine(t.getDateTime().toLocalDate(), color, label, value);
+                    chart.addMarkerLine(t.getDateTime().toLocalDate(), color, label,
+                                    quote.getAmount() / Values.Quote.divider());
                 }
                 else
                     chart.addMarkerLine(t.getDateTime().toLocalDate(), color, null);
@@ -1472,13 +1772,13 @@ public class SecuritiesChart
         }
         else
         {
-            LocalDate[] dates = transactions.stream().map(PortfolioTransaction::getDateTime).map(d -> d.toLocalDate())
-                            .toArray(size -> new LocalDate[size]);
+            List<PortfolioTransaction> plotted = transactions.stream().filter(investmentQuotes::containsKey).toList();
+            if (plotted.isEmpty())
+                return;
 
-            double[] values = transactions.stream().mapToDouble(
-                            t -> t.getGrossPricePerShare(converter.with(t.getSecurity().getCurrencyCode())).getAmount()
-                                            / Values.Quote.divider())
-                            .toArray();
+            LocalDate[] dates = plotted.stream().map(t -> t.getDateTime().toLocalDate()).toArray(LocalDate[]::new);
+            double[] values = plotted.stream()
+                            .mapToDouble(t -> getInvestmentQuote(t).getAmount() / Values.Quote.divider()).toArray();
 
             @SuppressWarnings("unchecked")
             ILineSeries<Integer> border = (ILineSeries<Integer>) chart.getSeriesSet().createSeries(SeriesType.LINE,
@@ -1522,7 +1822,7 @@ public class SecuritiesChart
 
                     for (int index = 0; index < dates.length; index++)
                     {
-                        PortfolioTransaction t = transactions.get(index);
+                        PortfolioTransaction t = plotted.get(index);
                         if (t == null)
                             continue;
 
@@ -1567,6 +1867,12 @@ public class SecuritiesChart
             return;
 
         customTooltipEvents.addAll(dividends);
+        if (chartConverter != null)
+        {
+            for (var dividend : dividends)
+                withAvailableRate(Messages.LabelChartDetailMarkerDividends,
+                                () -> dividendAmounts.put(dividend, getDividendGrossValue(dividend, chartConverter)));
+        }
 
         if (chartConfig.contains(ChartDetails.SHOW_MARKER_LINES))
         {
@@ -1638,6 +1944,8 @@ public class SecuritiesChart
                         int y = yAxis.getPixelCoordinate(values[index]);
 
                         String label = getDividendLabel(dividends.get(index));
+                        if (label == null)
+                            continue;
 
                         // Measure the label width and height using GC
                         Point labelSize = event.gc.stringExtent(label);
@@ -1665,8 +1973,31 @@ public class SecuritiesChart
         }
     }
 
+    static Money getDividendGrossValue(AccountTransaction dividend, CurrencyConverter currency)
+    {
+        Money gross = dividend.getGrossValue();
+        if (currency.getTermCurrency().equals(gross.getCurrencyCode()))
+            return gross;
+
+        return dividend.getUnit(Unit.Type.GROSS_VALUE).map(Unit::getForex)
+                        .filter(amount -> currency.getTermCurrency().equals(amount.getCurrencyCode()))
+                        .orElseGet(() -> currency.convert(dividend.getDateTime(), gross));
+    }
+
     private String getDividendLabel(AccountTransaction t)
     {
+        if (chartConverter != null)
+        {
+            Money gross = dividendAmounts.get(t);
+            if (gross == null)
+                return null;
+            if (t.getShares() == 0)
+                return "\u2211 " + gross; //$NON-NLS-1$
+
+            double perShare = gross.getAmount() * Values.Share.divider() / Values.Money.divider() / t.getShares();
+            return quoteFormat(Values.Quote.pattern(), gross.getCurrencyCode()).format(perShare);
+        }
+
         if (t.getShares() == 0L)
         {
             return "\u2211 " + t.getGrossValue().toString(); //$NON-NLS-1$
@@ -1691,34 +2022,25 @@ public class SecuritiesChart
                                         Display.getDefault().getSystemColor(SWT.COLOR_DARK_GRAY), e.getDetails()));
     }
 
-    private void addExtremesMarkerLines(ChartInterval chartInterval, Security security,
+    private void addExtremesMarkerLines(List<SecurityPrice> prices, ToDoubleFunction<SecurityPrice> quote,
                     EnumSet<ChartDetails> chartConfig)
     {
-        Optional<SecurityPrice> max = security.getPricesIncludingLatest().stream() //
-                        .filter(p -> chartInterval.contains(p.getDate())) //
-                        .max(Comparator.comparing(SecurityPrice::getValue));
-
-        Optional<SecurityPrice> min = security.getPricesIncludingLatest().stream() //
-                        .filter(p -> chartInterval.contains(p.getDate())) //
-                        .min(Comparator.comparing(SecurityPrice::getValue));
-
-        max.ifPresent(high -> addExtremeMarker(high, PlotSymbolType.DIAMOND, //
-                        Messages.LabelChartDetailMarkerHigh, colorExtremeMarkerHigh, chartConfig));
-        min.ifPresent(low -> addExtremeMarker(low, PlotSymbolType.DIAMOND, //
-                        Messages.LabelChartDetailMarkerLow, colorExtremeMarkerLow, chartConfig));
+        var order = Comparator.comparingDouble(quote);
+        prices.stream().max(order).ifPresent(high -> addExtremeMarker(high.getDate(), quote.applyAsDouble(high),
+                        PlotSymbolType.DIAMOND, Messages.LabelChartDetailMarkerHigh, colorExtremeMarkerHigh, chartConfig));
+        prices.stream().min(order).ifPresent(low -> addExtremeMarker(low.getDate(), quote.applyAsDouble(low),
+                        PlotSymbolType.DIAMOND, Messages.LabelChartDetailMarkerLow, colorExtremeMarkerLow, chartConfig));
     }
 
-    private void addExtremeMarker(SecurityPrice price, PlotSymbolType plotSymbolType, String seriesLabel, Color color,
-                    EnumSet<ChartDetails> chartConfig)
+    private void addExtremeMarker(LocalDate eventDate, double value, PlotSymbolType plotSymbolType, String seriesLabel,
+                    Color color, EnumSet<ChartDetails> chartConfig)
     {
-        LocalDate eventDate = price.getDate();
-        double value = price.getValue() / Values.Quote.divider();
 
         if (chartConfig.contains(ChartDetails.SHOW_MARKER_LINES))
         {
             if (chartConfig.contains(ChartDetails.SHOW_DATA_EXTREMES_LABEL))
             {
-                String valueFormat = Values.Quote.format(price.getValue());
+                String valueFormat = chart.getToolTip().getDefaultValueFormat().format(value);
                 chart.addMarkerLine(eventDate, color, valueFormat, value);
             }
             else
@@ -1726,7 +2048,7 @@ public class SecuritiesChart
         }
         else
         {
-            String valueFormat = Values.Quote.format(price.getValue());
+            String valueFormat = chart.getToolTip().getDefaultValueFormat().format(value);
             LocalDate zonedDate = eventDate;
 
             @SuppressWarnings("unchecked")
@@ -1771,9 +2093,9 @@ public class SecuritiesChart
     }
 
     private void addBollingerBandsMarkerLines(ChartInterval chartInterval, int bollingerBandsDays,
-                    double bollingerBandsFactor, Security security)
+                    double bollingerBandsFactor, List<SecurityPrice> prices, ToDoubleFunction<SecurityPrice> quote)
     {
-        BollingerBands bands = new BollingerBands(bollingerBandsDays, bollingerBandsFactor, security, chartInterval);
+        BollingerBands bands = new BollingerBands(bollingerBandsDays, bollingerBandsFactor, prices, chartInterval, quote);
 
         ChartLineSeriesAxes lowerBand = bands.getLowerBand();
         if (lowerBand == null || lowerBand.getValues() == null || lowerBand.getDates() == null)
@@ -1825,11 +2147,14 @@ public class SecuritiesChart
         lineSeriesBollingerBandsUpperBand.setLineColor(colorBollingerBands);
         lineSeriesBollingerBandsUpperBand.setYAxisId(0);
         lineSeriesBollingerBandsUpperBand.setVisibleInLegend(false);
+        setupTooltipDisplayCalculatedQuote(Messages.LabelChartDetailIndicatorBollingerBandsLower);
+        setupTooltipDisplayCalculatedQuote(Messages.LabelChartDetailIndicatorBollingerBandsUpper);
     }
 
-    private void addMacdMarkerLines(ChartInterval chartInterval, Color color, Security security)
+    private void addMacdMarkerLines(ChartInterval chartInterval, Color color, List<SecurityPrice> prices,
+                    ToDoubleFunction<SecurityPrice> quote)
     {
-        MovingAverageConvergenceDivergence macd = new MovingAverageConvergenceDivergence(security, chartInterval);
+        MovingAverageConvergenceDivergence macd = new MovingAverageConvergenceDivergence(prices, chartInterval, quote);
         var macdLines = macd.getMacdLine();
         var signalLines = macd.getSignalLine();
 
@@ -1868,6 +2193,7 @@ public class SecuritiesChart
             lineSeriesMacd.setLineColor(color);
             lineSeriesMacd.setYAxisId(yAxisId);
             lineSeriesMacd.setVisibleInLegend(true);
+            setupTooltipDisplayCalculatedQuote(Messages.LabelChartDetailIndicatorMacd);
         }
 
         if (signalLines.isPresent())
@@ -1887,6 +2213,7 @@ public class SecuritiesChart
             lineSeriesSignal.setLineColor(color);
             lineSeriesSignal.setYAxisId(yAxisId);
             lineSeriesSignal.setVisibleInLegend(false);
+            setupTooltipDisplayCalculatedQuote(Messages.LabelChartDetailIndicatorMacdSignal);
         }
     }
 
@@ -1900,10 +2227,10 @@ public class SecuritiesChart
         // create a list of dates that are relevant for FIFO or moving average
         // purchase price changes (i.e. all purchase and sell events)
 
-        Client filteredClient = new ClientSecurityFilter(security).filter(client);
-        CurrencyConverter securityCurrency = converter.with(security.getCurrencyCode());
+        Client filteredClient = filterForCost(security);
+        CurrencyConverter securityCurrency = purchaseCurrency(security);
 
-        List<LocalDate> candidates = client.getPortfolios().stream() //
+        List<LocalDate> candidates = filteredClient.getPortfolios().stream() //
                         .flatMap(p -> p.getTransactions().stream()) //
                         .filter(t -> t.getSecurity().equals(security))
                         .filter(t -> !(t.getType() == PortfolioTransaction.Type.TRANSFER_IN
@@ -2008,11 +2335,16 @@ public class SecuritiesChart
         if (security.getCurrencyCode() == null)
             return Optional.empty();
 
-        return getPurchasePrice(new ClientSecurityFilter(security).filter(client),
-                        converter.with(security.getCurrencyCode()), LocalDate.now(), security, costMethod);
+        return getPurchasePrice(filterForCost(security), purchaseCurrency(security), LocalDate.now(), security, costMethod);
     }
 
-    private Optional<Double> getPurchasePrice(Client filteredClient, CurrencyConverter currencyConverter,
+    private Client filterForCost(Security security)
+    {
+        Client source = chartConverter != null && filteredClient != null ? filteredClient : client;
+        return new ClientSecurityFilter(security).filter(source);
+    }
+
+    static Optional<Double> getPurchasePrice(Client filteredClient, CurrencyConverter currencyConverter,
                     LocalDate date, Security security, CostMethod costMethod)
     {
         var r = LazySecurityPerformanceSnapshot
@@ -2022,10 +2354,19 @@ public class SecuritiesChart
         if (r.isEmpty())
             return Optional.empty();
 
-        Quote purchasePricePerShare = r.get().getCostPerSharesHeld(costMethod, TaxesAndFees.NOT_INCLUDED);
-
-        return purchasePricePerShare.isZero() ? Optional.empty()
-                        : Optional.of(purchasePricePerShare.getAmount() / Values.Quote.divider());
+        try
+        {
+            Quote purchasePricePerShare = r.get().getCostPerSharesHeld(costMethod, TaxesAndFees.NOT_INCLUDED);
+            return purchasePricePerShare.isZero() ? Optional.empty()
+                            : Optional.of(purchasePricePerShare.getAmount() / Values.Quote.divider());
+        }
+        catch (UnsupportedOperationException e)
+        {
+            // Calculation.perform wraps failures from its reflective call.
+            if (e.getCause() instanceof ChartCurrencyConverter.MissingRate missing)
+                throw missing;
+            throw e;
+        }
     }
 
     private static class MessagePainter implements PaintListener, DisposeListener
@@ -2050,11 +2391,11 @@ public class SecuritiesChart
             Font defaultFont = e.gc.getFont();
             e.gc.setFont(font);
 
-            Point txtExtend = e.gc.textExtent(message);
+            Point txtExtend = e.gc.textExtent(message, SWT.DRAW_DELIMITER);
             int posX = (e.width - txtExtend.x) / 2;
             int posY = (e.height - txtExtend.y) / 2;
             e.gc.setForeground(Colors.DARK_GRAY);
-            e.gc.drawText(message, posX, posY);
+            e.gc.drawText(message, Math.max(0, posX), Math.max(0, posY), SWT.DRAW_DELIMITER);
 
             e.gc.setFont(defaultFont);
         }
