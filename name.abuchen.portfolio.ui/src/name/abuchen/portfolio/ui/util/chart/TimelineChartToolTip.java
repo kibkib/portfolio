@@ -7,6 +7,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -37,10 +38,13 @@ import org.eclipse.swtchart.ISeries;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.swt.ColoredLabel;
-import name.abuchen.portfolio.util.Pair;
 
 public class TimelineChartToolTip extends AbstractChartToolTip
 {
+    private record SeriesValue(ISeries<?> series, double value, int pointIndex)
+    {
+    }
+
     private LocalResourceManager resourceManager;
 
     private Function<Object, String> xAxisFormat;
@@ -57,7 +61,11 @@ public class TimelineChartToolTip extends AbstractChartToolTip
     private final List<Row> rows = new ArrayList<>();
     private final List<Label> extraInfoLabels = new ArrayList<>();
 
-    private record Row(String seriesId, Color color, Label value, Format format)
+    private record DetailRow(Label label, Label value)
+    {
+    }
+
+    private record Row(String seriesId, Color color, Label value, Format format, List<DetailRow> details)
     {
     }
 
@@ -224,17 +232,17 @@ public class TimelineChartToolTip extends AbstractChartToolTip
         right.setText(formatXAxisData(getFocusedObject()));
         dateValueLabel = right;
 
-        List<Pair<ISeries<?>, Double>> values = computeValues(getChart().getSeriesSet().getSeries());
+        List<SeriesValue> values = computeValues(getChart().getSeriesSet().getSeries());
 
         if (reverseLabels)
             Collections.reverse(values);
 
         if (isAltPressed())
-            Collections.sort(values, (l, r) -> r.getValue().compareTo(l.getValue()));
+            values.sort(Comparator.comparingDouble(SeriesValue::value).reversed());
 
-        for (Pair<ISeries<?>, Double> value : values)
+        for (SeriesValue value : values)
         {
-            ISeries<?> series = value.getKey();
+            ISeries<?> series = value.series();
 
             var color = colorOf(series);
 
@@ -250,10 +258,23 @@ public class TimelineChartToolTip extends AbstractChartToolTip
 
             right = new Label(data, SWT.RIGHT);
             Format valueFormat = overrideValueFormat.getOrDefault(series.getId(), defaultValueFormat);
-            right.setText(valueFormat.format(value.getRight()));
+            right.setText(valueFormat.format(value.value()));
             GridDataFactory.fillDefaults().align(SWT.END, SWT.FILL).applyTo(right);
 
-            rows.add(new Row(series.getId(), color, right, valueFormat));
+            Label valueLabel = right;
+            var detailRows = new ArrayList<DetailRow>();
+            for (var detail : detailsOf(value))
+            {
+                left = new Label(data, SWT.NONE);
+                left.setText(detail.label());
+                GridDataFactory.fillDefaults().indent(12, 0).applyTo(left);
+
+                right = new Label(data, SWT.RIGHT);
+                right.setText(detail.value());
+                GridDataFactory.fillDefaults().align(SWT.END, SWT.FILL).applyTo(right);
+                detailRows.add(new DetailRow(left, right));
+            }
+            rows.add(new Row(series.getId(), color, valueLabel, valueFormat, detailRows));
         }
 
         updateExtraInfo(container, getFocusedObject());
@@ -279,29 +300,40 @@ public class TimelineChartToolTip extends AbstractChartToolTip
                         || dateValueLabel == null || dateValueLabel.isDisposed())
             return false;
 
-        List<Pair<ISeries<?>, Double>> values = computeValues(getChart().getSeriesSet().getSeries());
+        List<SeriesValue> values = computeValues(getChart().getSeriesSet().getSeries());
 
         if (reverseLabels)
             Collections.reverse(values);
 
         if (isAltPressed())
-            Collections.sort(values, (l, r) -> r.getValue().compareTo(l.getValue()));
+            values.sort(Comparator.comparingDouble(SeriesValue::value).reversed());
 
         if (values.size() != rows.size())
             return false;
 
         for (int ii = 0; ii < values.size(); ii++)
         {
-            ISeries<?> series = values.get(ii).getKey();
+            ISeries<?> series = values.get(ii).series();
 
-            if (!series.getId().equals(rows.get(ii).seriesId()) || !colorOf(series).equals(rows.get(ii).color()))
+            if (!series.getId().equals(rows.get(ii).seriesId()) || !colorOf(series).equals(rows.get(ii).color())
+                            || detailsOf(values.get(ii)).size() != rows.get(ii).details().size())
                 return false;
         }
 
         dateValueLabel.setText(formatXAxisData(getFocusedObject()));
 
         for (int ii = 0; ii < values.size(); ii++)
-            rows.get(ii).value().setText(rows.get(ii).format().format(values.get(ii).getValue()));
+        {
+            var row = rows.get(ii);
+            var value = values.get(ii);
+            row.value().setText(row.format().format(value.value()));
+            var details = detailsOf(value);
+            for (int dd = 0; dd < details.size(); dd++)
+            {
+                row.details().get(dd).label().setText(details.get(dd).label());
+                row.details().get(dd).value().setText(details.get(dd).value());
+            }
+        }
 
         updateExtraInfo(container, getFocusedObject());
 
@@ -344,9 +376,15 @@ public class TimelineChartToolTip extends AbstractChartToolTip
                         : ((IBarSeries<?>) series).getBarColor();
     }
 
-    private List<Pair<ISeries<?>, Double>> computeValues(ISeries<?>[] allSeries)
+    private List<TimelineSeriesModel.TooltipDetail> detailsOf(SeriesValue value)
     {
-        List<Pair<ISeries<?>, Double>> values = new ArrayList<>();
+        return value.series().getDataModel() instanceof TimelineSeriesModel model
+                        ? model.getTooltipDetails(value.pointIndex()) : List.of();
+    }
+
+    private List<SeriesValue> computeValues(ISeries<?>[] allSeries)
+    {
+        List<SeriesValue> values = new ArrayList<>();
 
         var focusedObject = getFocusedObject();
 
@@ -355,41 +393,37 @@ public class TimelineChartToolTip extends AbstractChartToolTip
             if (excludeFromTooltip.contains(series.getId()))
                 continue;
 
-            double value;
-
+            int pointIndex;
             if (categoryEnabled)
             {
-                int line = (Integer) getFocusedObject();
-                if (line >= series.getYSeries().length)
+                pointIndex = (Integer) focusedObject;
+                if (pointIndex >= series.getYSeries().length)
                     continue;
-                value = series.getYSeries()[line];
             }
             else
             {
                 var dataModel = (TimelineSeriesModel) series.getDataModel();
-                var xData = dataModel.getXDateSeries();
-
-                int line = Arrays.binarySearch(xData, focusedObject);
-                if (line >= 0)
-                {
-                    // user hit the pixel, show value
-                    value = series.getYSeries()[line];
-                }
-                else if (line == -1 || line == -xData.length - 1)
-                {
-                    // pixel is before or after data series, show nothing
+                pointIndex = findPointIndex(dataModel.getXDateSeries(), (LocalDate) focusedObject);
+                if (pointIndex < 0)
                     continue;
-                }
-                else
-                {
-                    value = series.getYSeries()[Math.max(0, -line - 2)];
-                }
             }
 
-            values.add(new Pair<>(series, value));
+            values.add(new SeriesValue(series, series.getYSeries()[pointIndex], pointIndex));
         }
 
         return values;
+    }
+
+    static int findPointIndex(LocalDate[] dates, LocalDate focusedDate)
+    {
+        int index = Arrays.binarySearch(dates, focusedDate);
+        if (index >= 0)
+            return index;
+        if (index == -1 || index == -dates.length - 1)
+            return -1;
+
+        // Between two observations the tooltip displays the earlier point.
+        return -index - 2;
     }
 
     private String formatXAxisData(Object obj)

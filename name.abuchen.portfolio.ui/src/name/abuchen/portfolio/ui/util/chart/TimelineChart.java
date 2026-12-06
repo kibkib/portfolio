@@ -244,6 +244,11 @@ public class TimelineChart extends Chart // NOSONAR
         return toolTip;
     }
 
+    protected String formatMeasurementDifference(double difference)
+    {
+        return getToolTip().getDefaultValueFormat().format(difference);
+    }
+
     public ChartToolsManager getChartToolsManager()
     {
         return chartTools;
