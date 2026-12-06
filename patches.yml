@@ -1,0 +1,815 @@
+{
+  "schema_version": 1,
+  "upstream": {
+    "url": "https://github.com/portfolio-performance/portfolio.git",
+    "tag": "0.91.0",
+    "tag_object": "7b537810bc54b8ecf8645d4299566edbf627f0d0",
+    "commit": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b"
+  },
+  "distribution": {
+    "id": "kibkib",
+    "revision": 3,
+    "channel": "custom",
+    "update_policy": "disabled",
+    "data_format_changes": false,
+    "release_tag": "kibkib-v0.91.0-r3"
+  },
+  "patches": [
+    {
+      "id": "security-performance-info-period",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/security-performance-info-period-u0.91.0",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "19af30c8af3d5a607aff8b07b4045879d2ba0a44",
+      "commits": [
+        "19af30c8af3d5a607aff8b07b4045879d2ba0a44"
+      ],
+      "order": 10,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/security-performance-info-period.md",
+      "notes": "User-supplied implementation, only blank context adjusted for 0.90.0. Nine targeted regressions: original code 2 failures, patched clean build 9 passed. Independent of distribution changes.",
+      "source_patch_sha256": "c94bc4b5250d80a72e8f35d6f49b2e520a736a1177a0e2e09d617fbfeff2c232",
+      "documentation": {
+        "title": "Security performance period refresh",
+        "type": "Bug fix",
+        "benefit": "In **Performance → Securities**, changing the reporting period refreshes the details for the selected security. Review what contributed to its performance in the new period without selecting it again.",
+        "introduced_in": "kibkib-v0.90.0-r2",
+        "last_updated_in": "kibkib-v0.90.0-r2",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "calculation-items-labels",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/calculation-items-labels-u0.91.0",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "10c0469132aa0c589c4643a70a493f3dfcf54a18",
+      "commits": [
+        "ace88631a57503e6d8d3b7dad13b40aeacf7822b",
+        "10c0469132aa0c589c4643a70a493f3dfcf54a18"
+      ],
+      "order": 20,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/calculation-items-labels.md",
+      "notes": "User-supplied UI-only implementation; six standalone regressions. Independent of the period-refresh patch and Custom distribution. Other languages use existing English fallback; complete translations according to upstream contribution policy before an upstream PR. Existing test fixture now initializes standard injected pane context; production source and assertions unchanged.",
+      "source_patch_sha256": "909a90e3c7ced00598416f4f064b63bcb801d19ea3dd92d16c05a08061e5b7f9",
+      "documentation": {
+        "title": "Calculation Items labels",
+        "type": "Enhancement",
+        "benefit": "In **Performance → Securities**, **Calculation Items** replaces the lower **Transactions** tab and labels opening and closing valuations separately. See which values and transactions went into the calculation.",
+        "introduced_in": "kibkib-v0.90.0-r3",
+        "last_updated_in": "kibkib-v0.90.0-r3",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "trades-shared-period",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/trades-shared-period-u0.91.0",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "d1a888d7ae93f72afdf136f2fdb230631e9962cd",
+      "commits": [
+        "d1a888d7ae93f72afdf136f2fdb230631e9962cd"
+      ],
+      "order": 30,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/trades-shared-period.md",
+      "notes": "User supplied patch adapted only for blank context; filtering extracted unchanged for six regressions. No trade matching or financial formula change. STANDARD qualification, no GUI/installer.",
+      "source_patch_sha256": "80ab40479660709b0ccccc1f4852a5acf0be5755ee316a543177b46c99f18b61",
+      "documentation": {
+        "title": "Trades shared period and totals",
+        "type": "Enhancement",
+        "benefit": "**Performance → Trades** uses the same reporting period as the other Performance reports. It selects trades by their start date, keeps your other filters and shows totals by currency in the ungrouped view.",
+        "introduced_in": "kibkib-v0.90.0-r4",
+        "last_updated_in": "kibkib-v0.90.0-r4",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "last-purchase-columns",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/last-purchase-columns-u0.91.0",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "aa91627ed70cbff78eda1fe3f7d6127376c0bc69",
+      "commits": [
+        "8ff7b81fd7183e3d49cb29efcd6a6d30c68290bc",
+        "aa91627ed70cbff78eda1fe3f7d6127376c0bc69"
+      ],
+      "order": 40,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/last-purchase-columns.md",
+      "notes": "Optimized user-supplied patch applies to 0.90.0; only new property key ordering adjusted by upstream formatter. Supplied tests plus edge-case and scale regressions. UI-only columns; no core/model changes.",
+      "source_patch_sha256": "2cbf54a3fa1fecfdc06341f1989b6da15deff0351126a4fd05fa64c8ec005722",
+      "documentation": {
+        "title": "Last purchase columns",
+        "type": "New feature",
+        "benefit": "Enable **Last Purchase** columns in **Statement of Assets**, **Performance → Securities** or **All Securities** to see your latest buy date, execution price and how far the quote has moved since then.",
+        "introduced_in": "kibkib-v0.90.0-r5",
+        "last_updated_in": "kibkib-v0.90.0-r5",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "money-display-precision",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/money-display-precision-u0.91.0",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "ec625a59ca7d954868602c57b0c789300f8d8c87",
+      "commits": [
+        "ec625a59ca7d954868602c57b0c789300f8d8c87"
+      ],
+      "order": 50,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/money-display-precision.md",
+      "notes": "Supplied display preference adapted to 0.90.0; startup initialization moved to standard addon; preserve cents in inline editing and diagnostics. User explicitly requests transaction CSV to follow displayed precision. Arithmetic and persistence formats unchanged.",
+      "source_patch_sha256": "90fad48b77b81eaf68279248a5b90e3fc64add8d482ebd057806e634127f4cb7",
+      "documentation": {
+        "title": "Money display precision",
+        "type": "New feature",
+        "benefit": "In **Preferences → Formatting**, choose 0, 1 or 2 decimal places for monetary amounts. Make reports easier to scan and export the displayed precision to CSV while retaining cents in saved data and editing.",
+        "introduced_in": "kibkib-v0.90.0-r6",
+        "last_updated_in": "kibkib-v0.90.0-r6",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "widget-reset-label",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/widget-reset-label-u0.91.0",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "0150d54339b40428133b455c42e1aa474f1e8f05",
+      "commits": [
+        "1b444025599a50f5cadb4b2cffd95bdfcec20dd4",
+        "3f5f5bfb14d548efd4ee395634746f89586a2fc2",
+        "4358c1aab5600698282391935b3e170d455df18b",
+        "bd43958ffef2a6d0296536398d1e82d9a5e1895d",
+        "afda415aa8da3242c4c4edefa0c470b038fa2a66",
+        "84f187a81e9bae946106b20ecec5885b3afe3228",
+        "3f0384987646c856da82e4e07d8a68f0f6f8daa1",
+        "87d9d22f95e62a17f8d2f12a96a83a03985c13f4",
+        "9b81861bbed9c3ec78622c88df41718b64085630",
+        "10eae0d6ce4cb8667e33082e40afe9fa7b90ca82",
+        "0150d54339b40428133b455c42e1aa474f1e8f05"
+      ],
+      "order": 70,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/widget-reset-label.md",
+      "source_patch_sha256": "21088f2cea46aaba3c1c93c4b160eff945cbe1f0638dcd5219e14171665807db",
+      "notes": "Widget default titles show a widget-specific period only when it differs from the dashboard period. Asset and Performance Chart titles continue to omit data series and filters.",
+      "documentation": {
+        "title": "Reset dashboard widget label",
+        "type": "New feature",
+        "benefit": "Preview and restore localized widget titles. Period-dependent widget titles include the reporting period only when it differs from the dashboard period.",
+        "introduced_in": "kibkib-v0.90.0-r8",
+        "last_updated_in": "kibkib-v0.91.0-r2",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "taxonomy-grouping-level",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/taxonomy-grouping-level-u0.91.0",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "b6a4f668b4efcf1900d8b94f432aa9eb9727a6f1",
+      "commits": [
+        "b6a4f668b4efcf1900d8b94f432aa9eb9727a6f1"
+      ],
+      "order": 80,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/taxonomy-grouping-level.md",
+      "notes": "Independent implementation based on the discussion in upstream issue #5546. Candidate for local STANDARD qualification.",
+      "source_patch_sha256": "c4d14f9406e5b4aa33aa1e09456c7114a2488a4a550923d95622c23aa7ba79e6",
+      "documentation": {
+        "title": "Taxonomy grouping level",
+        "type": "Enhancement",
+        "benefit": "Choose how much classification detail to show in **Statement of Assets** and **Performance → Trades**. Each report remembers your choice for each taxonomy.",
+        "introduced_in": "kibkib-v0.90.0-r13",
+        "last_updated_in": "kibkib-v0.90.0-r13",
+        "original_author": "Codex, following the design approved by kibkib",
+        "supplied_by": "Codex"
+      }
+    },
+    {
+      "id": "statement-of-assets-percentage-totals",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/statement-of-assets-percentage-totals-u0.91.0",
+      "base": "b6a4f668b4efcf1900d8b94f432aa9eb9727a6f1",
+      "tip": "c8b93bb237d88037804a30685f8ffe304fc662d2",
+      "commits": [
+        "c8b93bb237d88037804a30685f8ffe304fc662d2"
+      ],
+      "order": 90,
+      "depends_on": [
+        "taxonomy-grouping-level"
+      ],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/statement-of-assets-percentage-totals.md",
+      "source_patch_sha256": "24b1144317e7ef5871b612e5af89c0e0b963eb18ec685c74e50aa4daed51d58a",
+      "notes": "Uses the holdings already selected and weighted by taxonomy-grouping-level. See upstream issue #6035.",
+      "documentation": {
+        "title": "Percentage totals in Statement of Assets",
+        "type": "Enhancement",
+        "benefit": "See **Capital Gains %** and **Absolute Performance %** for each classification group and for the entire Statement of Assets.",
+        "introduced_in": "kibkib-v0.90.0-r13",
+        "last_updated_in": "kibkib-v0.90.0-r13",
+        "original_author": "Codex, following the design approved by kibkib",
+        "supplied_by": "Codex"
+      }
+    },
+    {
+      "id": "security-chart-currency",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/security-chart-currency-u0.91.0",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "a3cf3e774a7be5f3f568adc74d68256c1afece73",
+      "commits": [
+        "bcada7eb327d13e96d7fa8527ae47068991ed276",
+        "a3cf3e774a7be5f3f568adc74d68256c1afece73"
+      ],
+      "order": 100,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/security-chart-currency.md",
+      "notes": "Extends the approved chart currency selector with optional normalized comparison curves for one security. Actual currency quotes are shown in the tooltip. Manually verified in 0.91.0-r3-dev22 (44 selected QUICK tests passed); reviewed additional-currency screenshot and English/Czech documentation.",
+      "source_patch_sha256": "f5fcedfb26ade67f4cc634dfdd5c2b2523f45b69e7b9bf62ba0372692e3a5d5b",
+      "documentation": {
+        "title": "Security chart currency",
+        "type": "Enhancement",
+        "benefit": "Choose the chart currency, compare one security in several currencies or several securities in a common currency, and see actual quotes in the tooltip.",
+        "introduced_in": "kibkib-v0.90.0-r14",
+        "last_updated_in": "kibkib-v0.91.0-r3",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "latest-quote-line",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/latest-quote-line-u0.91.0",
+      "base": "a3cf3e774a7be5f3f568adc74d68256c1afece73",
+      "tip": "f99bb803b9243942e488d95a0eca257cfcdfe5f5",
+      "commits": [
+        "3caac52dbafa101d701ed53756112f05b3ffccbd",
+        "e312b358ed65e58022fce6e377635010376e0bc0",
+        "f99bb803b9243942e488d95a0eca257cfcdfe5f5"
+      ],
+      "order": 110,
+      "depends_on": [
+        "security-chart-currency"
+      ],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/latest-quote-line.md",
+      "notes": "The chart and reference line use the valuation quote at the final plotted date. Previously approved production behavior retained after the dependency rebase. Manually verified with the security chart extension in 0.91.0-r3-dev22; supplementary currency and latest-quote compatibility regression passed.",
+      "source_patch_sha256": "9255ecef008093e03f5b5302eead27dec491954f591759732e5cca43639781c5",
+      "documentation": {
+        "title": "Latest quote line",
+        "type": "Enhancement",
+        "benefit": "Use the same latest quote as the Quote column and show it as an optional reference line in a security chart.",
+        "introduced_in": "kibkib-v0.90.0-r15",
+        "last_updated_in": "kibkib-v0.90.0-r15",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "quote-anomaly-detection",
+      "enabled": false,
+      "status": "reviewed",
+      "source_branch": "feature/quote-anomaly-detection",
+      "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
+      "tip": "7a94419c103a00f1e65aa37175346abaf09969c0",
+      "commits": [
+        "8751fcf0d615376c44f8f6f504352c75ed7493da",
+        "00a5f9852f607b38d09141e6153579e5e7a254ce",
+        "8105d9f57422b81e442df5fb00e71fd128b340b4",
+        "d44979db05b6c361969a3b24d70f99c63c7834e7",
+        "7362698da7af3cc18a84ee1ba6e92d96dd202c1a",
+        "7a94419c103a00f1e65aa37175346abaf09969c0"
+      ],
+      "order": 120,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/quote-anomaly-detection.md",
+      "source_patch_sha256": "56465aebb55f484554f6f52cf56cec68f38215b27d3802b5d2407ab11befdc64",
+      "notes": "Deferred at the maintainer's request after the r16 development trial. Keep the branch, documentation and development evidence. Exclude from r16 and later releases until the maintainer explicitly reactivates it.",
+      "documentation": {
+        "title": "Quote anomaly detection",
+        "type": "New feature",
+        "benefit": "Review suspicious quotes, adjust detection thresholds, and authorize checked history.",
+        "introduced_in": "kibkib-v0.90.0-r16",
+        "last_updated_in": "kibkib-v0.90.0-r16",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "reporting-period-notes",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/reporting-period-notes-u0.91.0",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "ee298731bf82678d4534278c3b2070c66e999381",
+      "commits": [
+        "f0e8814bc8cbb5aafbc2537e5a927b4009ed1e7c",
+        "41986f951e30da194ac889d85b6051b6d64af8a0",
+        "ee298731bf82678d4534278c3b2070c66e999381"
+      ],
+      "order": 130,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/reporting-period-notes.md",
+      "notes": "The maintainer approved the 0.90.0-r16 development trial. First public release is planned for 0.91.0-r1.",
+      "source_patch_sha256": "adfc1eaffe9b826b41de9c46eb81a75d5d117d88fb263efc782bd28df2701e6b",
+      "documentation": {
+        "title": "Reporting period notes",
+        "type": "Enhancement",
+        "benefit": "Add a short note to a saved reporting period to distinguish it in menus and reports.",
+        "introduced_in": "kibkib-v0.91.0-r1",
+        "last_updated_in": "kibkib-v0.91.0-r1",
+        "original_author": "kibkib, with AI assistance",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "drawdown-overview-widget",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/drawdown-overview-widget",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "86fb16e71d9f1339132b3d7a43e57c75a1baca76",
+      "commits": [
+        "f2bf22022dc3bb1391b442568f4be69f0179a4e5",
+        "322dd2283d09879d8ec3d85a144d50a86876b5c0",
+        "be4626bcb7372f24fe9c9fe2034d0d0a6e4630ab",
+        "9bbc8b8e586977e55d7cbf6546c97e42d5f7a03a",
+        "ac2a612d7a9a98579b106a965d86f6f6edf9eaf3",
+        "c1888495e845c874b074b16ad88b9390bcfe1246",
+        "86fb16e71d9f1339132b3d7a43e57c75a1baca76"
+      ],
+      "order": 140,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/drawdown-overview-widget.md",
+      "source_patch_sha256": "3443aabd3cd43721d7de504ecf1c062096fbf676a95cf9ca580950ffe80a065f",
+      "notes": "Independent dashboard widget. Apply after the existing functional queue for 0.91.0-r2; manual verification is pending.",
+      "documentation": {
+        "title": "Drawdown overview",
+        "type": "New feature",
+        "benefit": "Compare drawdowns, the performance peak and net change in one dashboard widget, with optional decline, drawdown and recovery durations.",
+        "introduced_in": "kibkib-v0.91.0-r2",
+        "last_updated_in": "kibkib-v0.91.0-r2",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "drawdown-chart-highlights",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/drawdown-chart-last-peak",
+      "base": "86fb16e71d9f1339132b3d7a43e57c75a1baca76",
+      "tip": "514d23652e12f958e9e2d6175e53aea51475a874",
+      "commits": [
+        "b55d492e529c6d8b3bc12e277723ece1976d7ef9",
+        "1ba0eae9b98147e5c4e00fad3bee934757df7223",
+        "d147ebdc6eecaed94dc446d38b593dcdd7ba2dae",
+        "5ccf161a333390b416e8c50d84452d824959a4fd",
+        "fe117f692f43eaef0b01b34227a100225c587679",
+        "409c284833c843ae1c6e19a5635bcab8afda55d3",
+        "f01bd18234bd3d857c7d44ebb618b76f45ee1051",
+        "09d790b2dbfd2428b110dc53aa3b8a7331f311d5",
+        "4ffd45f65398e07846322303bd3e11228a731e2c",
+        "80b2c87b2e32ec0b9402909704af5ad8a1d4d7a9",
+        "d39f166a88cd4ac12b42274257acc068e9ef2084",
+        "d3ed2b974f9f8473658d3e2ca7e8f58d229a85fb",
+        "3d0fb4e60a92ac6085e3d01030f8ae442f32a542",
+        "d160494840a8502d0e46b29d15eb07af38ac0797",
+        "5193431fd725a1be42fbe65708c61a852c9bae9e",
+        "703a7beafb492200984a1753c5aa8da04747deb7",
+        "0396e8109d45b8940db5028545d87cb4dc7f3469",
+        "8f841bdb1cc4cb750c643564d91414cd7770aa72",
+        "8993d6ed93794bb14b0bc58a1b848c8f4ab7a840",
+        "533594896b28390dc7edbcfddc42873f36f1c481",
+        "514d23652e12f958e9e2d6175e53aea51475a874"
+      ],
+      "order": 150,
+      "depends_on": [
+        "drawdown-overview-widget",
+        "drawdown-recovery-fix"
+      ],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/drawdown-chart-highlights.md",
+      "notes": "Keeps the last continuous zero-drawdown run; recovery ends at the first return to the high. A single genuine zero observation is rendered as a horizontal display line. Manually verified in 0.91.0-r3-dev21 (51 selected QUICK tests passed).",
+      "source_patch_sha256": "9cb5de4d273ee08c3169e64210e0fefad87954896dff78f60c7abcb57e87fb6d",
+      "documentation": {
+        "title": "Drawdown chart highlights",
+        "type": "Enhancement",
+        "benefit": "Highlight decline, drawdown and recovery periods and optionally focus the chart on the last performance peak.",
+        "introduced_in": "kibkib-v0.91.0-r2",
+        "last_updated_in": "kibkib-v0.91.0-r3",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "drawdown-recovery-fix",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "fix/drawdown-recovery",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "order": 160,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/drawdown-recovery-fix.md",
+      "notes": "Independent upstream bug fix. Retire after an equivalent upstream release passes the recovery regressions.",
+      "documentation": {
+        "title": "Drawdown recovery calculation fix",
+        "type": "Bug fix",
+        "benefit": "Measure recovery from the actual trough when the reporting period ends on a new low.",
+        "introduced_in": "kibkib-v0.91.0-r2",
+        "last_updated_in": "kibkib-v0.91.0-r2",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      },
+      "tip": "0c7b1a83dc73979f87485e4f0e8b5fdf7fc9372f",
+      "commits": [
+        "0c7b1a83dc73979f87485e4f0e8b5fdf7fc9372f"
+      ],
+      "source_patch_sha256": "faff64ecab16de07aa9f7f3c19406e0af9aebfa8e10fea84919a37f2ed23160f"
+    },
+    {
+      "id": "chart-tooltip-bounds-fix",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "fix/chart-tooltip-bounds",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "order": 170,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/chart-tooltip-bounds-fix.md",
+      "notes": "Oprava chování tooltipů mimo graf. Independent fix for upstream 0.91.0. Retire after equivalent upstream behavior passes the tooltip regressions.",
+      "documentation": {
+        "title": "Chart tooltip bounds fix",
+        "type": "Bug fix",
+        "benefit": "Hide tooltips outside the plot and keep dates within the visible data range.",
+        "introduced_in": "kibkib-v0.91.0-r2",
+        "last_updated_in": "kibkib-v0.91.0-r2",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      },
+      "tip": "e0a71c982feed7e2136865a6d03db24e0a11034b",
+      "commits": [
+        "8657c2da6d6e4dd0c0fbe09fe2dc074c77f7a297",
+        "e0a71c982feed7e2136865a6d03db24e0a11034b"
+      ],
+      "source_patch_sha256": "12bcb5798a83cac6c2d02b94e2f8553cc0d2efa1b604a6c511fa93065f9d8a58"
+    },
+    {
+      "id": "statement-of-assets-currency-effects",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/statement-of-assets-currency-columns-u0.91.0",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "c17da114b68a658f3fd565b03fe831c16cb9d707",
+      "commits": [
+        "bf118fcf889c255119644c126056e5b8bc1bd4a9",
+        "288db6afe8f9af365ede3f06e9048fc2c323eab3",
+        "66738be28302136ae919c4ad4c2cf1567eb1b9c7",
+        "c17da114b68a658f3fd565b03fe831c16cb9d707"
+      ],
+      "order": 180,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/statement-of-assets-currency-effects.md",
+      "notes": "Four optional native-currency performance columns with independent reporting periods and original security-record aggregation. Manually verified in 0.91.0-r3-dev20; the reviewed example screenshot remains in the distribution documentation.",
+      "source_patch_sha256": "c5123e946cadb6097675605c61a018fab865e6848b1dd8c6444419469a53971e",
+      "documentation": {
+        "title": "Currency effects in Statement of Assets",
+        "type": "Enhancement",
+        "benefit": "Compare actual returns with native-currency performance translated at the reporting period end.",
+        "introduced_in": "kibkib-v0.91.0-r3",
+        "last_updated_in": "kibkib-v0.91.0-r3",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "statement-of-assets-search",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/statement-of-assets-search",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "4df988868b40efa14f2a8f558d1a8be5ca76a0ce",
+      "commits": [
+        "4df988868b40efa14f2a8f558d1a8be5ca76a0ce"
+      ],
+      "order": 190,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/statement-of-assets-search.md",
+      "notes": "Shares the securities search field and filters only visible Statement of Assets rows, retaining the original group and report totals. Manually approved in 0.91.0-r3-dev10; reviewed example screenshot in the distribution documentation.",
+      "source_patch_sha256": "1da121a3e3be9c41c331a373bbefda37f5c58337b881a1749a9b0c0eebba0131",
+      "documentation": {
+        "title": "Search in Statement of Assets",
+        "type": "Enhancement",
+        "benefit": "Quickly find securities and accounts within the existing report without recalculating report values.",
+        "introduced_in": "kibkib-v0.91.0-r3",
+        "last_updated_in": "kibkib-v0.91.0-r3",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "transaction-value-currency",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/transaction-value-currency",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "915a161bd77265eb1e3a6de22ad72d938c8a9190",
+      "commits": [
+        "915a161bd77265eb1e3a6de22ad72d938c8a9190"
+      ],
+      "order": 200,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/transaction-value-currency.md",
+      "notes": "Optional presentation columns in the client base currency; historical transaction conversions and trade-level entry and exit values. Manually approved in 0.91.0-r3-dev10; reviewed example screenshot in the distribution documentation.",
+      "source_patch_sha256": "d207406f013962648bae84ee467c8ccb03b3337cf48eaaeb75e4c3edc617c909",
+      "documentation": {
+        "title": "Transaction value in report currency",
+        "type": "Enhancement",
+        "benefit": "Compare transaction amounts in the currency selected in Statement of Assets without changing the original amounts.",
+        "introduced_in": "kibkib-v0.91.0-r3",
+        "last_updated_in": "kibkib-v0.91.0-r3",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "currency-performance-series",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/currency-performance-series",
+      "base": "c17da114b68a658f3fd565b03fe831c16cb9d707",
+      "tip": "14f94691a700e9dd25bf05810572f5d9d94035a2",
+      "commits": [
+        "14f94691a700e9dd25bf05810572f5d9d94035a2"
+      ],
+      "order": 210,
+      "depends_on": [
+        "statement-of-assets-currency-effects"
+      ],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/currency-performance-series.md",
+      "notes": "Shared standard selected-series actual and neutral indexes; manually verified in 0.91.0-r3-dev20.",
+      "source_patch_sha256": "66a2882a607651105fb21b2bafe0c7cf99286600cb6a1bedc3bbd63d06330d8a",
+      "documentation": {
+        "title": "Shared currency performance series",
+        "type": "Enhancement",
+        "benefit": "Share the standard selected-series index and its neutral closing-rate counterpart.",
+        "introduced_in": "kibkib-v0.91.0-r3",
+        "last_updated_in": "kibkib-v0.91.0-r3",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "currency-performance-widgets",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/currency-performance-widgets",
+      "base": "14f94691a700e9dd25bf05810572f5d9d94035a2",
+      "tip": "0b4fa899319dd236665f9179821f61c40f36482c",
+      "commits": [
+        "0b4fa899319dd236665f9179821f61c40f36482c"
+      ],
+      "order": 220,
+      "depends_on": [
+        "currency-performance-series"
+      ],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/currency-performance-widgets.md",
+      "notes": "Four optional performance indicators using standard data-series selection; manually verified in 0.91.0-r3-dev20. Reviewed screenshot in the distribution documentation.",
+      "source_patch_sha256": "6ed47c421a7fa054d397c3a60f3aceb3cd709ac1561aacb6869e680f8352b494",
+      "documentation": {
+        "title": "Currency performance dashboard widgets",
+        "type": "Enhancement",
+        "benefit": "Add four optional dashboard indicators using the standard selection of accounts and data series.",
+        "introduced_in": "kibkib-v0.91.0-r3",
+        "last_updated_in": "kibkib-v0.91.0-r3",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "currency-performance-charts",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/currency-performance-charts",
+      "base": "14f94691a700e9dd25bf05810572f5d9d94035a2",
+      "tip": "f21376393f9e8020c269a72bd4135ee7ea1ad754",
+      "commits": [
+        "f21376393f9e8020c269a72bd4135ee7ea1ad754"
+      ],
+      "order": 230,
+      "depends_on": [
+        "currency-performance-series"
+      ],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/currency-performance-charts.md",
+      "notes": "Four optional chart metrics using standard derived data-series selection; manually verified in 0.91.0-r3-dev20. Two reviewed screenshots in the distribution documentation.",
+      "source_patch_sha256": "82ff5697fdcb864052b750195755d9eccbb4e071a8bece54d6b192c8496decec",
+      "documentation": {
+        "title": "Currency performance chart series",
+        "type": "Enhancement",
+        "benefit": "Add four optional neutral and currency-effect series to the standard charts.",
+        "introduced_in": "kibkib-v0.91.0-r3",
+        "last_updated_in": "kibkib-v0.91.0-r3",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "fill-missing-historical-quotes",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/fill-missing-historical-quotes",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "b29d18d0e7a5bd61072b42a3aecdb528ded7ba03",
+      "commits": [
+        "b29d18d0e7a5bd61072b42a3aecdb528ded7ba03"
+      ],
+      "order": 240,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/fill-missing-historical-quotes.md",
+      "notes": "Independent patch; manual candidate verification pending.",
+      "source_patch_sha256": "0175eabf3da815e2679adf9cebf3a757b54149d551390cd70aa3ed902fe98331",
+      "documentation": {
+        "title": "Fill missing historical quotes",
+        "type": "Enhancement",
+        "benefit": "Retrieve full provider history and insert missing dates without changing existing quotes.",
+        "introduced_in": "kibkib-v0.91.0-r3",
+        "last_updated_in": "kibkib-v0.91.0-r3",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      }
+    },
+    {
+      "id": "assign-trading-calendar",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/assign-trading-calendar",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "d61d511071c57d87459101ca3e418414bc7cf3f6",
+      "commits": [
+        "dd3fb36d99afa869417053177ae54602dbf7229e",
+        "d61d511071c57d87459101ca3e418414bc7cf3f6"
+      ],
+      "order": 250,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "test_plan": "distribution/patches/assign-trading-calendar.md",
+      "notes": "Manually verified in 0.91.0-r3-dev25; explicit user approval transferred to the test-only Checkstyle import correction, with identical production code.",
+      "source_patch_sha256": "4004ac54004f6577fae24e46df167f15430baf3ba90976b7bf23bea54a3ea83a",
+      "documentation": {
+        "title": "Assign trading calendars by exchange",
+        "type": "Enhancement",
+        "benefit": "Assign existing exchange calendars in bulk and expose an optional read-only calendar column.",
+        "introduced_in": "kibkib-v0.91.0-r3",
+        "last_updated_in": "kibkib-v0.91.0-r3",
+        "original_author": "Codex, following kibkib’s specification",
+        "supplied_by": "kibkib"
+      }
+    }
+  ],
+  "gates": [
+    {
+      "name": "source-publication-audit",
+      "argv": [
+        "{python}",
+        "{controller}/distribution/audit.py",
+        "--repo",
+        "{worktree}",
+        "--refs",
+        "HEAD",
+        "--base",
+        "{baseline}",
+        "--reviewed-workflow-blob",
+        "00be8f753c7d8928133ffa9d95bd751af950db99"
+      ]
+    },
+    {
+      "name": "full-build-and-tests",
+      "argv": [
+        "{python}",
+        "{controller}/distribution/build.py",
+        "--home",
+        "{home}",
+        "--source",
+        "{worktree}",
+        "--distribution-manifest",
+        "{manifest}",
+        "--installer",
+        "--defer-success",
+        "--result-pointer",
+        "{run}/build-result.json"
+      ]
+    },
+    {
+      "name": "isolated-installer-and-runtime",
+      "argv": [
+        "{python}",
+        "{controller}/distribution/sandbox_validate.py",
+        "--home",
+        "{home}",
+        "--source",
+        "{worktree}",
+        "--build-pointer",
+        "{run}/build-result.json"
+      ],
+      "modes": [
+        "FULL"
+      ]
+    }
+  ],
+  "distribution_patches": [
+    {
+      "id": "custom-identity",
+      "enabled": true,
+      "status": "reviewed",
+      "source_branch": "feature/drawdown-r3-candidate-identity",
+      "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
+      "tip": "975108b1f6d2a43e78a6abe8cf836b73c4c0938f",
+      "commits": [
+        "c4b5d03bf40a6e12fa290fa09d1a901c0cb0eaf0",
+        "cc11246e30577db4d87900e087bc713deb953f00",
+        "d1be93621177ee264e580c4d8f0cdd7feb7b580f",
+        "95f73ea207d57931787be85b420ae4ee7334555e",
+        "619250f47a47fbe588494a7648cc6653feee8996",
+        "f54c57196ae76a59f22cd96d67f5f735c31b6b1d",
+        "56aff3179a5b4f355224d281f5fe6f2277b43312",
+        "7664f04b9cb18b52625068b8eb4afcd27bbcf394",
+        "b2a4714342f0ef51cb086af502229c260255e001",
+        "4f8ca95aeeb3419051824212ccde802e23822315",
+        "b72be84fcc4f2997cad8543e35ee51774f277e25",
+        "a6faf97513ffd2394ff959cf66875230f3d4d867",
+        "975108b1f6d2a43e78a6abe8cf836b73c4c0938f"
+      ],
+      "order": 10000,
+      "depends_on": [],
+      "conflicts_with": [],
+      "upstream_pr": null,
+      "notes": "Distribution identity and reviewed r3 documentation assets, including currency widgets, charts and the approved additional-currency screenshot and Czech documentation; never include in functional upstream PRs. Refresh the persisted application model when the Custom release changes using the standard layout-preserving migration."
+    }
+  ],
+  "qualification_mode": "FULL",
+  "public_documentation": true
+}
