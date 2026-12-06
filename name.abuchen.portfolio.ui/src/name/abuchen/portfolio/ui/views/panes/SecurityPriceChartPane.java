@@ -15,7 +15,6 @@ import org.eclipse.swt.widgets.Control;
 import name.abuchen.portfolio.model.Adaptor;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
-import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
@@ -43,6 +42,9 @@ public class SecurityPriceChartPane implements InformationPanePage
     private IStylingEngine stylingEngine;
 
     private Object securitySelection;
+    private Client filteredClient;
+    private long selectionVersion;
+    private boolean refreshPending;
     private SecuritiesChart chart;
     private SecurityDetailsViewer details;
 
@@ -58,7 +60,7 @@ public class SecurityPriceChartPane implements InformationPanePage
         Composite sash = new Composite(parent, SWT.NONE);
         sash.setLayout(new SashLayout(sash, SWT.HORIZONTAL | SWT.END));
 
-        chart = new SecuritiesChart(sash, client, new CurrencyConverterImpl(factory, client.getBaseCurrency()));
+        chart = new SecuritiesChart(sash, client, factory);
 
         String option = preferences.getString(SecurityPriceChartPane.class.getSimpleName());
         if (option != null && !option.isEmpty())
@@ -102,6 +104,8 @@ public class SecurityPriceChartPane implements InformationPanePage
     @Override
     public void setInput(Object input)
     {
+        securitySelection = input;
+        selectionVersion++;
         // because SecurityPriceChartPane currently has different types parents
         // with different security selection methods, we need to check both and
         // map to multiple security selection
@@ -117,7 +121,7 @@ public class SecurityPriceChartPane implements InformationPanePage
 
         var selectedSecurities = selection.getSecurities();
 
-        chart.updateChart(client, selectedSecurities.toArray(new Security[0]));
+        chart.updateChart(client, filteredClient, selectedSecurities.toArray(Security[]::new));
 
         Security singleOrNull;
         if (selectedSecurities.size() != 1)
@@ -128,10 +132,29 @@ public class SecurityPriceChartPane implements InformationPanePage
         details.setInput(singleOrNull);
     }
 
+    void setFilteredClient(Client filteredClient)
+    {
+        this.filteredClient = filteredClient;
+    }
+
+    void setSecurityVisible(boolean visible)
+    {
+        chart.setSecurityVisible(visible);
+    }
+
     @Override
     public void onRecalculationNeeded()
     {
-        if (securitySelection != null)
-            setInput(securitySelection);
+        if (securitySelection == null || refreshPending || chart.getControl().isDisposed())
+            return;
+
+        refreshPending = true;
+        long version = selectionVersion;
+        var control = chart.getControl();
+        control.getDisplay().asyncExec(() -> {
+            refreshPending = false;
+            if (!control.isDisposed() && version == selectionVersion)
+                setInput(securitySelection);
+        });
     }
 }

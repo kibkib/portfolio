@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.ui.views.securitychart;
 
+import java.text.DecimalFormat;
 import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -120,6 +121,7 @@ public class SharesHeldChartSeries
             series.setAntialias(chart.getAntialias());
             series.setLineColor(chart.getSharesHeldColor());
             series.setVisibleInLegend(index == 0);
+            timelineChart.getToolTip().overrideValueFormat(label, new DecimalFormat(Values.Share.pattern()));
         }
     }
 
