@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.ToDoubleFunction;
 
 import com.google.common.primitives.Doubles;
 
@@ -17,15 +18,22 @@ public class ExponentialMovingAverage
 {
     private int rangeEMA;
     private double smoothingFactor;
-    private Security security;
+    private final List<SecurityPrice> prices;
+    private final ToDoubleFunction<SecurityPrice> quote;
     private ChartInterval interval;
     private ChartLineSeriesAxes result;
 
     public ExponentialMovingAverage(int rangeEMA, Security security, ChartInterval interval)
     {
+        this(rangeEMA, security == null ? List.of() : security.getPricesIncludingLatest(), interval, null);
+    }
+
+    ExponentialMovingAverage(int rangeEMA, List<SecurityPrice> prices, ChartInterval interval, ToDoubleFunction<SecurityPrice> quote)
+    {
         this.rangeEMA = rangeEMA;
         this.smoothingFactor = 2.0 / (this.rangeEMA + 1);
-        this.security = security;
+        this.prices = prices;
+        this.quote = quote;
         this.interval = Objects.requireNonNull(interval);
 
         this.result = new ChartLineSeriesAxes();
@@ -42,6 +50,11 @@ public class ExponentialMovingAverage
     public ChartLineSeriesAxes getEMA()
     {
         return this.result;
+    }
+
+    private double quoteValue(SecurityPrice price)
+    {
+        return quote == null ? price.getValue() / Values.Quote.divider() : quote.applyAsDouble(price);
     }
 
     /**
@@ -67,10 +80,6 @@ public class ExponentialMovingAverage
      */
     private void calculateEMA()
     {
-        if (security == null)
-            return;
-
-        List<SecurityPrice> prices = security.getPricesIncludingLatest();
         if (prices == null)
             return;
 
@@ -87,7 +96,7 @@ public class ExponentialMovingAverage
         List<Double> valuesEMA = new ArrayList<>();
 
         // see the running EMA with the first value
-        double ema = prices.get(index).getValue() / Values.Quote.divider();
+        double ema = quoteValue(prices.get(index));
 
         for (int i = 0; i < prices.size(); i++) // NOSONAR
         {
@@ -95,7 +104,7 @@ public class ExponentialMovingAverage
             if (date.isAfter(interval.getEnd()))
                 break;
 
-            ema = (prices.get(i).getValue() / Values.Quote.divider() * smoothingFactor) + (ema * (1 - smoothingFactor));
+            ema = (quoteValue(prices.get(i)) * smoothingFactor) + (ema * (1 - smoothingFactor));
 
             if (date.isBefore(interval.getStart()))
                 continue;
