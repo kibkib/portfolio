@@ -110,7 +110,7 @@ class MeasurementTool implements ChartTool
             var buffer = new StringBuilder();
             buffer.append(String.valueOf(ChronoUnit.DAYS.between(start.date(), end.date())));
             buffer.append(" | "); //$NON-NLS-1$
-            buffer.append(chart.getToolTip().getDefaultValueFormat().format(end.valueYAxis() - start.valueYAxis()));
+            buffer.append(chart.formatMeasurementDifference(end.valueYAxis() - start.valueYAxis()));
             if (showRelativeChange)
             {
                 buffer.append(" | "); //$NON-NLS-1$
