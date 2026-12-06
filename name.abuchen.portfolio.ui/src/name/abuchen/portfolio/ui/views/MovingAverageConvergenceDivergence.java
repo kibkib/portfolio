@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.ToDoubleFunction;
 
 import com.google.common.collect.Iterables;
 import com.google.common.primitives.Doubles;
@@ -22,14 +23,21 @@ public class MovingAverageConvergenceDivergence
     private static final int SIGNAL_LINE_PERIOD = 9;
     private static final int MAX_MACD_PERIOD = Math.max(MACD_MINUEND_PERIOD, MACD_SUBTRAHEND_PERIOD);
     private static final int SIGNAL_LINE_START = SIGNAL_LINE_PERIOD + MAX_MACD_PERIOD - 1;
-    private Security security;
+    private final List<SecurityPrice> prices;
+    private final ToDoubleFunction<SecurityPrice> quote;
     private ChartInterval interval;
     private ChartLineSeriesAxes macd;
     private ChartLineSeriesAxes signalLine;
 
     public MovingAverageConvergenceDivergence(Security security, ChartInterval interval)
     {
-        this.security = Objects.requireNonNull(security);
+        this(Objects.requireNonNull(security).getPricesIncludingLatest(), interval, null);
+    }
+
+    MovingAverageConvergenceDivergence(List<SecurityPrice> prices, ChartInterval interval, ToDoubleFunction<SecurityPrice> quote)
+    {
+        this.prices = prices;
+        this.quote = quote;
         this.interval = Objects.requireNonNull(interval);
 
         calculateMacd();
@@ -45,9 +53,13 @@ public class MovingAverageConvergenceDivergence
         return Optional.ofNullable(signalLine);
     }
 
+    private double quoteValue(SecurityPrice price)
+    {
+        return quote == null ? price.getValue() / Values.Quote.divider() : quote.applyAsDouble(price);
+    }
+
     private void calculateMacd()
     {
-        List<SecurityPrice> prices = security.getPricesIncludingLatest();
         if (prices.isEmpty())
             return;
 
@@ -71,7 +83,7 @@ public class MovingAverageConvergenceDivergence
             if (date.isAfter(interval.getEnd()))
                 break;
 
-            double valueDivided = price.getValue() / Values.Quote.divider();
+            double valueDivided = quoteValue(price);
             double minuendEma = minuendEmaCalc.average(valueDivided);
             double subtrahendEma = subtrahendEmaCalc.average(valueDivided);
             double macdValue = minuendEma - subtrahendEma;
