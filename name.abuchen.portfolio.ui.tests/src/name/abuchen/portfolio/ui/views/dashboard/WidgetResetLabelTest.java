@@ -17,20 +17,25 @@ import org.eclipse.jface.action.IAction;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.preference.PreferenceStore;
+import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swt.widgets.Menu;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 
 import name.abuchen.portfolio.junit.AccountBuilder;
+import name.abuchen.portfolio.junit.PortfolioBuilder;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
 import name.abuchen.portfolio.model.Dashboard;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
+import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
 
@@ -481,5 +486,128 @@ public class WidgetResetLabelTest
         assertEquals(widget.getLabel(), customCopy.getWidget().getLabel());
         assertEquals(widget.getConfiguration(), customCopy.getWidget().getConfiguration());
         assertTrue(reset(customCopy).isEnabled());
+    }
+
+    @Test
+    public void monthlyFeesUsesItsPortfolioFilterAndConfiguredPeriod()
+    {
+        var client = new Client();
+        var account = new AccountBuilder().addTo(client);
+        account.setName("Account");
+        var portfolio = new PortfolioBuilder(account).addTo(client);
+        portfolio.setName("ETF");
+        var dashboardData = data(client);
+        var period = new ReportingPeriod.YearX(2026);
+        dashboardData.setDefaultReportingPeriod(period);
+        var widget = WidgetFactory.HEATMAP_FEES.constructWidget();
+        widget.getConfiguration().put(Dashboard.Config.CLIENT_FILTER.name(),
+                        portfolio.getUUID() + "," + account.getUUID());
+
+        assertEquals(WidgetFactory.HEATMAP_FEES.getLabel() + ", ETF + Account",
+                        WidgetFactory.HEATMAP_FEES.constructDelegate(widget, dashboardData).getDefaultLabel());
+        widget.getConfiguration().put(Dashboard.Config.REPORTING_PERIOD.name(), period.getCode());
+        assertEquals(WidgetFactory.HEATMAP_FEES.getLabel() + ", ETF + Account, 2026",
+                        WidgetFactory.HEATMAP_FEES.constructDelegate(widget, dashboardData).getDefaultLabel());
+    }
+
+    @Test
+    public void switchingBetweenSharedAndOwnPeriodsFollowsOnlyTheDefaultLabel()
+    {
+        var dashboardData = data(new Client());
+        var year = new ReportingPeriod.YearX(2026);
+        dashboardData.setDefaultReportingPeriod(year);
+        var widget = WidgetFactory.TOTAL_SUM.constructWidget();
+        var delegate = new TestDelegate(widget, dashboardData);
+        delegate.addConfig(new DataSeriesConfig(delegate, false));
+        var config = new ReportingPeriodConfig(delegate);
+        delegate.addConfig(config);
+        var shared = delegate.getDefaultLabel();
+        widget.setLabel(shared);
+
+        config.setReportingPeriod(year);
+        assertEquals(shared + ", 2026", delegate.displayedLabel);
+        assertFalse(reset(delegate).isEnabled());
+        var relative = new ReportingPeriod.LastX(1, 0);
+        config.setReportingPeriod(relative);
+        assertEquals(shared + ", " + relative, delegate.displayedLabel);
+        assertFalse(reset(delegate).isEnabled());
+        config.setReportingPeriod(null);
+        assertEquals(shared, delegate.displayedLabel);
+        assertFalse(widget.getConfiguration().containsKey(Dashboard.Config.REPORTING_PERIOD.name()));
+
+        widget.setLabel("My exact text");
+        config.setReportingPeriod(year);
+        assertEquals("My exact text", delegate.displayedLabel);
+        assertTrue(reset(delegate).isEnabled());
+        reset(delegate).run();
+        assertEquals(shared + ", 2026", delegate.displayedLabel);
+        assertFalse(reset(delegate).isEnabled());
+    }
+
+    @Test
+    public void changingPortfolioFilterUpdatesOnlyTheDefaultLabel()
+    {
+        var client = new Client();
+        var account = new AccountBuilder().addTo(client);
+        var portfolio = new PortfolioBuilder(account).addTo(client);
+        portfolio.setName("ETF");
+        var widget = WidgetFactory.HEATMAP_FEES.constructWidget();
+        var delegate = new TestDelegate(widget, data(client));
+        var config = new ClientFilterConfig(delegate);
+        delegate.addConfig(config);
+        widget.setLabel(delegate.getDefaultLabel());
+
+        var manager = new MenuManager();
+        manager.add(new Separator(DashboardView.INFO_MENU_GROUP_NAME));
+        config.menuAboutToShow(manager);
+        var submenu = Arrays.stream(manager.getItems()).filter(MenuManager.class::isInstance)
+                        .map(MenuManager.class::cast).findFirst().orElseThrow();
+        var nativeMenu = new Menu(shell);
+        try
+        {
+            for (var item : submenu.getItems())
+                item.fill(nativeMenu, -1);
+            Arrays.stream(nativeMenu.getItems()).filter(item -> item.getText().equals("ETF")).findFirst().orElseThrow()
+                            .notifyListeners(SWT.Selection, new Event());
+            assertEquals(WidgetFactory.HEATMAP_FEES.getLabel() + ", ETF", delegate.displayedLabel);
+            assertFalse(reset(delegate).isEnabled());
+        }
+        finally
+        {
+            nativeMenu.dispose();
+            manager.dispose();
+        }
+    }
+
+    @Test
+    public void olderDefaultIsPreservedUntilExplicitResetAndWhenCopied()
+    {
+        var dashboardData = data(new Client());
+        var widget = WidgetFactory.HEATMAP_FEES.constructWidget();
+        var oldLabel = WidgetFactory.HEATMAP_FEES.getLabel();
+        widget.setLabel(oldLabel);
+        var copy = WidgetFactory.HEATMAP_FEES.constructDelegate(widget.copy(), dashboardData);
+        assertEquals(oldLabel, copy.getWidget().getLabel());
+        assertTrue(reset(copy).isEnabled());
+        assertEquals(oldLabel + ", " + Messages.PerformanceChartLabelEntirePortfolio, copy.getDefaultLabel());
+
+        var delegate = new TestDelegate(copy.getWidget(), dashboardData);
+        delegate.addConfig(new ClientFilterConfig(delegate));
+        var period = new ReportingPeriodConfig(delegate);
+        delegate.addConfig(period);
+        period.setReportingPeriod(new ReportingPeriod.YearX(2026));
+        assertEquals(oldLabel, delegate.displayedLabel);
+        reset(delegate).run();
+        assertEquals(oldLabel + ", " + Messages.PerformanceChartLabelEntirePortfolio + ", 2026",
+                        delegate.displayedLabel);
+        assertFalse(reset(delegate).isEnabled());
+    }
+
+    @Test
+    public void widgetsWithoutSeriesOrPeriodsKeepOnlyTheirLocalizedName()
+    {
+        var widget = WidgetFactory.HEADING.constructNewWidget(data(new Client()));
+        assertEquals(WidgetFactory.HEADING.getLabel(), widget.getDefaultLabel());
+        assertFalse(reset(widget).isEnabled());
     }
 }

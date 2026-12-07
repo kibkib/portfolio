@@ -81,13 +81,12 @@ public class ChartWidget extends WidgetDelegate<Object>
 
             MenuManager subMenu = new MenuManager(Messages.ClientEditorLabelChart);
 
-            this.configSet.getConfigurations().forEach(c -> subMenu.add(new MenuContribution(c.getName(), () -> {
-                config = c;
-                delegate.getWidget().getConfiguration().put(Dashboard.Config.CONFIG_UUID.name(), c.getUUID());
-
-                delegate.update();
-                delegate.getClient().touch();
-            }, c.equals(config))));
+            this.configSet.getConfigurations().forEach(c -> subMenu.add(new MenuContribution(c.getName(),
+                            () -> delegate.updateLabelAndRefresh(() -> {
+                                config = c;
+                                delegate.getWidget().getConfiguration().put(Dashboard.Config.CONFIG_UUID.name(),
+                                                c.getUUID());
+                            }), c.equals(config))));
 
             manager.add(subMenu);
         }
@@ -100,6 +99,12 @@ public class ChartWidget extends WidgetDelegate<Object>
         public String getUUID()
         {
             return config != null ? config.getUUID() : null;
+        }
+
+        @Override
+        public String getDataSeriesLabel()
+        {
+            return WidgetDelegate.formatDataSeries(new DataSeriesSerializer().fromString(dataSeriesSet, getData(), false));
         }
 
         @Override

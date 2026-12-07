@@ -19,10 +19,16 @@ public class DataSeriesSerializer
 {
     public List<DataSeries> fromString(DataSeriesSet set, String config)
     {
+        return fromString(set, config, true);
+    }
+
+    /** Resolves selected series, optionally restoring their saved appearance. */
+    public List<DataSeries> fromString(DataSeriesSet set, String config, boolean applyAppearance)
+    {
         List<DataSeries> series = new ArrayList<>();
 
         if (config != null && config.trim().length() > 0)
-            load(set, config, series);
+            load(set, config, series, applyAppearance);
 
         if (series.isEmpty())
             set.getAvailableSeries().stream().filter(
@@ -33,7 +39,7 @@ public class DataSeriesSerializer
         return series;
     }
 
-    private void load(DataSeriesSet set, String config, List<DataSeries> series)
+    private void load(DataSeriesSet set, String config, List<DataSeries> series, boolean applyAppearance)
     {
         Map<String, DataSeries> uuid2series = set.getAvailableSeries().stream()
                         .collect(Collectors.toMap(DataSeries::getUUID, s -> s));
@@ -51,6 +57,8 @@ public class DataSeriesSerializer
             if (s != null)
             {
                 series.add(s);
+                if (!applyAppearance)
+                    continue;
 
                 if (data.length >= 4)
                 {

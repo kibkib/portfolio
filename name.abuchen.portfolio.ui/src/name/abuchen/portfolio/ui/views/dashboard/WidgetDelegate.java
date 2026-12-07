@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.eclipse.swt.widgets.Composite;
@@ -11,6 +12,7 @@ import org.eclipse.swt.widgets.Control;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Dashboard;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
 
 /**
  * Base UI class for a widget. <D> represents the data object which is
@@ -84,8 +86,27 @@ public abstract class WidgetDelegate<D>
     public String getDefaultLabel()
     {
         String label = WidgetFactory.valueOf(getWidget().getType()).getLabel();
-        return optionallyGet(DataSeriesConfig.class).map(DataSeriesConfig::getDataSeries)
-                        .map(series -> label + ", " + series.getLabel()).orElse(label); //$NON-NLS-1$
+        String series = config.stream().map(WidgetConfig::getDataSeriesLabel).filter(s -> !s.isBlank())
+                        .collect(Collectors.joining(" / ")); //$NON-NLS-1$
+        String period = optionallyGet(ReportingPeriodConfig.class).map(ReportingPeriodConfig::getOwnPeriodLabel)
+                        .orElse(""); //$NON-NLS-1$
+        return Stream.of(label, series, period).filter(s -> !s.isBlank()).collect(Collectors.joining(", ")); //$NON-NLS-1$
+    }
+
+    static String formatDataSeries(List<DataSeries> series)
+    {
+        return series.stream().map(DataSeries::getLabel).filter(s -> !s.isBlank())
+                        .collect(Collectors.joining(" / ")); //$NON-NLS-1$
+    }
+
+    final void updateLabelAndRefresh(Runnable configurationChange)
+    {
+        boolean usesDefaultLabel = getDefaultLabel().equals(widget.getLabel());
+        configurationChange.run();
+        if (usesDefaultLabel)
+            widget.setLabel(getDefaultLabel());
+        update();
+        getClient().touch();
     }
 
     public abstract Composite createControl(Composite parent, DashboardResources resources);
