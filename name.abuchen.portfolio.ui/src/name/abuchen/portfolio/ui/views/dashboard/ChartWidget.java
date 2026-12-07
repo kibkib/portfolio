@@ -4,6 +4,7 @@ import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Supplier;
 
 import jakarta.inject.Inject;
@@ -206,9 +207,11 @@ public class ChartWidget extends WidgetDelegate<Object>
         addConfig(new ReportingPeriodConfig(this));
         addConfig(new ChartHeightConfig(this));
 
-        // Recognize defaults saved by both earlier chart label formats.
+        // Recognize exact defaults saved by earlier chart label formats.
+        WidgetFactory factory = getFactory(widget);
         String label = getDefaultLabel();
-        if (!label.equals(widget.getLabel()) && (getFactory(widget).getLabel().equals(widget.getLabel())
+        if (!label.equals(widget.getLabel()) && (factory.getLabel().equals(widget.getLabel())
+                        || formatLabel(factory, get(ReportingPeriodConfig.class).getReportingPeriod()).equals(widget.getLabel())
                         || super.getDefaultLabel().equals(widget.getLabel())))
         {
             widget.setLabel(label);
@@ -219,7 +222,9 @@ public class ChartWidget extends WidgetDelegate<Object>
     @Override
     public String getDefaultLabel()
     {
-        return formatLabel(getFactory(getWidget()), get(ReportingPeriodConfig.class).getReportingPeriod());
+        ReportingPeriod period = get(ReportingPeriodConfig.class).getReportingPeriod();
+        ReportingPeriod dashboardPeriod = getDashboardData().getDefaultReportingPeriod();
+        return formatLabel(getFactory(getWidget()), Objects.equals(period, dashboardPeriod) ? null : period);
     }
 
     private static WidgetFactory getFactory(Widget widget)
@@ -242,11 +247,16 @@ public class ChartWidget extends WidgetDelegate<Object>
                             && !WidgetFactory.ASSET_CHART.name().equals(widget.getType()))
                 continue;
 
+            ReportingPeriod ownPeriod = ReportingPeriodConfig.readOwnReportingPeriod(widget);
+            if (ownPeriod == null)
+                continue;
+
             WidgetFactory factory = getFactory(widget);
-            if (formatLabel(factory, previous).equals(widget.getLabel())
-                            && ReportingPeriodConfig.readOwnReportingPeriod(widget) == null)
+            String previousLabel = formatLabel(factory, ownPeriod.equals(previous) ? null : ownPeriod);
+            String currentLabel = formatLabel(factory, ownPeriod.equals(current) ? null : ownPeriod);
+            if (!previousLabel.equals(currentLabel) && previousLabel.equals(widget.getLabel()))
             {
-                widget.setLabel(formatLabel(factory, current));
+                widget.setLabel(currentLabel);
                 changed = true;
             }
         }
