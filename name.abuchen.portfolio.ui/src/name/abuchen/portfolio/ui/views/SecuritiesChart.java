@@ -298,6 +298,7 @@ public class SecuritiesChart
         SHOW_DATA_EXTREMES_LABEL(Messages.LabelChartDetailSettingsShowExtremeDataLabel), //
         SHOW_MISSING_TRADING_DAYS(Messages.LabelChartDetailSettingsShowMissingTradingDays), //
         SHOW_LIMITS(Messages.LabelChartDetailSettingsShowLimits), //
+        SHOW_LATEST_QUOTE(Messages.LabelChartDetailMarkerLatestQuote), //
         SHOW_PERCENTAGE_AXIS(Messages.LabelChartDetailSettingsShowPercentageAxis), //
         SHOW_MAIN_HORIZONTAL_LINES(Messages.LabelChartDetailSettingsShowHorizontalLinesMain), //
         SHOW_PERCENTAGE_HORIZONTAL_LINES(Messages.LabelChartDetailSettingsShowHorizontalLinesPercentage);
@@ -406,6 +407,8 @@ public class SecuritiesChart
     private static final String PREF_KEY = "security-chart-details"; //$NON-NLS-1$
 
     private static final String CURRENCY_PREF_KEY = "security-chart-currency"; //$NON-NLS-1$
+
+    private static final String LATEST_QUOTE_SERIES = "security-chart:latest-quote"; //$NON-NLS-1$
 
     private static final int MAX_SECURITIES_BENCHMARK = 10;
 
@@ -1021,6 +1024,7 @@ public class SecuritiesChart
         subMenuChartMarker.add(addMenuAction(ChartDetails.FIFOPURCHASE));
         subMenuChartMarker.add(addMenuAction(ChartDetails.FLOATINGAVGPURCHASE));
         subMenuChartMarker.add(addMenuAction(ChartDetails.SHOW_LIMITS));
+        subMenuChartMarker.add(addMenuAction(ChartDetails.SHOW_LATEST_QUOTE));
         subMenuChartIndicator.add(addMenuAction(ChartDetails.BOLLINGERBANDS));
         subMenuChartIndicator.add(addMenuAction(ChartDetails.MACD));
         subMenuChartMovingAverageSMA.add(addMenuAction(ChartDetails.SMA_5DAYS));
@@ -1362,6 +1366,9 @@ public class SecuritiesChart
                                     () -> addChartMarkerBackground(chartInterval, prices, config, indicatorQuote));
                     if (showMarkings && config.contains(ChartDetails.SHOW_LIMITS))
                         addLimitLines(range, security, dates);
+                    if (showMarkings && config.contains(ChartDetails.SHOW_LATEST_QUOTE))
+                        withAvailableRate(Messages.LabelChartDetailMarkerLatestQuote,
+                                        () -> addLatestQuoteLine(prices, range, quote));
                 }
 
                 double[] comparisonQuotes = !isSingleSecurityMode && originalQuotes != null ? values.clone() : null;
@@ -1608,6 +1615,39 @@ public class SecuritiesChart
             addExtremesMarkerLines(prices, quote, chartConfig);
     }
 
+    static Optional<TimelineSeriesModel> latestQuoteLine(List<SecurityPrice> prices, ChartRange range,
+                    ToDoubleFunction<SecurityPrice> quote)
+    {
+        if (range == null || prices.isEmpty())
+            return Optional.empty();
+
+        SecurityPrice latest = prices.getLast();
+        if (latest.getValue() <= 0)
+            return Optional.empty();
+
+        double value = quote.applyAsDouble(latest);
+        if (!Double.isFinite(value) || value <= 0)
+            return Optional.empty();
+
+        LocalDate start = range.startDate;
+        LocalDate end = prices.get(range.start + range.size - 1).getDate();
+        if (start.equals(end))
+        {
+            start = start.minusDays(1);
+            end = end.plusDays(1);
+        }
+
+        return Optional.of(new TimelineSeriesModel(new LocalDate[] { start, end }, new double[] { value, value }));
+    }
+
+    private void addLatestQuoteLine(List<SecurityPrice> prices, ChartRange range, ToDoubleFunction<SecurityPrice> quote)
+    {
+        latestQuoteLine(prices, range, quote).ifPresent(model -> {
+            var line = addPriceReferenceLine(LATEST_QUOTE_SERIES, model, Colors.theme().grayForeground(), 1);
+            line.setDescription(Messages.LabelChartDetailMarkerLatestQuote);
+        });
+    }
+
     private void addLimitLines(ChartRange range, Security security, LocalDate[] quoteDates)
     {
         security.getAttributes().getMap().forEach((key, val) -> {
@@ -1654,19 +1694,20 @@ public class SecuritiesChart
                 lineID = MessageFormat.format(Messages.LabelWithQualifier, lineID, source);
             }
 
-            @SuppressWarnings("unchecked")
-            ILineSeries<Integer> lineSeriesLimit = (ILineSeries<Integer>) chart.getSeriesSet()
-                            .createSeries(SeriesType.LINE, lineID);
-            lineSeriesLimit.setDataModel(new TimelineSeriesModel(dates, values));
-            lineSeriesLimit.setLineWidth(ChartLineWidth.get());
-            lineSeriesLimit.setLineStyle(LineStyle.DASH);
-            lineSeriesLimit.enableArea(false);
-            lineSeriesLimit.setSymbolType(PlotSymbolType.NONE);
-            lineSeriesLimit.setAntialias(swtAntialias);
-            lineSeriesLimit.setLineColor(Colors.ICON_ORANGE);
-            lineSeriesLimit.setYAxisId(0);
-            lineSeriesLimit.setVisibleInLegend(true);
+            addPriceReferenceLine(lineID, new TimelineSeriesModel(dates, values), Colors.ICON_ORANGE,
+                            ChartLineWidth.get());
         });
+    }
+
+    private ILineSeries<Integer> addPriceReferenceLine(String id, TimelineSeriesModel model, Color color,
+                    int lineWidth)
+    {
+        @SuppressWarnings("unchecked")
+        ILineSeries<Integer> line = (ILineSeries<Integer>) chart.getSeriesSet().createSeries(SeriesType.LINE, id);
+        line.setYAxisId(0);
+        line.setSymbolType(PlotSymbolType.NONE);
+        configureSeriesPainter(line, model, color, lineWidth, LineStyle.DASH, false, true);
+        return line;
     }
 
     private void addSMAMarkerLines(ChartInterval chartInterval, String smaSeries, String smaDaysWording, int smaDays,
