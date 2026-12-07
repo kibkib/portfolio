@@ -621,6 +621,7 @@ public class Messages extends NLS
     public static String LabelChartDetailMarkerHigh;
     public static String LabelChartDetailMarkerHighLow;
     public static String LabelChartDetailMarkerInvestments;
+    public static String LabelChartDetailMarkerLatestQuote;
     public static String LabelChartDetailMarkerLow;
     public static String LabelChartDetailMarkerPurchasePeriodNo;
     public static String LabelChartDetailMovingAverage;
