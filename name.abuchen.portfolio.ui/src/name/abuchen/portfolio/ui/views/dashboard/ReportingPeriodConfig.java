@@ -43,17 +43,22 @@ public class ReportingPeriodConfig implements WidgetConfig
         this.delegate = delegate;
         this.withPastAndFuturePeriods = withPastAndFuturePeriods;
 
-        String code = delegate.getWidget().getConfiguration().get(Dashboard.Config.REPORTING_PERIOD.name());
+        reportingPeriod = readOwnReportingPeriod(delegate.getWidget());
+    }
 
+    static ReportingPeriod readOwnReportingPeriod(Dashboard.Widget widget)
+    {
+        String code = widget.getConfiguration().get(Dashboard.Config.REPORTING_PERIOD.name());
         try
         {
             if (code != null && !code.isEmpty())
-                reportingPeriod = ReportingPeriod.from(code);
+                return ReportingPeriod.from(code);
         }
         catch (IOException ignore)
         {
             PortfolioPlugin.log(ignore);
         }
+        return null;
     }
 
     public ReportingPeriod getReportingPeriod()
