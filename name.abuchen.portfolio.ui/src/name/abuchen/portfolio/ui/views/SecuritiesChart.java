@@ -202,7 +202,7 @@ public class SecuritiesChart
             return tooltip;
         }
 
-        public ChartIntervalOrMessage getInterval(Client client, Security security)
+        public ChartIntervalOrMessage getInterval(Client client, Security security, List<SecurityPrice> prices)
         {
             LocalDate now = LocalDate.now();
 
@@ -246,7 +246,6 @@ public class SecuritiesChart
                                                                     : tx.get(tx.size() - 1).getTransaction()
                                                                                     .getDateTime().toLocalDate()));
                 case ALL:
-                    List<SecurityPrice> prices = security.getPricesIncludingLatest();
                     if (prices.isEmpty())
                         return new ChartIntervalOrMessage(Messages.SecuritiesChart_NoDataMessage_NoPrices);
                     else
@@ -1238,14 +1237,14 @@ public class SecuritiesChart
                     continue;
                 }
 
-                List<SecurityPrice> prices = security.getPricesIncludingLatest();
+                List<SecurityPrice> prices = pricesForChart(security);
                 if (isSingleSecurityMode && prices.isEmpty())
                 {
                     messagePainter.setMessage(Messages.SecuritiesChart_NoDataMessage_NoPrices);
                     return;
                 }
 
-                ChartIntervalOrMessage chartIntervalOrMessage = intervalOption.getInterval(client, security);
+                ChartIntervalOrMessage chartIntervalOrMessage = intervalOption.getInterval(client, security, prices);
                 if (chartIntervalOrMessage.getMessage() != null)
                 {
                     if (isSingleSecurityMode)
@@ -1598,6 +1597,20 @@ public class SecuritiesChart
 
         if (chartConfig.contains(ChartDetails.EXTREMES))
             addExtremesMarkerLines(prices, quote, chartConfig);
+    }
+
+    static List<SecurityPrice> pricesForChart(Security security)
+    {
+        List<SecurityPrice> prices = security.getPricesIncludingLatest();
+        if (!prices.isEmpty())
+        {
+            // Use the valuation quote at the terminal date in the chart's copy.
+            LocalDate date = prices.getLast().getDate();
+            SecurityPrice valuation = security.getSecurityPrice(date);
+            if (date.equals(valuation.getDate()))
+                prices.set(prices.size() - 1, valuation);
+        }
+        return prices;
     }
 
     static Optional<TimelineSeriesModel> latestQuoteLine(List<SecurityPrice> prices, ChartRange range,
