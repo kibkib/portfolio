@@ -203,6 +203,20 @@ public class ChartWidget extends WidgetDelegate<Object>
             addConfig(new AggregationConfig(this));
         addConfig(new ReportingPeriodConfig(this));
         addConfig(new ChartHeightConfig(this));
+
+        // Older charts could store the default title with series and period details.
+        String label = getDefaultLabel();
+        if (!label.equals(widget.getLabel()) && super.getDefaultLabel().equals(widget.getLabel()))
+        {
+            widget.setLabel(label);
+            getClient().touch();
+        }
+    }
+
+    @Override
+    public String getDefaultLabel()
+    {
+        return WidgetFactory.valueOf(getWidget().getType()).getLabel();
     }
 
     @Override
