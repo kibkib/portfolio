@@ -63,16 +63,19 @@ public class ReportingPeriodConfig implements WidgetConfig
 
     public void setReportingPeriod(ReportingPeriod reportingPeriod)
     {
-        this.reportingPeriod = reportingPeriod;
+        delegate.updateLabelAndRefresh(() -> {
+            this.reportingPeriod = reportingPeriod;
+            if (reportingPeriod != null)
+                delegate.getWidget().getConfiguration().put(Dashboard.Config.REPORTING_PERIOD.name(),
+                                reportingPeriod.getCode());
+            else
+                delegate.getWidget().getConfiguration().remove(Dashboard.Config.REPORTING_PERIOD.name());
+        });
+    }
 
-        if (reportingPeriod != null)
-            delegate.getWidget().getConfiguration().put(Dashboard.Config.REPORTING_PERIOD.name(),
-                            reportingPeriod.getCode());
-        else
-            delegate.getWidget().getConfiguration().remove(Dashboard.Config.REPORTING_PERIOD.name());
-
-        delegate.update();
-        delegate.getClient().touch();
+    String getOwnPeriodLabel()
+    {
+        return reportingPeriod != null ? reportingPeriod.toString() : ""; //$NON-NLS-1$
     }
 
     @Override

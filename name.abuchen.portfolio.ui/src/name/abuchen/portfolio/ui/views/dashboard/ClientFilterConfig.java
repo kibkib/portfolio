@@ -11,8 +11,9 @@ import name.abuchen.portfolio.ui.util.LabelOnly;
 
 public class ClientFilterConfig implements WidgetConfig
 {
-    private WidgetDelegate<?> delegate;
-    private ClientFilterMenu menu;
+    private final WidgetDelegate<?> delegate;
+    private final ClientFilterMenu menu;
+    private ClientFilterMenu.Item selectedItem;
 
     public ClientFilterConfig(WidgetDelegate<?> delegate)
     {
@@ -26,16 +27,21 @@ public class ClientFilterConfig implements WidgetConfig
         // select stored/saved filter
         this.menu.getAllItems().filter(item -> item.getId().equals(storedIdent)).findAny()
                         .ifPresent(item -> this.menu.select(item));
+        selectedItem = menu.getSelectedItem();
     }
 
     private void filterSelected()
     {
-        // store/save selected filter
-        delegate.getWidget().getConfiguration().put(Dashboard.Config.CLIENT_FILTER.name(),
-                        menu.getSelectedItem().getId());
+        delegate.updateLabelAndRefresh(() -> {
+            selectedItem = menu.getSelectedItem();
+            delegate.getWidget().getConfiguration().put(Dashboard.Config.CLIENT_FILTER.name(), selectedItem.getId());
+        });
+    }
 
-        delegate.update();
-        delegate.getClient().touch();
+    @Override
+    public String getDataSeriesLabel()
+    {
+        return selectedItem.getLabel();
     }
 
     @Override

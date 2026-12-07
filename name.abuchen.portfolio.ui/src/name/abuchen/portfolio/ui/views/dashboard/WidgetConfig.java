@@ -7,4 +7,9 @@ public interface WidgetConfig
     void menuAboutToShow(IMenuManager manager);
 
     String getLabel();
+
+    default String getDataSeriesLabel()
+    {
+        return ""; //$NON-NLS-1$
+    }
 }
