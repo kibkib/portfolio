@@ -23,12 +23,21 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.90.0-r15
+
+### Enhancement
+
+- **Latest quote line**. Enable a dashed line at the latest available quote
+  in a single-security chart, including when viewing an earlier period.
+
 ## kibkib-v0.90.0-r14
 
 ### Enhancement
 
 - **Security chart currency**. Choose the currency of the historical quote
-  chart and compare securities in a common currency.
+  chart independently of the reporting currency and compare securities in a
+  common currency. The tooltip shows the converted quote and its original
+  currency amount together.
 
 ## kibkib-v0.90.0-r13
 
