@@ -538,7 +538,7 @@ public class WidgetResetLabelTest
     }
 
     @Test
-    public void chartLabelsMigrateAndStayShortThroughSeriesChangesAndReset()
+    public void chartLabelsKeepThePeriodThroughSeriesChangesAndReset()
     {
         for (var factory : List.of(WidgetFactory.ASSET_CHART, WidgetFactory.CHART))
         {
@@ -562,30 +562,78 @@ public class WidgetResetLabelTest
             var widget = factory.constructWidget();
             String name = assets ? Messages.LabelAssetChart : Messages.LabelPerformanceChart;
             var ownPeriod = new ReportingPeriod.YearX(2026);
+            var otherPeriod = new ReportingPeriod.LastX(1, 0);
             widget.getConfiguration().put(Dashboard.Config.REPORTING_PERIOD.name(), ownPeriod.getCode());
             widget.getConfiguration().put(Dashboard.Config.CONFIG_UUID.name(), configured.getUUID());
             var originalConfig = Map.copyOf(widget.getConfiguration());
             widget.setLabel(name + ", " + series.getLabel() + ", " + ownPeriod);
             var chart = new TestChart(widget, data, useCase);
 
-            assertEquals(name, widget.getLabel());
+            assertEquals(name + ", " + ownPeriod, widget.getLabel());
             assertEquals(originalConfig, widget.getConfiguration());
             assertFalse(reset(chart).isEnabled());
 
             selectChartConfiguration(chart, configured.getName(), empty.getName());
             assertEquals(empty.getUUID(), widget.getConfiguration().get(Dashboard.Config.CONFIG_UUID.name()));
-            assertEquals(name, widget.getLabel());
+            assertEquals(name + ", " + ownPeriod, widget.getLabel());
+
+            chart.get(ReportingPeriodConfig.class).setReportingPeriod(otherPeriod);
+            assertEquals(name + ", " + otherPeriod, widget.getLabel());
 
             widget.setLabel(name + " (my saved title)");
             var reopened = new TestChart(widget, data, useCase);
             assertEquals(name + " (my saved title)", widget.getLabel());
             selectChartConfiguration(reopened, empty.getName(), configured.getName());
             assertEquals(configured.getUUID(), widget.getConfiguration().get(Dashboard.Config.CONFIG_UUID.name()));
+            reopened.get(ReportingPeriodConfig.class).setReportingPeriod(ownPeriod);
             assertEquals(name + " (my saved title)", widget.getLabel());
             reset(reopened).run();
-            assertEquals(name, widget.getLabel());
+            assertEquals(name + ", " + ownPeriod, widget.getLabel());
             assertEquals(originalConfig, widget.getConfiguration());
         }
+    }
+
+    @Test
+    public void chartLabelsFollowTheDashboardPeriodOnlyWhileAutomaticAndInherited()
+    {
+        var client = new Client();
+        var initial = new ReportingPeriod.YearX(2025);
+        var next = new ReportingPeriod.YearX(2026);
+        var relative = new ReportingPeriod.LastX(2, 0);
+        var data = data(client);
+        data.setDefaultReportingPeriod(initial);
+
+        var board = new Dashboard("charts");
+        client.addDashboard(board);
+        var column = new Dashboard.Column();
+        board.getColumns().add(column);
+
+        var asset = WidgetFactory.ASSET_CHART.constructNewWidget(data).getWidget();
+        var performance = WidgetFactory.CHART.constructWidget();
+        var chart = new TestChart(performance, data, DataSeries.UseCase.PERFORMANCE);
+        var heading = WidgetFactory.HEADING.constructWidget();
+        column.getWidgets().addAll(List.of(asset, performance, heading));
+        String assetName = Messages.LabelAssetChart;
+        String performanceName = Messages.LabelPerformanceChart;
+        assertEquals(assetName + ", " + initial, asset.getLabel());
+        assertEquals(performanceName + ", " + initial, performance.getLabel());
+
+        data.setDefaultReportingPeriod(next);
+        assertEquals(assetName + ", " + next, asset.getLabel());
+        assertEquals(performanceName + ", " + next, performance.getLabel());
+
+        var periodConfig = chart.get(ReportingPeriodConfig.class);
+        periodConfig.setReportingPeriod(next);
+        asset.setLabel("My asset chart");
+        data.setDefaultReportingPeriod(relative);
+        assertEquals("My asset chart", asset.getLabel());
+        assertEquals(performanceName + ", " + next, performance.getLabel());
+        assertEquals(WidgetFactory.HEADING.getLabel(), heading.getLabel());
+
+        periodConfig.setReportingPeriod(null);
+        assertEquals(performanceName + ", " + relative, performance.getLabel());
+        reset(new TestChart(asset, data, DataSeries.UseCase.STATEMENT_OF_ASSETS)).run();
+        assertEquals(assetName + ", " + relative, asset.getLabel());
     }
 
     private void selectChartConfiguration(ChartWidget chart, String current, String selected)

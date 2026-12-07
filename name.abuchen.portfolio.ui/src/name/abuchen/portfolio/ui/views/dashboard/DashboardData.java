@@ -108,7 +108,10 @@ public class DashboardData
 
     public void setDefaultReportingPeriod(ReportingPeriod reportingPeriod)
     {
+        ReportingPeriod previous = this.defaultReportingPeriod;
         this.defaultReportingPeriod = reportingPeriod;
+        if (previous != null && !previous.equals(reportingPeriod))
+            ChartWidget.updateDashboardPeriodLabels(client, previous, reportingPeriod);
     }
 
     public ReportingPeriod getDefaultReportingPeriod()
