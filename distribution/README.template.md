@@ -10,6 +10,8 @@ on official Portfolio Performance **{{upstream}}**.
 
 - Review a security’s performance and the trades that started in the same reporting period.
 - See how far a security’s quote has moved since your latest purchase.
+- Mark the latest available quote across the selected period in a security chart.
+- Compare security prices in a common currency and see the original quote in the chart tooltip.
 - Choose how many decimal places monetary reports display and restore a dashboard widget’s default title.
 
 ## Download
@@ -41,6 +43,10 @@ records the most recent functional change to each patch.
 ![Formatting settings showing zero decimal places for monetary values](distribution/screenshots/money-display-settings.png)
 
 *[Money display precision](distribution/patches/money-display-precision.md) lets you choose how many decimals monetary reports show, so you can scan amounts in whole currency units while keeping cents in your portfolio.*
+
+![Amazon chart in EUR with a tooltip showing the original USD quote under the converted quote](distribution/screenshots/chart-currency-quote.png)
+
+*[Security chart currency](distribution/patches/security-chart-currency.md) shows the original quote alongside the converted quote.*
 
 See the [screenshot gallery](distribution/screenshots/README.md) for more examples.
 
