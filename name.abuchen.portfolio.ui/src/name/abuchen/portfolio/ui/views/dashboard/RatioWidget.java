@@ -32,16 +32,6 @@ public class RatioWidget extends AbstractIndicatorWidget<Object>
     }
 
     @Override
-    public String getDefaultLabel()
-    {
-        String label = super.getDefaultLabel();
-        if (get(DataSeriesConfig.class).getDataSeries() == null)
-            return label;
-        var secondary = get(BaseDataSeriesConfig.class).getDataSeries();
-        return secondary == null ? label : label + " / " + secondary.getLabel(); //$NON-NLS-1$
-    }
-
-    @Override
     public Supplier<Object> getUpdateTask()
     {
         return () -> {
