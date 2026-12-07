@@ -61,16 +61,16 @@ public class DataSeriesConfig implements WidgetConfig
 
     public void setDataSeries(DataSeries dataSeries)
     {
-        boolean usesDefaultLabel = delegate.getDefaultLabel().equals(delegate.getWidget().getLabel());
-        this.dataSeries = dataSeries;
+        delegate.updateLabelAndRefresh(() -> {
+            this.dataSeries = dataSeries;
+            delegate.getWidget().getConfiguration().put(configurationKey.name(), dataSeries.getUUID());
+        });
+    }
 
-        delegate.getWidget().getConfiguration().put(configurationKey.name(), dataSeries.getUUID());
-
-        if (usesDefaultLabel)
-            delegate.getWidget().setLabel(delegate.getDefaultLabel());
-
-        delegate.update();
-        delegate.getClient().touch();
+    @Override
+    public String getDataSeriesLabel()
+    {
+        return dataSeries != null ? dataSeries.getLabel() : ""; //$NON-NLS-1$
     }
 
     @Override

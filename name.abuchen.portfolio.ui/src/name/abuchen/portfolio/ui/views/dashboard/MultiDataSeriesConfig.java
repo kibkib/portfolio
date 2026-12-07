@@ -16,6 +16,7 @@ import name.abuchen.portfolio.ui.views.dataseries.DataSeriesSerializer;
 public class MultiDataSeriesConfig implements WidgetConfig
 {
     private final BasicDataSeriesConfigurator configurator;
+    private List<DataSeries> selectedSeries;
 
     public MultiDataSeriesConfig(WidgetDelegate<?> delegate)
     {
@@ -25,14 +26,20 @@ public class MultiDataSeriesConfig implements WidgetConfig
         String selected = delegate.getWidget().getConfiguration().get(Dashboard.Config.DATA_SERIES.name());
         if (selected != null && !selected.isEmpty())
             configurator.setSelectedData(selected);
+        selectedSeries = List.copyOf(configurator.getSelectedDataSeries());
 
-        configurator.addListener(() -> {
+        configurator.addListener(() -> delegate.updateLabelAndRefresh(() -> {
+            selectedSeries = List.copyOf(configurator.getSelectedDataSeries());
             delegate.getWidget().getConfiguration().put(Dashboard.Config.DATA_SERIES.name(),
-                            new DataSeriesSerializer().toString(configurator.getSelectedDataSeries()));
+                            new DataSeriesSerializer().toString(selectedSeries));
+        }));
 
-            delegate.update();
-            delegate.getClient().touch();
-        });
+    }
+
+    @Override
+    public String getDataSeriesLabel()
+    {
+        return WidgetDelegate.formatDataSeries(selectedSeries);
     }
 
     public List<DataSeries> getDataSeries()
