@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -33,11 +34,17 @@ import name.abuchen.portfolio.junit.AccountBuilder;
 import name.abuchen.portfolio.junit.PortfolioBuilder;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.ConfigurationSet;
 import name.abuchen.portfolio.model.Dashboard;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.views.PerformanceChartView;
+import name.abuchen.portfolio.ui.views.StatementOfAssetsHistoryView;
+import name.abuchen.portfolio.ui.views.dataseries.BasicDataSeriesConfigurator;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeriesSerializer;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeriesSet;
 
 @SuppressWarnings("nls")
 public class WidgetResetLabelTest
@@ -105,6 +112,26 @@ public class WidgetResetLabelTest
         public void update(Object data)
         {
             displayedLabel = getWidget().getLabel();
+        }
+    }
+
+    private static class TestChart extends ChartWidget
+    {
+        TestChart(Dashboard.Widget widget, DashboardData data, DataSeries.UseCase useCase)
+        {
+            super(widget, data, useCase);
+        }
+
+        @Override
+        public Supplier<Object> getUpdateTask()
+        {
+            return () -> null;
+        }
+
+        @Override
+        public void update(Object data)
+        {
+            // The test exercises the menu and model without a chart control.
         }
     }
 
@@ -508,6 +535,72 @@ public class WidgetResetLabelTest
         widget.getConfiguration().put(Dashboard.Config.REPORTING_PERIOD.name(), period.getCode());
         assertEquals(WidgetFactory.HEATMAP_FEES.getLabel() + ", ETF + Account, 2026",
                         WidgetFactory.HEATMAP_FEES.constructDelegate(widget, dashboardData).getDefaultLabel());
+    }
+
+    @Test
+    public void chartLabelsMigrateAndStayShortThroughSeriesChangesAndReset()
+    {
+        for (var factory : List.of(WidgetFactory.ASSET_CHART, WidgetFactory.CHART))
+        {
+            boolean assets = factory == WidgetFactory.ASSET_CHART;
+            var useCase = assets ? DataSeries.UseCase.STATEMENT_OF_ASSETS : DataSeries.UseCase.PERFORMANCE;
+            var chartView = assets ? StatementOfAssetsHistoryView.class : PerformanceChartView.class;
+            var client = new Client();
+            var account = new AccountBuilder().addTo(client);
+            new PortfolioBuilder(account).addTo(client).setName("Project ETF");
+            var data = data(client);
+            var series = new DataSeriesSet(client, data.getPreferences(), useCase).getAvailableSeries().stream()
+                            .filter(s -> s.getType() == DataSeries.Type.PORTFOLIO).findFirst().orElseThrow();
+            var configSet = client.getSettings().getConfigurationSet(
+                            chartView.getSimpleName() + BasicDataSeriesConfigurator.IDENTIFIER_POSTFIX);
+            var configured = new ConfigurationSet.Configuration("Portfolio series",
+                            new DataSeriesSerializer().toString(List.of(series)));
+            var empty = new ConfigurationSet.Configuration("Empty chart", "");
+            configSet.add(configured);
+            configSet.add(empty);
+
+            var widget = factory.constructWidget();
+            String name = assets ? Messages.LabelAssetChart : Messages.LabelPerformanceChart;
+            var ownPeriod = new ReportingPeriod.YearX(2026);
+            widget.getConfiguration().put(Dashboard.Config.REPORTING_PERIOD.name(), ownPeriod.getCode());
+            widget.getConfiguration().put(Dashboard.Config.CONFIG_UUID.name(), configured.getUUID());
+            var originalConfig = Map.copyOf(widget.getConfiguration());
+            widget.setLabel(name + ", " + series.getLabel() + ", " + ownPeriod);
+            var chart = new TestChart(widget, data, useCase);
+
+            assertEquals(name, widget.getLabel());
+            assertEquals(originalConfig, widget.getConfiguration());
+            assertFalse(reset(chart).isEnabled());
+
+            selectChartConfiguration(chart, configured.getName(), empty.getName());
+            assertEquals(empty.getUUID(), widget.getConfiguration().get(Dashboard.Config.CONFIG_UUID.name()));
+            assertEquals(name, widget.getLabel());
+
+            widget.setLabel(name + " (my saved title)");
+            var reopened = new TestChart(widget, data, useCase);
+            assertEquals(name + " (my saved title)", widget.getLabel());
+            selectChartConfiguration(reopened, empty.getName(), configured.getName());
+            assertEquals(configured.getUUID(), widget.getConfiguration().get(Dashboard.Config.CONFIG_UUID.name()));
+            assertEquals(name + " (my saved title)", widget.getLabel());
+            reset(reopened).run();
+            assertEquals(name, widget.getLabel());
+            assertEquals(originalConfig, widget.getConfiguration());
+        }
+    }
+
+    private void selectChartConfiguration(ChartWidget chart, String current, String selected)
+    {
+        var manager = new MenuManager();
+        manager.add(new Separator(DashboardView.INFO_MENU_GROUP_NAME));
+        chart.getWidgetConfigs().filter(config -> (Messages.ClientEditorLabelChart + ": " + current).equals(config.getLabel()))
+                        .findFirst().orElseThrow().menuAboutToShow(manager);
+        var chartMenu = Arrays.stream(manager.getItems()).filter(MenuManager.class::isInstance)
+                        .map(MenuManager.class::cast).findFirst().orElseThrow();
+        var nativeMenu = chartMenu.createContextMenu(shell);
+        chartMenu.update(true);
+        Arrays.stream(nativeMenu.getItems()).filter(item -> selected.equals(item.getText())).findFirst().orElseThrow()
+                        .notifyListeners(SWT.Selection, new Event());
+        manager.dispose();
     }
 
     @Test
