@@ -54,14 +54,12 @@ public class ExchangeRateSeriesConfig implements WidgetConfig
         MenuManager subMenu = new MenuManager(Messages.LabelExchangeRate);
 
         available.stream().forEach(ts -> {
-            SimpleAction action = new SimpleAction(ts.getLabel(), a -> {
+            SimpleAction action = new SimpleAction(ts.getLabel(), a -> delegate.updateLabelAndRefresh(() -> {
                 series = ts;
                 String code = ts.getBaseCurrency() + '/' + ts.getTermCurrency();
                 delegate.getWidget().getConfiguration().put(Dashboard.Config.EXCHANGE_RATE_SERIES.name(), code);
 
-                delegate.update();
-                delegate.getClient().touch();
-            });
+            }));
             action.setChecked(series.equals(ts));
             subMenu.add(action);
         });
@@ -79,5 +77,11 @@ public class ExchangeRateSeriesConfig implements WidgetConfig
     public ExchangeRateTimeSeries getSeries()
     {
         return series;
+    }
+
+    @Override
+    public String getDataSeriesLabel()
+    {
+        return series.getLabel();
     }
 }
