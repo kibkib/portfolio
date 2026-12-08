@@ -22,11 +22,11 @@ The feature uses the existing dashed price-reference series, chart settings prop
 
 The chart uses one effective quote series for prices, comparisons, indicators and tooltips. It resolves the final observation with the same price lookup used by valuation. The previous-close and change columns retain the existing upstream calculation, including its preference for a historical close when the dates coincide.
 
-The regression suite includes quote precedence, historical-only and live-only data, live updates, currency conversion, earlier periods, and the dashed line. All 7 focused regressions passed. The combined r15 candidate recorded 5,692 Maven tests with zero failures and errors and 1 skipped. Source audit and Czech translation verification passed. The portable ZIP, Windows installer and Linux archive were packaged from the same commit using the verified Maven outputs. The installer and Linux release received static package checks.
+The regression suite includes quote precedence, historical-only and live-only data, live updates, currency conversion, earlier periods, and the dashed line. All 7 focused regressions passed within the 5,693-test release Maven suite. Source audit and Czech translation verification also passed.
 
-## Suggested screenshot captures
+## Example
 
-Use the bundled Kommer example and select one security. Capture the settings menu with **Markings → Latest quote line** visible. Then enable the option and capture the full lower chart with its line and legend. Use a period that contains example quotes.
+In the bundled Kommer example, select one security with quote history. Enable **Markings → Latest quote line** and compare the dashed line with the latest quote in the security list.
 
 ## Credits
 

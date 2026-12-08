@@ -33,7 +33,7 @@ shows the same title without the year.
 An **Asset Chart** showing a filtered portfolio and **Performance Chart**
 showing several series keep their titles when those selections change. For
 example, an Asset Chart set to 2026 on a dashboard set to 2025 shows
-**Asset Chart, 2026** in English and **Přehled majetku – graf, 2026** in Czech.
+**Statement of Assets - Chart, 2026** in English and **Přehled majetku – graf, 2026** in Czech.
 It shows just the widget name when both use 2026 or when the widget inherits
 the dashboard period. The legend identifies the plotted series.
 
@@ -158,4 +158,4 @@ regressions. Its full standalone Maven suite recorded 5,608 cases,
 
 Author: kibkib, with AI assistance. No upstream PR has been submitted for this patch.
 
-The chart reporting-period update is verified separately in the r15 QUICK candidate.
+All 23 widget regressions passed within the 5,693-test r15 release Maven suite.

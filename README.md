@@ -10,9 +10,10 @@ on official Portfolio Performance **0.90.0**.
 
 - Review a security’s performance and the trades that started in the same reporting period.
 - See how far a security’s quote has moved since your latest purchase.
-- Mark the latest available quote across the selected period in a security chart.
+- Mark the latest available quote across the selected period in a security chart. The final chart point uses the same quote as the Quote column for that date.
 - Compare security prices in a common currency and see the original quote in the chart tooltip.
-- Choose how many decimal places monetary reports display and restore a dashboard widget’s default title.
+- Restore a dashboard widget’s default title. Chart widget titles show a separate period when it differs from the dashboard period.
+- Choose how many decimal places monetary reports display.
 
 ## Download
 
@@ -87,7 +88,7 @@ tests and credits. The release notes record the checks for each published build.
 See [manual GitHub Actions builds](distribution/CI-BUILDS.md) for build artifacts
 and qualification scope.
 
-QUICK is a development build with selected tests and an optional Windows ZIP. It is not qualified for release.
+The release notes report the full automated suite and the checks performed on each package.
 
 ## Project and license
 

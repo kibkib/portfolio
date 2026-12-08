@@ -30,9 +30,10 @@ Add verified author names and original PR links when importing external patches.
 - **Latest quote line**. The final chart point uses the same quote as the
   Quote column on that date. Enable a dashed reference line at the latest
   available quote, including when viewing an earlier period.
-- **Reset dashboard widget label**. Asset Chart and Performance Chart use
-  only their localized widget names. Other widgets can include the active
-  data series and an independent reporting period in their default titles.
+- **Reset dashboard widget label**. Asset Chart and Performance Chart show
+  their localized names and include a widget-specific reporting period when
+  it differs from the dashboard period. The default omits data series and
+  filters, and user-edited labels are preserved.
 
 ## kibkib-v0.90.0-r14
 

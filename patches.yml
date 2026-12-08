@@ -475,6 +475,6 @@
       "notes": "Distribution identity only; never include in functional upstream PRs."
     }
   ],
-  "qualification_mode": "QUICK",
+  "qualification_mode": "FULL",
   "public_documentation": true
 }
