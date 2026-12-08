@@ -85,6 +85,10 @@ Add or update tests for any business logic change, especially in `name.abuchen.p
   sloupců bez autorství. Ověřený původ, autory a odkazy na upstream PR eviduj
   v registru a dokumentaci patchů.
 - Screenshoty přebírej pouze od uživatele a ověř, že neobsahují soukromé údaje.
+  Při přípravě publikačního plánu a těsně před zveřejněním znovu projdi
+  kořenovou složku `screenshots/`. Nové či opravené snímky porovnej
+  s dokumentací patchů a poznámkami k vydání. Změnu schváleného obsahu
+  zahrň do nového plánu ke schválení.
   Používej relativní odkazy, anglický alternativní text a popisky. Postup je
   v `distribution/screenshots/README.md`. Při dokumentační změně ověř výstup
   generátoru a odkazy bez Maven testů a sestavení aplikace.

@@ -59,9 +59,9 @@ on a series or period change only if it exactly matched their previous default.
 
 ## Screenshots
 
-![Dashboard menu highlighting the default Maximum Drawdown title with the Entire portfolio data series and the Reset label action](../screenshots/widget-reset-label.png)
+![Dashboard menu highlighting the default Max Drawdown Duration title, Brokerage Account, three-year period, and Reset label](../screenshots/widget-reset-label-updated.png)
 
-*The first gray menu entry previews the default title, including the data series. Choose Reset label to use that title.*
+*The first gray entry previews the default title, including the selected account and reporting period for this widget. Choose **Reset label** to restore it.*
 
 ## Technical details
 

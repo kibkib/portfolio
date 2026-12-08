@@ -59,6 +59,14 @@ records the most recent functional change to each patch.
 
 *[Security chart currency](distribution/patches/security-chart-currency.md) shows the original quote alongside the converted quote.*
 
+![Amazon price chart with the Latest quote line and its Markings menu option highlighted](distribution/screenshots/latest-quote-line.png)
+
+*[Latest quote line](distribution/patches/latest-quote-line.md) marks the latest available quote on the security chart.*
+
+![Dashboard menu highlighting the default Max Drawdown Duration title, Brokerage Account, three-year period, and Reset label](distribution/screenshots/widget-reset-label-updated.png)
+
+*[Reset dashboard widget label](distribution/patches/widget-reset-label.md) previews and restores the default title.*
+
 See the [screenshot gallery](distribution/screenshots/README.md) for more examples.
 
 ## Installation and compatibility

@@ -28,6 +28,12 @@ The regression suite includes quote precedence, historical-only and live-only da
 
 In the bundled Kommer example, select one security with quote history. Enable **Markings → Latest quote line** and compare the dashed line with the latest quote in the security list.
 
+## Screenshots
+
+![Amazon price chart with the Latest quote line and its Markings menu option highlighted](../screenshots/latest-quote-line.png)
+
+*The dashed line marks the latest available quote. Toggle it under **Markings → Latest quote line**.*
+
 ## Credits
 
 Introduced in Portfolio Performance Custom 0.90.0-r15. Author **kibkib, with AI assistance**. No upstream PR has been submitted.

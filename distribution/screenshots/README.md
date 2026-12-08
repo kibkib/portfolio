@@ -9,11 +9,12 @@ patch links for larger context and usage instructions.
 | Performance → Trades | [Shared reporting period](../patches/trades-shared-period.md#screenshots) | The selected period, trade start dates, open and closed trades, and grouped totals. |
 | Statement of Assets | [Last Purchase columns](../patches/last-purchase-columns.md#screenshots) | The latest buy date, execution price and quote change. |
 | Settings → Formatting and Statement of Assets | [Money display precision](../patches/money-display-precision.md#screenshots) | The monetary-only setting and the effect of showing decimals in the report. |
-| Dashboard | [Reset widget label](../patches/widget-reset-label.md#screenshots) | The default title and the Reset label action in the widget menu. |
+| Dashboard | [Reset widget label](../patches/widget-reset-label.md#screenshots) | The default title with its selected account and reporting period, and the Reset label action. |
 | Statement of Assets | [Grouping level](../patches/taxonomy-grouping-level.md#screenshots) | The submenu for selecting the depth of a taxonomy. |
 | Performance → Trades | [Grouping level in Trades](../patches/taxonomy-grouping-level.md#screenshots) | Level 2 of the Asset Allocation taxonomy. |
 | Statement of Assets | [Percentage totals](../patches/statement-of-assets-percentage-totals.md#screenshots) | Capital Gains and Absolute Performance percentages in classification groups and report totals. |
 | Security charts | [Security chart currency](../patches/security-chart-currency.md#screenshots) | The chart currency menu and the same Amazon quote in EUR and USD. |
+| Security charts | [Latest quote line](../patches/latest-quote-line.md#screenshots) | The dashed last-quote reference and its Markings menu option. |
 
 For a future update, capture the same security before and after a period change
 to illustrate [the panel refresh](../patches/security-performance-info-period.md).
@@ -34,3 +35,7 @@ A Czech capture can illustrate the [translation update](../patches/czech-transla
    Add links only after the referenced file is in place.
 5. Regenerate and verify the README with the documentation-only integration
    workflow. Keep screenshots outside the patch table.
+6. Check the local `screenshots/` directory when preparing the publication plan
+   and again immediately before publication. Compare new and revised captures
+   with the patch documentation and release notes. If the approved content
+   changes, update the plan and obtain approval again.
