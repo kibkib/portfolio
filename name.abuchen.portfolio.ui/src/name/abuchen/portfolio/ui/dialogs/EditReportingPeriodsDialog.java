@@ -3,18 +3,23 @@ package name.abuchen.portfolio.ui.dialogs;
 import static name.abuchen.portfolio.util.CollectorsUtil.toMutableList;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Map;
 
 import org.eclipse.jface.action.IMenuManager;
+import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.dialogs.Dialog;
+import org.eclipse.jface.dialogs.InputDialog;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.TableColumnLayout;
 import org.eclipse.jface.util.LocalSelectionTransfer;
 import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.ColumnWeightData;
 import org.eclipse.jface.viewers.IStructuredSelection;
-import org.eclipse.jface.viewers.LabelProvider;
+import org.eclipse.jface.viewers.ColumnLabelProvider;
+import org.eclipse.jface.viewers.ColumnViewerToolTipSupport;
+import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.jface.viewers.TableViewer;
 import org.eclipse.jface.viewers.TableViewerColumn;
 import org.eclipse.jface.viewers.ViewerDropAdapter;
@@ -31,10 +36,13 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Table;
+import org.eclipse.swt.widgets.TableItem;
 
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.editor.ReportingPeriods;
+import name.abuchen.portfolio.ui.editor.ReportingPeriodNotes;
 import name.abuchen.portfolio.ui.util.ContextMenu;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.viewers.CopyPasteSupport;
@@ -46,14 +54,18 @@ public class EditReportingPeriodsDialog extends Dialog
     private TableViewer tableViewer;
     private List<ReportingPeriod> periods;
 
-    public EditReportingPeriodsDialog(Shell parentShell)
+    private final Map<ReportingPeriod, String> notes = new HashMap<>();
+
+    public EditReportingPeriodsDialog(Shell parentShell, ReportingPeriods source)
     {
         super(parentShell);
+        periods = source.stream().collect(toMutableList());
+        periods.forEach(period -> notes.put(period, source.getNote(period)));
     }
 
-    public void setReportingPeriods(Stream<ReportingPeriod> periods)
+    public Map<ReportingPeriod, String> getNotes()
     {
-        this.periods = periods.collect(toMutableList());
+        return Map.copyOf(notes);
     }
 
     public List<ReportingPeriod> getReportingPeriods()
@@ -88,8 +100,22 @@ public class EditReportingPeriodsDialog extends Dialog
         TableViewerColumn column = new TableViewerColumn(tableViewer, SWT.None);
         layout.setColumnData(column.getColumn(), new ColumnWeightData(100));
 
-        tableViewer.setLabelProvider(new LabelProvider()
+        ColumnViewerToolTipSupport.enableFor(tableViewer);
+        column.setLabelProvider(new ColumnLabelProvider()
         {
+            @Override
+            public String getText(Object element)
+            {
+                return TextUtil.limit(getToolTipText(element), 100);
+            }
+
+            @Override
+            public String getToolTipText(Object element)
+            {
+                var period = (ReportingPeriod) element;
+                return ReportingPeriodNotes.format(period, notes.get(period));
+            }
+
             @Override
             public Image getImage(Object element)
             {
@@ -106,7 +132,17 @@ public class EditReportingPeriodsDialog extends Dialog
 
         setupDnD();
 
-        new ContextMenu(tableViewer.getTable(), this::fillContextMenu).hook();
+        table.addListener(SWT.MenuDetect, event -> {
+            if (event.detail == SWT.MENU_MOUSE)
+            {
+                TableItem item = table.getItem(table.toControl(event.x, event.y));
+                if (item == null)
+                    event.doit = false;
+                else
+                    tableViewer.setSelection(new StructuredSelection(item.getData()));
+            }
+        });
+        new ContextMenu(table, this::fillContextMenu).hook();
 
         Label info = new Label(container, SWT.NONE);
         info.setText(TextUtil.tooltip(Messages.LabelReportingPeriodEditTooltip));
@@ -177,7 +213,24 @@ public class EditReportingPeriodsDialog extends Dialog
 
     private void fillContextMenu(IMenuManager manager)
     {
-        manager.add(new SimpleAction(Messages.MenuReportingPeriodDelete, a -> deleteSelectedItems()));
+        var selection = tableViewer.getStructuredSelection();
+        if (selection.getFirstElement() instanceof ReportingPeriod period)
+        {
+            manager.add(new SimpleAction(Messages.MenuReportingPeriodEditNote, a -> editNote(period)));
+            manager.add(new Separator());
+            manager.add(new SimpleAction(Messages.MenuReportingPeriodDelete, a -> deleteSelectedItems()));
+        }
+    }
+
+    private void editNote(ReportingPeriod period)
+    {
+        var dialog = new InputDialog(getShell(), Messages.MenuReportingPeriodEditNote, period.toString(),
+                        notes.getOrDefault(period, ""), null); //$NON-NLS-1$
+        if (dialog.open() == OK)
+        {
+            notes.put(period, ReportingPeriodNotes.normalize(dialog.getValue()));
+            tableViewer.update(period, null);
+        }
     }
 
     private void deleteSelectedItems()
@@ -185,7 +238,10 @@ public class EditReportingPeriodsDialog extends Dialog
         IStructuredSelection selection = (IStructuredSelection) tableViewer.getSelection();
 
         for (Object o : selection.toArray())
+        {
             periods.remove(o);
+            notes.remove(o);
+        }
 
         tableViewer.refresh();
     }

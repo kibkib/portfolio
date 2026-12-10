@@ -43,6 +43,8 @@ import org.eclipse.swt.widgets.TreeItem;
 import org.eclipse.swt.widgets.Widget;
 
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.snapshot.ReportingPeriod;
+import name.abuchen.portfolio.ui.editor.ReportingPeriods;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.ConfigurationStore;
 import name.abuchen.portfolio.ui.util.ConfigurationStore.ConfigurationStoreOwner;
@@ -309,6 +311,11 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 tableColumn.setToolTipText(createToolTip(text, description, column.getMenuLabel()));
 
                 tableColumn.setData(OPTIONS_KEY, option);
+                if (option instanceof ReportingPeriod period
+                                && (Column.Options<?>) column.getOptions() instanceof ReportingPeriodColumnOptions periodOptions)
+                    periodOptions.refreshOnNoteChange(period, tableColumn, tableColumn::getText, tableColumn::setText,
+                                    () -> tableColumn.setToolTipText(createToolTip(tableColumn.getText(),
+                                                    periodOptions.getDescription(period), column.getMenuLabel())));
             }
 
             CellLabelProvider labelProvider = column.getLabelProvider().get();
@@ -503,6 +510,11 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                 String description = column.getOptions().getDescription(option);
                 treeColumn.setToolTipText(createToolTip(text, description, column.getMenuLabel()));
                 treeColumn.setData(OPTIONS_KEY, option);
+                if (option instanceof ReportingPeriod period
+                                && (Column.Options<?>) column.getOptions() instanceof ReportingPeriodColumnOptions periodOptions)
+                    periodOptions.refreshOnNoteChange(period, treeColumn, treeColumn::getText, treeColumn::setText,
+                                    () -> treeColumn.setToolTipText(createToolTip(treeColumn.getText(),
+                                                    periodOptions.getDescription(period), column.getMenuLabel())));
             }
 
             CellLabelProvider labelProvider = column.getLabelProvider().get();
@@ -896,8 +908,18 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         }
     }
 
+    private ReportingPeriods reportingPeriods;
+
+    public void setReportingPeriods(ReportingPeriods reportingPeriods)
+    {
+        this.reportingPeriods = reportingPeriods;
+    }
+
     public void addColumn(Column column)
     {
+        if ((Column.Options<?>) column.getOptions() instanceof ReportingPeriodColumnOptions options)
+            options.setReportingPeriods(reportingPeriods);
+
         // columns used to be identified by index only
         if (column.getId() == null)
             column.setId(Integer.toString(columns.size()));
