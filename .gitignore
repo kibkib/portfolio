@@ -11,3 +11,26 @@ workspace
 *.ipr
 
 .claude/settings.local.json
+
+# Local distribution inputs and outputs; never publish these with source.
+/build-cache/
+/build-results/
+/toolchains/
+/integrations/
+/distribution-work/
+/validation-results/
+/user-data/
+/portfolios/
+/private/
+/.env
+/.env.*
+!/.env.example
+/.aws/
+/.ssh/
+/.codex/
+*.portfolio
+*.settings
+*.p12
+*.pfx
+*.key
+**/.tycho-consumer-pom.xml

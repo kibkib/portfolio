@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "id": "kibkib.pp.custom",
+  "name": "Portfolio Performance Custom",
+  "release": "kibkib-v0.91.0-r1",
+  "upstream_version": "0.91.0",
+  "launcher": "PortfolioPerformanceCustom",
+  "windows_folder": "PortfolioPerformanceCustom",
+  "uninstall_key": "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Portfolio Performance Custom",
+  "workspace_windows": "$LOCALAPPDATA$/PortfolioPerformanceCustom/workspace",
+  "official_updater": "disabled",
+  "custom_updater": "reserved-not-configured",
+  "file_associations": "none",
+  "java_feature": "name.abuchen.zulu.jre.feature",
+  "java_version": "21.0.5",
+  "data_format_changes": false,
+  "archive_root": "portfolio-custom",
+  "product_id": "name.abuchen.portfolio.distro.product"
+}
