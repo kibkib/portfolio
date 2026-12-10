@@ -1,0 +1,168 @@
+name: Custom distribution build
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Reviewed Custom Git tag or full commit SHA
+        required: true
+        default: kibkib-v0.90.0-r11
+        type: string
+      platform:
+        description: Artifact platform (Linux and all require FULL)
+        default: all
+        type: choice
+        options: [windows, linux, all]
+      mode:
+        description: Build and test scope
+        default: FULL
+        type: choice
+        options: [QUICK, STANDARD, FULL]
+      quick_tests:
+        description: QUICK only, space-separated fully qualified test classes (default is WidgetResetLabelTest)
+        type: string
+      quick_windows_zip:
+        description: QUICK only, also package a development Windows ZIP
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: custom-dispatch-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'kibkib/portfolio' && github.ref == 'refs/heads/custom'
+    runs-on: windows-2025
+    timeout-minutes: 90
+    outputs:
+      artifact-id: ${{ steps.packages.outputs.artifact-id }}
+    env:
+      PP_SOURCE_REF: ${{ inputs.source }}
+      PP_QUICK_TESTS: ${{ inputs.quick_tests }}
+      PP_QUICK_ZIP: ${{ inputs.quick_windows_zip }}
+      PP_MODE: ${{ inputs.mode }}
+      PP_PLATFORM: ${{ inputs.platform }}
+    steps:
+      - name: Check out the workflow revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          path: policy
+          persist-credentials: false
+          sparse-checkout: distribution
+      - name: Read the reviewed controller pin
+        id: controller
+        shell: pwsh
+        run: |
+          $pin = (Get-Content -Raw -LiteralPath 'policy/distribution/actions-controller.txt').Trim()
+          if ($pin -cnotmatch '^[0-9a-f]{40}$') { throw 'Invalid controller pin' }
+          "sha=$pin" >> $env:GITHUB_OUTPUT
+      - name: Check out the pinned controller
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.controller.outputs.sha }}
+          path: controller
+          persist-credentials: false
+          sparse-checkout: distribution
+      - name: Verify controller and resolve requested source
+        id: source
+        shell: pwsh
+        env:
+          PP_CONTROLLER_SHA: ${{ steps.controller.outputs.sha }}
+        run: |
+          if ((git -C controller rev-parse HEAD) -cne $env:PP_CONTROLLER_SHA) {
+            throw 'Unexpected controller revision'
+          }
+          $options = @()
+          if ($env:PP_QUICK_ZIP -eq 'true') { $options += '--quick-windows-zip' }
+          python controller/distribution/ci_build.py resolve --platform $env:PP_PLATFORM --mode $env:PP_MODE @options
+          exit $LASTEXITCODE
+      - name: Check out the exact source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.source.outputs.source }}
+          path: source
+          persist-credentials: false
+      - name: Fetch the reviewed annotated tag for verification
+        shell: pwsh
+        env:
+          PP_TAG: ${{ steps.source.outputs.tag }}
+        run: |
+          if ($env:PP_TAG -cnotmatch '^kibkib-v[0-9]+\.[0-9]+\.[0-9]+-r[0-9]+$') {
+            throw 'Unexpected source tag'
+          }
+          $tag = "refs/tags/$env:PP_TAG"
+          git -C source fetch --depth=1 --no-tags origin "${tag}:${tag}"
+          exit $LASTEXITCODE
+      - name: Cache Maven dependencies and pinned tool archives
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            build-cache/m2
+            toolchains/*.zip
+          key: pp-custom-ci-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.mode }}-${{ steps.source.outputs.source }}-${{ hashFiles('controller/distribution/toolchains.lock.json') }}
+      - name: Run existing Maven, packaging and qualification checks
+        shell: pwsh
+        env:
+          PP_CONTROLLER_SHA: ${{ steps.controller.outputs.sha }}
+        run: |
+          $options = @()
+          if ($env:PP_QUICK_ZIP -eq 'true') { $options += '--quick-windows-zip' }
+          python controller/distribution/ci_build.py build --source source --home . --bundle ci-artifacts --controller-sha $env:PP_CONTROLLER_SHA --platform $env:PP_PLATFORM --mode $env:PP_MODE @options
+          exit $LASTEXITCODE
+      - name: Upload packages, checksums and test evidence
+        id: packages
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: custom-build-${{ github.run_attempt }}
+          path: ci-artifacts/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+      - name: Keep build diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: custom-build-diagnostics-${{ github.run_attempt }}
+          path: |
+            build-results/*/result.json
+            build-results/*/*.log
+          if-no-files-found: ignore
+          retention-days: 3
+
+  linux-smoke:
+    needs: build
+    if: inputs.mode == 'FULL' && (inputs.platform == 'all' || inputs.platform == 'linux')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Check out the pinned smoke script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          sparse-checkout: distribution
+      - name: Download this run's build evidence and packages
+        uses: actions/download-artifact@70fc10c6e5e1ce46ad2ea6f2b72d43f7d47b13c3 # v8.0.0
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact-id }}
+          merge-multiple: true
+          path: ci-artifacts
+      - name: Install Ubuntu smoke test dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth xdotool libgtk-3-0t64
+      - name: Start the Linux GTK product on a fresh display
+        run: timeout 120s xvfb-run -a bash distribution/linux-smoke.sh ci-artifacts smoke-results
+      - name: Upload Linux smoke evidence
+        if: always()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: linux-smoke-${{ github.run_attempt }}
+          path: smoke-results/
+          if-no-files-found: ignore
+          retention-days: 3
