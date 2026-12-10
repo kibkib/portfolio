@@ -1,6 +1,6 @@
 # Portfolio Performance Custom changelog
 
-Custom revisions are based on official Portfolio Performance 0.90.0. Tags
+Custom revisions are based on the corresponding official Portfolio Performance release. Tags
 identify immutable source versions; asset availability and qualification
 scope are recorded separately. No upstream PR has been submitted for the
 five functional patches. Their author is **kibkib, with AI assistance**,
