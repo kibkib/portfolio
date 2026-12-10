@@ -3,13 +3,13 @@ package name.abuchen.portfolio.ui.util;
 import java.time.LocalDate;
 import java.util.Objects;
 
-import org.eclipse.jface.action.Action;
 import org.eclipse.jface.action.IMenuListener;
 import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.window.Window;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.ToolBar;
 
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Messages;
@@ -17,6 +17,8 @@ import name.abuchen.portfolio.ui.dialogs.EditReportingPeriodsDialog;
 import name.abuchen.portfolio.ui.dialogs.ReportingPeriodDialog;
 import name.abuchen.portfolio.ui.editor.PortfolioPart;
 import name.abuchen.portfolio.ui.editor.ReportingPeriods;
+import name.abuchen.portfolio.ui.util.action.MenuContribution;
+import name.abuchen.portfolio.util.TextUtil;
 
 public final class ReportingPeriodDropDown extends DropDown implements IMenuListener
 {
@@ -30,7 +32,9 @@ public final class ReportingPeriodDropDown extends DropDown implements IMenuList
     private final ReportingPeriodListener listener;
 
     private ReportingPeriod selected;
-    private ReportingPeriods periods;
+    private final ReportingPeriods periods;
+    private final Runnable refreshLabel = this::refreshLabel;
+    private boolean listening;
 
     public ReportingPeriodDropDown(final PortfolioPart part, ReportingPeriodListener listener)
     {
@@ -42,18 +46,21 @@ public final class ReportingPeriodDropDown extends DropDown implements IMenuList
         this.periods = part.getReportingPeriods();
 
         setMenuListener(this);
-        setLabel(selected.toString());
-        setToolTip(selected.toInterval(LocalDate.now()).toString());
+        refreshLabel();
+        addDisposeListener(event -> {
+            periods.removeNoteListener(refreshLabel);
+            listening = false;
+        });
     }
 
     @Override
     public void menuAboutToShow(IMenuManager manager)
     {
-        periods.stream().forEach(p -> {
-            Action action = createActionFor(p);
-            action.setChecked(p.equals(selected));
-            manager.add(action);
-        });
+        periods.stream().forEach(period -> manager.add(new MenuContribution(
+                        TextUtil.limit(periods.getLabel(period), 100), () -> {
+                            doSelect(period);
+                            listener.reportingPeriodUpdated();
+                        }, period.equals(selected))));
 
         manager.add(new Separator());
         manager.add(new SimpleAction(Messages.LabelReportingAddPeriod, a -> {
@@ -63,9 +70,8 @@ public final class ReportingPeriodDropDown extends DropDown implements IMenuList
             {
                 ReportingPeriod period = dialog.getReportingPeriod();
 
+                periods.add(period, dialog.getNote());
                 doSelect(period);
-
-                periods.add(period);
 
                 if (listener != null)
                     listener.reportingPeriodUpdated();
@@ -73,16 +79,15 @@ public final class ReportingPeriodDropDown extends DropDown implements IMenuList
         }));
 
         manager.add(new SimpleAction(Messages.MenuReportingPeriodManage, a -> {
-            EditReportingPeriodsDialog dialog = new EditReportingPeriodsDialog(Display.getDefault().getActiveShell());
-            dialog.setReportingPeriods(periods.stream());
+            EditReportingPeriodsDialog dialog = new EditReportingPeriodsDialog(Display.getDefault().getActiveShell(), periods);
 
             if (dialog.open() == Window.OK)
             {
-                periods.replaceAll(dialog.getReportingPeriods());
+                periods.replaceAll(dialog.getReportingPeriods(), dialog.getNotes());
 
                 // make sure at least one entry exists
                 if (periods.stream().findAny().isEmpty())
-                    periods.add(selected);
+                    periods.add(selected, null);
 
                 if (!periods.contains(selected))
                 {
@@ -90,7 +95,6 @@ public final class ReportingPeriodDropDown extends DropDown implements IMenuList
                     listener.reportingPeriodUpdated();
                 }
 
-                part.getClient().touch();
             }
         }));
     }
@@ -99,18 +103,27 @@ public final class ReportingPeriodDropDown extends DropDown implements IMenuList
     {
         selected = period;
         part.setSelectedPeriod(period);
-        setLabel(period.toString());
-        setToolTip(selected.toInterval(LocalDate.now()).toString());
+        refreshLabel();
     }
 
-    private Action createActionFor(final ReportingPeriod period)
+    @Override
+    public void fill(ToolBar parent, int index)
     {
-        return new SimpleAction(period.toString(), a -> {
-            doSelect(period);
+        super.fill(parent, index);
+        if (parent != null && !listening)
+        {
+            periods.addNoteListener(refreshLabel);
+            listening = true;
+            refreshLabel();
+        }
+    }
 
-            if (listener != null)
-                listener.reportingPeriodUpdated();
-        });
+    private void refreshLabel()
+    {
+        String label = periods.getLabel(selected);
+        setLabel(TextUtil.limit(label, 60));
+        String interval = selected.toInterval(LocalDate.now()).toString();
+        setToolTip(periods.getNote(selected).isEmpty() ? interval : label + "\n" + interval); //$NON-NLS-1$
     }
 
     public ReportingPeriod getSelectedPeriod()

@@ -8,6 +8,8 @@ import java.util.List;
 
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.jface.dialogs.Dialog;
+import org.eclipse.jface.layout.GridDataFactory;
+import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.layout.FormAttachment;
 import org.eclipse.swt.layout.FormLayout;
@@ -18,10 +20,12 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.Spinner;
+import org.eclipse.swt.widgets.Text;
 
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
+import name.abuchen.portfolio.ui.editor.ReportingPeriodNotes;
 import name.abuchen.portfolio.ui.util.DatePicker;
 import name.abuchen.portfolio.ui.util.FormDataFactory;
 import name.abuchen.portfolio.ui.util.SWTHelper;
@@ -32,6 +36,8 @@ public class ReportingPeriodDialog extends Dialog
 {
     private final ReportingPeriod template;
     private ReportingPeriod result;
+    private Text noteField;
+    private String note;
 
     private Label message;
 
@@ -261,6 +267,14 @@ public class ReportingPeriodDialog extends Dialog
                         dateSince.getControl(), year).stream()
                         .forEach(ctrl -> ctrl.addListener(SWT.Selection, event -> updateReportingPeriod()));
 
+        Composite noteArea = new Composite(composite, SWT.NONE);
+        GridLayoutFactory.fillDefaults().numColumns(2).applyTo(noteArea);
+        GridDataFactory.fillDefaults().grab(true, false).applyTo(noteArea);
+        Label noteLabel = new Label(noteArea, SWT.NONE);
+        noteLabel.setText(Messages.PrefLabelNote);
+        noteField = new Text(noteArea, SWT.BORDER | SWT.SINGLE);
+        GridDataFactory.fillDefaults().grab(true, false).hint(250, SWT.DEFAULT).applyTo(noteField);
+
         return composite;
     }
 
@@ -421,6 +435,18 @@ public class ReportingPeriodDialog extends Dialog
         {
             message.setText(result == null ? "" : result.toInterval(LocalDate.now()).toString()); //$NON-NLS-1$
         }
+    }
+
+    @Override
+    protected void okPressed()
+    {
+        note = ReportingPeriodNotes.normalize(noteField.getText());
+        super.okPressed();
+    }
+
+    public String getNote()
+    {
+        return note;
     }
 
     public ReportingPeriod getReportingPeriod()

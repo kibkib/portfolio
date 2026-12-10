@@ -10,6 +10,8 @@ import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.dialogs.ReportingPeriodDialog;
 import name.abuchen.portfolio.ui.util.SimpleAction;
+import name.abuchen.portfolio.ui.util.action.MenuContribution;
+import name.abuchen.portfolio.util.TextUtil;
 
 public class ReportingPeriodApplyToAll
 {
@@ -27,7 +29,8 @@ public class ReportingPeriodApplyToAll
         subMenu.add(new SimpleAction(Messages.MenuUseDashboardDefaultReportingPeriod, a -> apply(null, columnControl)));
 
         dashboardData.getDefaultReportingPeriods().stream()
-                        .forEach(p -> subMenu.add(new SimpleAction(p.toString(), a -> apply(p, columnControl))));
+                        .forEach(p -> subMenu.add(new MenuContribution(TextUtil.limit(dashboardData.getDefaultReportingPeriods().getLabel(p), 100),
+                                        () -> apply(p, columnControl))));
         subMenu.add(new Separator());
 
         subMenu.add(new SimpleAction(Messages.LabelReportingAddPeriod, a -> {
@@ -37,8 +40,7 @@ public class ReportingPeriodApplyToAll
             {
                 ReportingPeriod reportingPeriod = dialog.getReportingPeriod();
 
-                if (!dashboardData.getDefaultReportingPeriods().contains(reportingPeriod))
-                    dashboardData.getDefaultReportingPeriods().add(reportingPeriod);
+                dashboardData.getDefaultReportingPeriods().add(reportingPeriod, dialog.getNote());
 
                 apply(reportingPeriod, columnControl);
             }

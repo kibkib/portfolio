@@ -41,6 +41,8 @@ import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.LabelOnly;
 import name.abuchen.portfolio.ui.util.SWTHelper;
 import name.abuchen.portfolio.ui.util.SimpleAction;
+import name.abuchen.portfolio.util.TextUtil;
+import name.abuchen.portfolio.ui.util.action.MenuContribution;
 import name.abuchen.portfolio.ui.util.swt.ColorSchema;
 import name.abuchen.portfolio.ui.util.swt.SashLayout;
 import name.abuchen.portfolio.ui.util.swt.SashLayoutData;
@@ -284,13 +286,12 @@ import name.abuchen.portfolio.ui.views.taxonomy.TaxonomyNodeRenderer.Performance
         var limit = 25;
         var reportingPeriods = view.getPart().getClientInput().getReportingPeriods();
         reportingPeriods.stream().limit(limit).forEach(period -> {
-            Action byPeriod = new SimpleAction(period.toString(), a -> {
+            var byPeriod = new MenuContribution(TextUtil.limit(reportingPeriods.getLabel(period), 100), () -> {
                 getModel().setColoringStrategy(COLORING_STRATEGY_TTWROR + period.getCode());
                 selectedRenderer = new PerformanceNodeRenderer(getModel(), getRenderer().resources, period);
                 selectedRenderer.setColorSchema(colorSchema);
                 treeMap.recolor();
-            });
-            byPeriod.setChecked(selectedRenderer != null && selectedRenderer.getReportingPeriod().equals(period));
+            }, selectedRenderer != null && selectedRenderer.getReportingPeriod().equals(period));
             twrSubMenuManager.add(byPeriod);
         });
 
@@ -299,13 +300,12 @@ import name.abuchen.portfolio.ui.views.taxonomy.TaxonomyNodeRenderer.Performance
             var subMenu = new MenuManager(Messages.LabelMore);
             twrSubMenuManager.add(subMenu);
             reportingPeriods.stream().skip(limit).forEach(period -> {
-                Action byPeriod = new SimpleAction(period.toString(), a -> {
+                var byPeriod = new MenuContribution(TextUtil.limit(reportingPeriods.getLabel(period), 100), () -> {
                     getModel().setColoringStrategy(COLORING_STRATEGY_TTWROR + period.getCode());
                     selectedRenderer = new PerformanceNodeRenderer(getModel(), getRenderer().resources, period);
                     selectedRenderer.setColorSchema(colorSchema);
                     treeMap.recolor();
-                });
-                byPeriod.setChecked(selectedRenderer != null && selectedRenderer.getReportingPeriod().equals(period));
+                }, selectedRenderer != null && selectedRenderer.getReportingPeriod().equals(period));
                 subMenu.add(byPeriod);
             });
         }
