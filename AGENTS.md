@@ -45,3 +45,83 @@ Leave existing comments alone unless your change makes them wrong. In reviews, f
 Add or update tests for any business logic change, especially in `name.abuchen.portfolio`. Core coverage belongs in `name.abuchen.portfolio.tests`; UI behavior belongs in `name.abuchen.portfolio.ui.tests`. Prefer focused regression tests over broad fixture churn. If changing importers, include realistic sanitized samples and matching extractor tests.
 
 Rules for importers: PDF importers follow `.claude/rules/pdfextractors.md`, CSV broker importers (e.g. `TradeRepublicCSVExtractor`) follow `.claude/rules/csvextractors.md`; the generic CSV import in `datatransfer/csv/` has no rules file. Read the matching file before changing or reviewing an importer.
+
+## Distribution documentation and language policy
+
+- Public user documentation, technical patch documentation, commit messages,
+  source-code comments and pull request descriptions must be in English.
+- Internal operational documentation and STAGE reports remain in Czech.
+  Communicate with the user in Czech.
+- Document every new patch in distribution/patches/<patch-id>.md in English;
+  do not create duplicate Czech files or use the .cs.md suffix there.
+- Keep original functional commits independent; documentation and branding
+  belong to infrastructure/distribution layers. Never rewrite released tags,
+  existing functional commits or the original master for documentation changes.
+- Update CHANGELOG.md for every Custom release. Distinguish functional patches,
+  bug fixes and distribution changes. For imported patches record the verified
+  original author and original PR URL; explicitly state when either is unknown.
+- Maintain title, benefit, introduced_in and provenance in patches.yml. Generate
+  the Custom README with distribution/render_docs.py; do not hand-edit its table.
+  Check generated docs before integration/publication. The Custom branch must
+  contain the matching registry snapshot and English patch documents.
+- Documentation-only updates need no PP build or Sandbox. Preserve qualified
+  build evidence and last-success pointers; record documentation-only commits
+  separately from the immutable qualified release. Push requires user approval.
+
+- For a new translation update, use the latest POEditor export. Prefer the
+  official download/export workflow when API access is configured; otherwise
+  use a fresh user-supplied export. Record its provenance, filename and SHA-256.
+  Rebuild existing releases from their pinned export/commits. Apply official
+  technical escaping and canonical formatting without editing the translation
+  wording. Keep API credentials outside Git and logs.
+
+- QUICK is the development default: review side effects and run selected tests.
+  Build a development Windows ZIP only when manual verification requires it.
+  QUICK evidence cannot qualify a release or promote custom. No Sandbox,
+  installer, Linux archive or full Maven suite in QUICK.
+- Use STANDARD for combined or significant changes: complete integrated Maven
+  tests and Windows x64 ZIP. Use FULL for public releases and distribution
+  changes. Financial calculations, data model, persistence and major shared
+  components require STANDARD or FULL as appropriate.
+- Save detailed logs to files and report concise results and errors.
+- Release packages are Windows x86_64 ZIP/EXE and Linux GTK x86_64 tar.gz, with
+  platform-specific bundled runtimes. Reuse verified Maven evidence only for
+  the exact source/tree, manifest, toolchain and preserved product files.
+  Reusing qualifying evidence is part of FULL.
+- Store binaries as GitHub Release assets outside Git. Generate SHA256SUMS.txt
+  and English notes from the qualified commit's CHANGELOG plus actual evidence.
+  Never call a static Linux inspection a native runtime test. A documentation
+  maintenance head may follow an immutable application release tag.
+- Prepare an exact publication plan before approval. Publish only after explicit
+  approval of its SHA-256, refs, custom lease and latest release assets. Never
+  replace tags/assets, create implicit tags, activate Actions or enable an updater.
+
+## Veřejná dokumentace patchů
+
+- Udržuj anglické uživatelské popisy v registru a podrobných stránkách patchů,
+  společné části v šabloně distribuce. README generuj z registru.
+- Používej kategorie New feature, Enhancement, Bug fix a Localization také
+  v dokumentaci patchů a v nových záznamech CHANGELOG a Release Notes.
+  Údaj Last updated měň pouze při funkční změně. Veřejná tabulka má pět
+  sloupců bez autorství. Ověřený původ, autory a odkazy na upstream PR eviduj
+  v registru a dokumentaci patchů.
+- Screenshoty přebírej pouze od uživatele a ověř, že neobsahují soukromé údaje.
+  Při přípravě publikačního plánu a těsně před zveřejněním znovu projdi
+  kořenovou složku `screenshots/`. Nové či opravené snímky porovnej
+  s dokumentací patchů a poznámkami k vydání. Změnu schváleného obsahu
+  zahrň do nového plánu ke schválení.
+  Používej relativní odkazy, anglický alternativní text a popisky. Postup je
+  v `distribution/screenshots/README.md`. Při dokumentační změně ověř výstup
+  generátoru a odkazy bez Maven testů a sestavení aplikace.
+
+## GitHub Actions
+
+- Custom build workflow spouštěj výhradně ručně z větve custom. Před nasazením
+  zkontroluj zděděné upstream workflow a jejich stav na forku. Změny nastavení
+  a přesné vzdálené reference schvaluj předem.
+- Verzuj workflow v distribuční vrstvě. Připínej externí Actions, controller
+  a schválené zdrojové tagy a commity. Přidání dalšího zdroje vyžaduje kontrolu
+  tagu, commitu a stromu. Změnu workflow kontroluj také přes Git blob.
+- Použij stávající build runner, read-only oprávnění a pouze dočasné Actions
+  artefakty. Zachovej lokální FULL kvalifikaci pro Release. Hostované výsledky
+  nenahrazují izolované kontroly a nesmí změnit poslední kvalifikovanou verzi.

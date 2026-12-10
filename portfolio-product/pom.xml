@@ -109,7 +109,7 @@
 						<configuration>
 							<target>
 								<delete>
-									<fileset dir="${project.build.directory}/executables" includes="**/PortfolioPerformancec.exe"/>
+									<fileset dir="${project.build.directory}/executables" includes="**/PortfolioPerformanceCustomc.exe"/>
 								</delete>
 							</target>
 						</configuration>
@@ -250,7 +250,7 @@
 					<products>
 						<product>
 							<id>name.abuchen.portfolio.product</id>
-							<rootFolder>portfolio</rootFolder>
+							<rootFolder>portfolio-custom</rootFolder>
 							<archiveFileName>PortfolioPerformance-${project.version}</archiveFileName>
 							<rootFolders>
 								<macosx>PortfolioPerformance.app</macosx>
@@ -330,7 +330,7 @@
 								<product>
 									<id>name.abuchen.portfolio.product</id>
 									<attachId>name.abuchen.portfolio.product</attachId>
-									<rootFolder>portfolio</rootFolder>
+									<rootFolder>portfolio-custom</rootFolder>
 									<archiveFileName>PortfolioPerformance-${project.version}</archiveFileName>
 									<rootFolders>
 										<macosx>PortfolioPerformance.app</macosx>
@@ -339,7 +339,7 @@
 								<product>
 									<id>name.abuchen.portfolio.distro.product</id>
 									<attachId>name.abuchen.portfolio.disto.product</attachId>
-									<rootFolder>portfolio</rootFolder>
+									<rootFolder>portfolio-custom</rootFolder>
 									<archiveFileName>PortfolioPerformance-distro-${project.version}</archiveFileName>
 									<rootFolders>
 										<macosx>PortfolioPerformance.app</macosx>

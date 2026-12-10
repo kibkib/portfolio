@@ -42,6 +42,7 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.DesktopAPI;
+import name.abuchen.portfolio.ui.util.DistributionInfo;
 import name.abuchen.portfolio.ui.util.FormDataFactory;
 import name.abuchen.portfolio.ui.util.RecentFilesCache;
 import name.abuchen.portfolio.ui.util.swt.StyledLabel;
@@ -95,12 +96,12 @@ public class WelcomePart
 
         // name
         var title = new Label(composite, SWT.NONE);
-        title.setText(Messages.LabelPortfolioPerformance);
+        title.setText(DistributionInfo.getApplicationName());
         title.setData(UIConstants.CSS.CLASS_NAME, UIConstants.CSS.HEADING1);
 
         // version
         var version = new Label(composite, SWT.NONE);
-        version.setText(PortfolioPlugin.getDefault().getBundle().getVersion().toString() + " (" //$NON-NLS-1$
+        version.setText(DistributionInfo.getVersionLabel(PortfolioPlugin.getDefault().getBundle().getVersion().toString()) + " (" //$NON-NLS-1$
                         + DateTimeFormatter.ofPattern("LLLL yyyy").format(BuildInfo.INSTANCE.getBuildTime()) //$NON-NLS-1$
                         + ")"); //$NON-NLS-1$
 
