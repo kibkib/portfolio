@@ -462,6 +462,7 @@ public class StatementOfAssetsViewer
         });
 
         support = new ShowHideColumnHelper(StatementOfAssetsViewer.class.getName(), client, preference, assets, layout);
+        support.setReportingPeriods(owner.getPart().getReportingPeriods());
 
         Column column = new Column("0", Messages.ColumnSharesOwned, SWT.RIGHT, 80); //$NON-NLS-1$
         column.setLabelProvider(new SharesLabelProvider() // NOSONAR

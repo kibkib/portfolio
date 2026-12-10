@@ -146,6 +146,7 @@ public final class SecuritiesTable implements ModificationListener
 
         support = new ShowHideColumnHelper(SecuritiesTable.class.getName(), getClient(), view.getPreferenceStore(),
                         securities, layout);
+        support.setReportingPeriods(view.getPart().getReportingPeriods());
 
         addMasterDataColumns();
         addColumnLatestPrice();
