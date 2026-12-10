@@ -17,6 +17,7 @@ import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.IJobManager;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.e4.core.services.events.IEventBroker;
+import org.eclipse.e4.ui.model.application.MApplication;
 import org.eclipse.jface.dialogs.Dialog;
 import org.eclipse.jface.resource.ImageRegistry;
 import org.eclipse.jface.resource.JFaceResources;
@@ -30,6 +31,7 @@ import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.log.LogEntryCache;
+import name.abuchen.portfolio.ui.util.DistributionInfo;
 import name.abuchen.portfolio.ui.util.ProgressMonitorFactory;
 import name.abuchen.portfolio.ui.util.RecentFilesCache;
 import name.abuchen.portfolio.ui.util.UnrecognizedPDFCache;
@@ -37,6 +39,19 @@ import name.abuchen.portfolio.ui.util.swt.ActiveShell;
 
 public class StartupAddon
 {
+    @PostConstruct
+    public void updateDistributionWindowTitle(MApplication application)
+    {
+        if (DistributionInfo.getRelease().isBlank())
+            return;
+
+        // This existing addon also runs when Eclipse restores an older model.
+        // Update the label after restore, preserving the workspace and its parts.
+        application.getChildren().stream()
+                        .filter(window -> "name.abuchen.portfolio.ui.window.mainwindow".equals(window.getElementId())) //$NON-NLS-1$
+                        .forEach(window -> window.setLabel(DistributionInfo.getWindowTitle()));
+    }
+
     private static final class UpdateExchangeRatesJob extends Job
     {
         private final IEventBroker broker;
