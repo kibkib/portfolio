@@ -686,6 +686,7 @@ public class Messages extends NLS
     public static String LabelCurrentConfiguration;
     public static String LabelCurrentDate;
     public static String LabelCurrentDrawdown;
+    public static String LabelCurrentDrawdownDuration;
     public static String LabelCurrentMonth;
     public static String LabelCurrentQuarter;
     public static String LabelCurrentWeek;
@@ -703,6 +704,7 @@ public class Messages extends NLS
     public static String LabelDoImport;
     public static String LabelDoNotImport;
     public static String LabelDrawdown;
+    public static String LabelDrawdownOverview;
     public static String LabelDuplicateSecurity;
     public static String LabelEarnings;
     public static String LabelEarningsByTaxonomy;
@@ -857,6 +859,7 @@ public class Messages extends NLS
     public static String LabelPerformanceChart;
     public static String LabelPerformanceIRR;
     public static String LabelPerformanceMetric;
+    public static String LabelPerformancePeak;
     public static String LabelPerformanceTTWROR;
     public static String LabelPickFile;
     public static String LabelPickFileFormat;
