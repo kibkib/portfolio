@@ -24,6 +24,47 @@ public class RiskTest
     // Empty returns array
     private static final double[] EMPTY_RETURNS = new double[0];
 
+    @Test
+    public void longestDeclineDrawdownAndRecoveryCanComeFromDifferentEpisodes()
+    {
+        double[] values = { 0, -.02, -.04, -.06, -.08, -.2, .1, 0, -.1, -.5, -.4, -.3,
+                        -.2, -.1, 0, .2, 0, .01, .02, .03, .04, .05, .06, .3 };
+        LocalDate[] dates = getDates(values.length);
+        var risk = new Drawdown(values, dates, 0);
+
+        assertThat(risk.getMaxDeclineDuration(), is(Interval.of(dates[0], dates[5])));
+        assertThat(risk.getMaxDrawdownDuration(), is(Interval.of(dates[6], dates[15])));
+        assertThat(risk.getLongestRecoveryTime(), is(Interval.of(dates[16], dates[23])));
+        assertThat(risk.getIntervalOfMaxDrawdown(), is(Interval.of(dates[6], dates[9])));
+        assertThat(risk.isMaxDeclineOngoing(), is(false));
+        assertThat(risk.isMaxDrawdownOngoing(), is(false));
+        assertThat(risk.isRecoveryOngoing(), is(false));
+    }
+
+    @Test
+    public void ongoingEpisodeUsesFirstDeepestBottomAndKeepsTiedPeakOpen()
+    {
+        double[] values = { 0, .2, -.1, -.1, .1, .2 };
+        LocalDate[] dates = getDates(values.length);
+        var risk = new Drawdown(values, dates, 0);
+
+        assertThat(risk.getMaxDeclineDuration(), is(Interval.of(dates[1], dates[2])));
+        assertThat(risk.getMaxDrawdownDuration(), is(Interval.of(dates[1], dates[5])));
+        assertThat(risk.getLongestRecoveryTime(), is(Interval.of(dates[2], dates[5])));
+        assertThat(risk.isMaxDeclineOngoing(), is(true));
+        assertThat(risk.isMaxDrawdownOngoing(), is(true));
+        assertThat(risk.isRecoveryOngoing(), is(true));
+    }
+
+    @Test
+    public void noDeclineInAnIncreasingSeries()
+    {
+        LocalDate[] dates = getDates(4);
+        var risk = new Drawdown(new double[] { 0, .1, .2, .3 }, dates, 1);
+        assertThat(risk.getMaxDeclineDuration(), is(Interval.of(dates[1], dates[1])));
+        assertThat(risk.isMaxDeclineOngoing(), is(false));
+    }
+
     private LocalDate[] getDates(int count)
     {
         LocalDate[] dates = new LocalDate[count];

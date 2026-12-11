@@ -44,6 +44,7 @@ import name.abuchen.portfolio.ui.views.dashboard.lists.EventListWidget;
 import name.abuchen.portfolio.ui.views.dashboard.lists.FollowUpWidget;
 import name.abuchen.portfolio.ui.views.dashboard.lists.LimitExceededWidget;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
+import name.abuchen.portfolio.util.Interval;
 import name.abuchen.portfolio.ui.views.payments.PaymentsViewModel;
 
 public enum WidgetFactory
@@ -168,15 +169,12 @@ public enum WidgetFactory
                                         return index.getDrawdown().getMaxDrawdown();
                                     }) //
                                     .withTooltip((ds, period) -> {
-                                        DateTimeFormatter formatter = DateTimeFormatter
-                                                        .ofLocalizedDate(FormatStyle.LONG)
-                                                        .withZone(ZoneId.systemDefault());
-                                        PerformanceIndex index = data.calculate(ds, period);
-                                        Drawdown drawdown = index.getDrawdown();
-                                        return MessageFormat.format(Messages.TooltipMaxDrawdown,
-                                                        formatter.format(
-                                                                        drawdown.getIntervalOfMaxDrawdown().getStart()),
-                                                        formatter.format(drawdown.getIntervalOfMaxDrawdown().getEnd()));
+                                        var interval = data.calculate(ds, period).getDrawdown()
+                                                        .getIntervalOfMaxDrawdown();
+                                        var dates = DrawdownTooltip.dates();
+                                        return DrawdownTooltip.withDays(MessageFormat.format(Messages.TooltipMaxDrawdown,
+                                                        dates.format(interval.getStart()), dates.format(interval.getEnd())),
+                                                        interval);
                                     }) //
                                     .withColoredValues(false) //
                                     .build()),
@@ -249,13 +247,11 @@ public enum WidgetFactory
                                             }
                                         }
 
-                                        DateTimeFormatter formatter = DateTimeFormatter
-                                                        .ofLocalizedDate(FormatStyle.LONG)
-                                                        .withZone(ZoneId.systemDefault());
-
-                                        LocalDate highWatermarkDate = period.getStart().plusDays(highWatermarkIndex);
+                                        LocalDate highWatermarkDate = index.getDates()[highWatermarkIndex];
+                                        var interval = Interval.of(highWatermarkDate, index.getActualInterval().getEnd());
                                         return MessageFormat.format(Messages.TooltipCurrentDrawdown,
-                                                        formatter.format(highWatermarkDate));
+                                                        DrawdownTooltip.dates().format(highWatermarkDate))
+                                                        + "\n\n" + DrawdownTooltip.range(interval); //$NON-NLS-1$
                                     }) //
                                     .withColoredValues(true) //
                                     .build()),
