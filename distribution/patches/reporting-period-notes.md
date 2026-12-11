@@ -39,3 +39,15 @@ isolation, XML and binary round trips, reordered periods, existing files,
 and stable codes, date calculations and widget references. Manual verification
 should cover the context-menu target, both levels of Cancel, the live labels,
 and reopening a saved demo portfolio.
+
+## Screenshots
+
+![Reporting period dialog with the optional Note field highlighted](../screenshots/interval-note-new.png)
+
+*Enter an optional note below the date settings when creating a period.*
+
+<br>
+
+![Saved reporting period with a note and Edit note highlighted in its context menu](../screenshots/interval-note-edit.png)
+
+*In the reporting-period manager, right-click an entry to edit its note or remove the period.*

@@ -8,6 +8,7 @@ on official Portfolio Performance **{{upstream}}**.
 
 ## Key features and benefits
 
+- Add a note to a saved reporting period. The note travels with the portfolio.
 - Review a security’s performance and the trades that started in the same reporting period.
 - See how far a security’s quote has moved since your latest purchase.
 - Mark the latest available quote across the selected period in a security chart. The final chart point uses the same quote as the Quote column for that date.
@@ -32,6 +33,12 @@ records the most recent functional change to each patch.
 {{patch_table}}
 
 ## Screenshots
+
+![Reporting period dialog with the optional Note field highlighted](distribution/screenshots/interval-note-new.png)
+
+*[Reporting period notes](distribution/patches/reporting-period-notes.md). Enter an optional note below the date settings when creating a period.*
+
+<br>
 
 ![Statement of Assets with Last Purchase Date, Last Purchase Price and Change Since Last Purchase highlighted](distribution/screenshots/last-purchase-columns.png)
 
@@ -64,6 +71,8 @@ records the most recent functional change to each patch.
 See the [screenshot gallery](distribution/screenshots/README.md) for more examples.
 
 ## Installation and compatibility
+
+See the [0.91.0 upgrade and compatibility review](distribution/UPSTREAM-0.91.0.md).
 
 - **Windows:** Extract the ZIP and open the Custom launcher, or run the EXE
   installer. The installer uses a separate directory, shortcuts and uninstall

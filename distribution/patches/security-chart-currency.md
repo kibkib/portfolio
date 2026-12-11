@@ -43,3 +43,7 @@ The chart uses the portfolio's standard exchange-rate factory. A chart-specific 
 The implementation and its tests are developed independently of distribution identity. The UI provides English and Czech labels.
 
 First included in [Portfolio Performance Custom 0.90.0-r14](https://github.com/kibkib/portfolio/releases/tag/kibkib-v0.90.0-r14). Author **kibkib, with AI assistance**. No upstream PR has been submitted.
+
+## Upstream 0.91.0
+
+Keep the upstream first-quote reset and fallback from 443c646116. Port converted and original quote detail rows into the in-place tooltip update from e3e220feef, preserve Alt grouping, and keep transaction overlays on the Custom converter with missing-rate checks. Merge Czech chart resource keys without replacing upstream translations.
