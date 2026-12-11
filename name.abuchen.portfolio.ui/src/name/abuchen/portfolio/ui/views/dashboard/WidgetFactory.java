@@ -158,6 +158,9 @@ public enum WidgetFactory
 
     RATIO(Messages.LabelRatio, Messages.LabelStatementOfAssets, RatioWidget::new),
 
+    DRAWDOWN_OVERVIEW(Messages.LabelDrawdownOverview, Messages.LabelRiskIndicators,
+                    DrawdownOverviewWidget::new),
+
     MAXDRAWDOWN(Messages.LabelMaxDrawdown, Messages.LabelRiskIndicators, //
                     (widget, data) -> IndicatorWidget.<Double>create(widget, data) //
                                     .with(Values.Percent2) //
