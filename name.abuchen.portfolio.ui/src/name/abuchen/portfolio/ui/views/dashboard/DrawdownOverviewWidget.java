@@ -210,7 +210,7 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         boolean available = Double.isFinite(loss);
         String percentage = available ? Values.Percent2.format(loss) : Messages.LabelNotAvailable;
         column.primary().setText(percentage);
-        column.primary().setTextColor(available && loss < 0.0 ? scheme.negativeForeground()
+        column.primary().setTextColor(available && loss < 0.0 ? Colors.theme().redForeground()
                         : Colors.theme().defaultForeground());
 
         var money = result.netChange();
