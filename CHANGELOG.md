@@ -23,6 +23,14 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.91.0-r2
+
+### New feature
+
+- **Drawdown overview**. Compare maximum and current drawdowns in one
+  dashboard widget. See the date of the performance peak, the time since
+  that peak, and the net change in value over each drawdown interval.
+
 ## kibkib-v0.91.0-r1
 
 ### Enhancement
