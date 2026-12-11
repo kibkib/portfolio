@@ -10,6 +10,8 @@ import java.io.File;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.jface.action.IAction;
@@ -191,7 +193,7 @@ public class DrawdownOverviewWidgetTest
         var dashboard = new Dashboard("drawdown-test");
         var column = new Dashboard.Column();
         var widget = new Dashboard.Widget();
-        widget.setType(WidgetFactory.DRAWDOWN_OVERVIEW.name());
+        widget.setType("DRAWDOWN_OVERVIEW");
         widget.setLabel("Custom label");
         widget.getConfiguration().put(Dashboard.Config.DATA_SERIES.name(),
                         "Portfolio" + fixture.portfolio().getUUID());
@@ -233,6 +235,7 @@ public class DrawdownOverviewWidgetTest
     public void firstUpdateLaysOutANewWidgetWithTheDurationRowOff()
     {
         var fixture = portfolio(100, 150, 100);
+        Display.getDefault();
         assertInitialLayout(fixture.client(), WidgetFactory.DRAWDOWN_OVERVIEW.constructWidget(), false);
     }
 
@@ -240,6 +243,7 @@ public class DrawdownOverviewWidgetTest
     public void firstUpdateLaysOutSavedWidgetsWithTheDurationRowOffAndOn() throws IOException
     {
         var fixture = portfolio(100, 150, 100);
+        Display.getDefault();
         var board = new Dashboard("layout-test");
         var column = new Dashboard.Column();
         board.getColumns().add(column);
@@ -265,60 +269,59 @@ public class DrawdownOverviewWidgetTest
         var data = dashboardData(client);
         data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, START.plusDays(2)));
         var delegate = new DrawdownOverviewWidget(widget, data);
-        var display = Display.getCurrent();
-        boolean ownsDisplay = display == null;
-        if (ownsDisplay)
-            display = new Display();
+        var shell = new Shell(Display.getDefault());
         try
         {
-            var shell = new Shell(display);
-            try
-            {
-                var scrolled = new ScrolledComposite(shell, SWT.V_SCROLL);
-                scrolled.setSize(560, 360);
-                scrolled.setExpandHorizontal(true);
-                scrolled.setExpandVertical(true);
-                var dashboard = new Composite(scrolled, SWT.NONE);
-                dashboard.setLayout(new DashboardLayout());
-                var column = new Composite(dashboard, SWT.NONE);
-                column.setData(new Dashboard.Column());
-                GridLayoutFactory.fillDefaults().applyTo(column);
-                var control = delegate.createControl(column, new DashboardResources(shell));
-                GridDataFactory.fillDefaults().grab(true, false).applyTo(control);
-                scrolled.setContent(dashboard);
+            var scrolled = new ScrolledComposite(shell, SWT.V_SCROLL);
+            scrolled.setSize(560, 360);
+            scrolled.setExpandHorizontal(true);
+            scrolled.setExpandVertical(true);
+            var dashboard = new Composite(scrolled, SWT.NONE);
+            dashboard.setLayout(new DashboardLayout());
+            var column = new Composite(dashboard, SWT.NONE);
+            column.setData(new Dashboard.Column());
+            GridLayoutFactory.fillDefaults().applyTo(column);
+            var control = delegate.createControl(column, new DashboardResources(shell));
+            GridDataFactory.fillDefaults().grab(true, false).applyTo(control);
+            scrolled.setContent(dashboard);
 
-                // The dashboard performs a layout before the asynchronous results arrive.
-                dashboard.layout(true, true);
-                resizeScrollArea(scrolled, dashboard);
-                delegate.update(delegate.getUpdateTask().get());
-                resizeScrollArea(scrolled, dashboard);
+            // The dashboard performs a layout before the asynchronous results arrive.
+            dashboard.layout(true, true);
+            resizeScrollArea(scrolled, dashboard);
+            delegate.update(delegate.getUpdateTask().get());
+            resizeScrollArea(scrolled, dashboard);
 
-                var values = java.util.Arrays.stream(control.getChildren()).filter(ColoredLabel.class::isInstance)
-                                .map(ColoredLabel.class::cast).toList();
-                assertThat(values.size(), is(9));
-                for (int i = 0; i < values.size(); i++)
-                {
-                    var value = values.get(i);
-                    boolean visible = i < 6 || durationsVisible;
-                    assertThat("Value " + i + " visibility", value.getVisible(), is(visible));
-                    if (visible)
-                    {
-                        assertTrue("Value " + i + " has rendered height after the first update",
-                                        value.getBounds().height > 0);
-                        assertTrue("Value " + i + " fits inside the widget",
-                                        value.getBounds().y + value.getBounds().height <= control.getClientArea().height);
-                    }
-                }
-            }
-            finally
-            {
-                shell.dispose();
-            }
+            var values = Arrays.stream(control.getChildren()).filter(ColoredLabel.class::isInstance)
+                            .map(ColoredLabel.class::cast).toList();
+            assertThat(values.size(), is(9));
+            assertValueBounds(control, values, durationsVisible);
+            assertTrue(values.get(1).getToolTipText().contains(Values.Percent2.format(-1d / 3)));
+
+            var config = delegate.get(DrawdownOverviewWidget.DurationConfig.class);
+            config.setVisible(!durationsVisible);
+            assertValueBounds(control, values, !durationsVisible);
+            config.setVisible(durationsVisible);
+            assertValueBounds(control, values, durationsVisible);
         }
         finally
         {
-            if (ownsDisplay)
-                display.dispose();
+            shell.dispose();
+        }
+    }
+
+    private static void assertValueBounds(Composite widget, List<ColoredLabel> values, boolean durationsVisible)
+    {
+        for (int i = 0; i < values.size(); i++)
+        {
+            var value = values.get(i);
+            boolean visible = i < 6 || durationsVisible;
+            assertThat("Value " + i + " visibility", value.getVisible(), is(visible));
+            if (visible)
+            {
+                assertTrue("Value " + i + " has height after layout", value.getBounds().height > 0);
+                assertTrue("Value " + i + " fits inside the widget",
+                                value.getBounds().y + value.getBounds().height <= widget.getClientArea().height);
+            }
         }
     }
 

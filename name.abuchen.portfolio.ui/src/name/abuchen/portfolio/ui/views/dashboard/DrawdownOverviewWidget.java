@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.eclipse.jface.action.IAction;
 import org.eclipse.jface.action.IMenuManager;
@@ -104,6 +105,7 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
     private List<Label> durationHeadings = List.of();
     private List<ColoredLabel> durationValues = List.of();
     private List<Control> durationControls = List.of();
+    private List<ColoredLabel> valueLabels = List.of();
     private Label title;
     private Column peak;
     private Column maximum;
@@ -151,8 +153,9 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         durationValues = createValueRow(container);
         for (var label : durationValues)
             label.setData(UIConstants.CSS.CLASS_NAME, UIConstants.CSS.KPI);
-        durationControls = java.util.stream.Stream.concat(durationHeadings.stream(), durationValues.stream())
+        durationControls = Stream.concat(durationHeadings.stream(), durationValues.stream())
                         .map(Control.class::cast).toList();
+        valueLabels = Stream.of(primary, secondary, durationValues).flatMap(List::stream).toList();
         applyDurationVisibility(get(DurationConfig.class).isVisible());
         return container;
     }
@@ -265,6 +268,16 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
     public void update(Overview overview)
     {
         title.setText(TextUtil.tooltip(getWidget().getLabel()));
+        updateValues(overview);
+
+        // A new ColoredLabel measures zero until its text arrives. Redrawing
+        // it does not replace the bounds assigned by the first grid layout.
+        Control[] changed = valueLabels.stream().filter(Control::getVisible).toArray(Control[]::new);
+        title.getParent().getParent().layout(changed);
+    }
+
+    private void updateValues(Overview overview)
+    {
         updateDurations(overview == null ? List.of() : overview.durations());
         if (overview == null)
         {
