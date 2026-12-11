@@ -19,7 +19,6 @@ patch links for larger context and usage instructions.
 
 For a future update, capture the same security before and after a period change
 to illustrate [the panel refresh](../patches/security-performance-info-period.md).
-A Czech capture can illustrate the [translation update](../patches/czech-translation-update.md).
 
 ## Adding screenshots
 

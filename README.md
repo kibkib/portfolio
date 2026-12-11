@@ -2,8 +2,7 @@
 
 Portfolio Performance Custom is an independently maintained edition of
 [Portfolio Performance](https://github.com/portfolio-performance/portfolio).
-It adds reporting improvements, display options and updated Czech translations
-to the official portfolio tracker. This branch documents **kibkib-v0.91.0-r1**, based
+It adds reporting improvements and display options to the official portfolio tracker. This branch documents **kibkib-v0.91.0-r1**, based
 on official Portfolio Performance **0.91.0**.
 
 ## Key features and benefits
@@ -41,10 +40,6 @@ records the most recent functional change to each patch.
 | [Security chart currency](distribution/patches/security-chart-currency.md) | Enhancement | Choose the chart currency, compare securities in a common currency, and see the original quote in the tooltip. | [0.90.0-r14](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r14) | [0.90.0-r14](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r14) |
 | [Latest quote line](distribution/patches/latest-quote-line.md) | Enhancement | Use the same latest quote as the Quote column and show it as an optional reference line in a security chart. | [0.90.0-r15](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r15) | [0.90.0-r15](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r15) |
 | [Reporting period notes](distribution/patches/reporting-period-notes.md) | Enhancement | Add a short note to a saved reporting period to distinguish it in menus and reports. | [0.91.0-r1](https://github.com/kibkib/portfolio/tree/kibkib-v0.91.0-r1) | [0.91.0-r1](https://github.com/kibkib/portfolio/tree/kibkib-v0.91.0-r1) |
-
-## Historical patches
-
-- [Czech translation update](distribution/patches/czech-translation-update.md) (Localization, [0.90.0-r7](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r7) to [0.90.0-r7](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r7)). **Already upstream since official PP 0.91.0.** Upstream supplies 755 matching translations. The four remaining keys are obsolete Yahoo exchanges.
 
 ## Screenshots
 
@@ -118,8 +113,7 @@ The release notes report the full automated suite and the checks performed on ea
 ## Project and license
 
 Custom is maintained by **kibkib**. Its original patches were authored by kibkib
-with AI assistance, and its Czech translation update comes from POEditor
-contributors. The [original project](https://github.com/portfolio-performance/portfolio)
+with AI assistance. The [original project](https://github.com/portfolio-performance/portfolio)
 is developed by Andreas Buchen and the Portfolio Performance contributors.
 This distribution retains the [Eclipse Public License v1.0](LICENSE).
 Bundled third-party components keep their own notices and licenses.

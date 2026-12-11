@@ -2,8 +2,7 @@
 
 Portfolio Performance Custom is an independently maintained edition of
 [Portfolio Performance](https://github.com/portfolio-performance/portfolio).
-It adds reporting improvements, display options and updated Czech translations
-to the official portfolio tracker. This branch documents **{{release}}**, based
+It adds reporting improvements and display options to the official portfolio tracker. This branch documents **{{release}}**, based
 on official Portfolio Performance **{{upstream}}**.
 
 ## Key features and benefits
@@ -104,8 +103,7 @@ The release notes report the full automated suite and the checks performed on ea
 ## Project and license
 
 Custom is maintained by **kibkib**. Its original patches were authored by kibkib
-with AI assistance, and its Czech translation update comes from POEditor
-contributors. The [original project](https://github.com/portfolio-performance/portfolio)
+with AI assistance. The [original project](https://github.com/portfolio-performance/portfolio)
 is developed by Andreas Buchen and the Portfolio Performance contributors.
 This distribution retains the [Eclipse Public License v1.0](LICENSE).
 Bundled third-party components keep their own notices and licenses.

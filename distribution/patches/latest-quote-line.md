@@ -22,7 +22,7 @@ The feature uses the existing dashed price-reference series, chart settings prop
 
 The chart uses one effective quote series for prices, comparisons, indicators and tooltips. It resolves the final observation with the same price lookup used by valuation. The previous-close and change columns retain the existing upstream calculation, including its preference for a historical close when the dates coincide.
 
-The regression suite includes quote precedence, historical-only and live-only data, live updates, currency conversion, earlier periods, and the dashed line. All 7 focused regressions passed within the 5,693-test release Maven suite. Source audit and Czech translation verification also passed.
+The regression suite includes quote precedence, historical-only and live-only data, live updates, currency conversion, earlier periods, and the dashed line. All 7 focused regressions passed within the 5,693-test release Maven suite. Source audit also passed.
 
 ## Example
 

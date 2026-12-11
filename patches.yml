@@ -152,49 +152,6 @@
       }
     },
     {
-      "id": "czech-translation-update",
-      "category": "translation",
-      "enabled": false,
-      "status": "reviewed",
-      "source_branch": "feature/czech-translation-update",
-      "base": "789cbb149c2d891d9c353dbac467a15f91e5890b",
-      "tip": "158428b3a03a9b477ba33628d1cfc46620cb1589",
-      "commits": [
-        "158428b3a03a9b477ba33628d1cfc46620cb1589"
-      ],
-      "order": 60,
-      "depends_on": [],
-      "conflicts_with": [],
-      "upstream_pr": null,
-      "test_plan": "distribution/patches/czech-translation-update.md",
-      "notes": "Czech properties only, 19 official contexts. Latest supplied POEditor export; official technical escaping and canonical formatter. Two reviewed adjacent-edit conflicts preserve all Custom keys; exact stage and output SHA pins required.",
-      "source_export": {
-        "file": "Portfolio_Performance_Czech_po_update.json",
-        "sha256": "6867df83d10dae24aba16ab9d8f47ddea421fd13469f77b23634ab676a9659a9",
-        "items": 2684,
-        "contexts": 19,
-        "changed": 759,
-        "same": 1925,
-        "skipped": 0,
-        "incompatible": 0,
-        "provenance": "Latest user-supplied POEditor export; API access unavailable, user confirmed this source."
-      },
-      "documentation": {
-        "title": "Czech translation update",
-        "type": "Localization",
-        "benefit": "The Czech interface includes 759 updated translations from POEditor. Use Czech for updated wording across reports, menus and other parts of the app, with Custom labels preserved.",
-        "introduced_in": "kibkib-v0.90.0-r7",
-        "last_updated_in": "kibkib-v0.90.0-r7",
-        "original_author": "POEditor Czech contributors (individual authors not included in the export)",
-        "supplied_by": "kibkib"
-      },
-      "retirement": {
-        "status": "Already upstream",
-        "upstream_since": "0.91.0",
-        "reason": "Upstream supplies 755 matching translations. The four remaining keys are obsolete Yahoo exchanges."
-      }
-    },
-    {
       "id": "widget-reset-label",
       "enabled": true,
       "status": "reviewed",
@@ -436,22 +393,6 @@
       ]
     },
     {
-      "name": "czech-translation-verification",
-      "argv": [
-        "{python}",
-        "{controller}/distribution/verify_czech_translation.py",
-        "--repo",
-        "{worktree}",
-        "--manifest",
-        "{manifest}",
-        "--home",
-        "{home}",
-        "--output",
-        "{run}/translation-verification"
-      ],
-      "modes": []
-    },
-    {
       "name": "isolated-installer-and-runtime",
       "argv": [
         "{python}",
@@ -475,9 +416,10 @@
       "status": "reviewed",
       "source_branch": "feature/custom-distribution-u0.91.0",
       "base": "d4981d7ede7466f6bf6384e4b857e1a8e6f7025b",
-      "tip": "c4b5d03bf40a6e12fa290fa09d1a901c0cb0eaf0",
+      "tip": "cc11246e30577db4d87900e087bc713deb953f00",
       "commits": [
-        "c4b5d03bf40a6e12fa290fa09d1a901c0cb0eaf0"
+        "c4b5d03bf40a6e12fa290fa09d1a901c0cb0eaf0",
+        "cc11246e30577db4d87900e087bc713deb953f00"
       ],
       "order": 10000,
       "depends_on": [],

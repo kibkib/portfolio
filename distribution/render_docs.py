@@ -16,7 +16,18 @@ def revision_link(tag, full_label=False):
     label=tag.removeprefix('kibkib-v') if full_label else f'r{version[-1]}'
     return f'[{label}]({TAG_URL}{tag})'
 
+def public_registry(manifest):
+    patches = []
+    for patch in manifest['patches']:
+        if (patch.get('retirement') or {}).get('status') == 'Already upstream':
+            if patch.get('enabled'):
+                raise ValueError(f'An upstreamed patch cannot be active: {patch["id"]}')
+            continue
+        patches.append(patch)
+    return {**manifest, 'patches': patches}
+
 def render(repo,manifest,patch_docs,check=False):
+    manifest = public_registry(manifest)
     repo=pathlib.Path(repo);patch_docs=pathlib.Path(patch_docs)
     template=(repo/'distribution/README.template.md').read_text(encoding='utf-8')
     entries=sorted((p for p in manifest['patches'] if p.get('enabled') or p.get('retirement')),

@@ -3,11 +3,7 @@
 The release is based on the [official 0.91.0 tag](https://github.com/portfolio-performance/portfolio/releases/tag/0.91.0)
 at `d4981d7ede7466f6bf6384e4b857e1a8e6f7025b`. All packages are from the independently
 reproduced integration commit `9bd49d5d99bdc46fb70fa0fe34f5e6cc9a7f3365`.
-The registry lists 11 active functional patches. The Czech translation patch is
-archived after upstream incorporated its usable translations. The decoded audit
-covered 23 Czech bundles. It found 24 Custom keys, one intentional change to an
-existing tooltip, zero removed upstream keys and zero duplicate keys. All 755
-translations shared with the archived patch match upstream exactly.
+The registry lists 11 active functional patches.
 
 ## Portfolio files
 
@@ -27,7 +23,6 @@ Cross-version checks used synthetic data and did not cover encrypted portfolios.
 | `trades-shared-period` | **Compatible.** 421761769e changes the table layout. 71404a8f0d explicitly uses uncapped snapshots for closed trades, independently of the Custom shared-period filtering and grouped totals. |
 | `last-purchase-columns` | **Requires adaptation.** Resolve only the Czech resource conflict by key. Keep 421761769e column lifecycle changes and retain last purchase date, receipt price and percentage columns across the three Custom hosts. |
 | `money-display-precision` | **Compatible.** 02456c44c3 and fe2ac01eda change balance reconciliation input and recalculation. The Custom preference still changes monetary display precision without altering stored amounts or unrounded calculations. |
-| `czech-translation-update` | **Already upstream.** efe07605d9 contains 755 of the 759 historical localized key values. 0.91.0 has no references to yahoo.ID, yahoo.ZH, yahoo.KR or yahoo.HN after Yahoo pruning. Keep the archived POEditor patch and the Custom-specific translations in the active feature patches. |
 | `widget-reset-label` | **Compatible.** ea6efaf8eb changes scrollbar width and c593a6f09b fixes refresh after reporting-currency changes. Neither update provides label reset, Chart default-label rules, or preservation of edited labels on configuration changes. |
 | `taxonomy-grouping-level` | **Compatible.** 421761769e changes table column widths. The Custom grouping-depth selector and per-taxonomy setting remain independent of it in Statement of Assets and Trades. |
 | `statement-of-assets-percentage-totals` | **Compatible.** 421761769e fixes layout and does not add percentage aggregation. Keep the dependency on taxonomy-grouping-level and the existing weight and denominator behavior. |
