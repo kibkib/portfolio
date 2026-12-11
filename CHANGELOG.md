@@ -1,6 +1,6 @@
 # Portfolio Performance Custom changelog
 
-Custom revisions are based on official Portfolio Performance 0.90.0. Tags
+Custom revisions are based on the corresponding official Portfolio Performance release. Tags
 identify immutable source versions; asset availability and qualification
 scope are recorded separately. No upstream PR has been submitted for the
 five functional patches. Their author is **kibkib, with AI assistance**,
@@ -22,6 +22,24 @@ Add verified author names and original PR links when importing external patches.
   and operational documentation remain Czech.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
+
+## kibkib-v0.91.0-r1
+
+### Enhancement
+
+- **Reporting period notes**. Add an optional note when creating a period,
+  then edit or clear it in the period manager. A note appears beside the standard
+  period name and is saved with the portfolio. Period identities and performance
+  calculations are unchanged. The feature was first manually verified in the
+  unpublished 0.90.0-r16 candidate and is first released in 0.91.0-r1.
+
+### Distribution and documentation
+
+- Upgrade the Custom base from official Portfolio Performance 0.90.0 to
+  0.91.0 with 11 active patches. Keep upstream fixes to reporting valuations,
+  IRR, chart tooltips and axes, dashboard updates and binary version detection.
+- The updated Czech translations now come from upstream. Four older Yahoo
+  exchange labels are obsolete because the corresponding exchanges were removed.
 
 ## kibkib-v0.90.0-r15
 

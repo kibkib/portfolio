@@ -15,6 +15,7 @@ patch links for larger context and usage instructions.
 | Statement of Assets | [Percentage totals](../patches/statement-of-assets-percentage-totals.md#screenshots) | Capital Gains and Absolute Performance percentages in classification groups and report totals. |
 | Security charts | [Security chart currency](../patches/security-chart-currency.md#screenshots) | The chart currency menu and the same Amazon quote in EUR and USD. |
 | Security charts | [Latest quote line](../patches/latest-quote-line.md#screenshots) | The dashed last-quote reference and its Markings menu option. |
+| Reporting period dialogs | [Reporting period notes](../patches/reporting-period-notes.md#screenshots) | The optional Note field and the Edit note action for an existing period. |
 
 For a future update, capture the same security before and after a period change
 to illustrate [the panel refresh](../patches/security-performance-info-period.md).

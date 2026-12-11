@@ -171,3 +171,7 @@ tests, canonical resource checks and Windows x64 portable packaging are required
 for r7; no Sandbox, interactive GUI or installer qualification is performed.
 Manually check menus, accented/multiline text, representative parameterized
 messages and the existing Custom labels using a test portfolio copy.
+
+## Upstream 0.91.0
+
+The [upstream Czech translation update](https://github.com/portfolio-performance/portfolio/commit/efe07605d9) contains 755 matching changes. The four other keys describe Yahoo exchanges removed in 0.91.0. Custom-specific translations remain with their functional patches.

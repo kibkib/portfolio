@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?pde version="3.5"?>
 
-<product name="Portfolio Performance Custom" uid="name.abuchen.portfolio.product" id="name.abuchen.portfolio.bootstrap.product" application="org.eclipse.e4.ui.workbench.swt.E4Application" version="0.90.0" type="features" includeLaunchers="true" autoIncludeRequirements="true">
+<product name="Portfolio Performance Custom" uid="name.abuchen.portfolio.product" id="name.abuchen.portfolio.bootstrap.product" application="org.eclipse.e4.ui.workbench.swt.E4Application" version="0.91.0" type="features" includeLaunchers="true" autoIncludeRequirements="true">
 
 
    <configIni use="default">
    </configIni>
 
    <launcherArgs>
-      <vmArgs>-XX:+IgnoreUnrecognizedVMOptions -Dosgi.requiredJavaVersion=21 -Djdk.xml.elementAttributeLimit=0 --add-modules=ALL-SYSTEM -XX:+UseG1GC -XX:+UseStringDeduplication -Xms512m -Dname.abuchen.portfolio.in-app-update=disable -Dname.kibkib.portfolio.release=kibkib-v0.90.0-r15
+      <vmArgs>-XX:+IgnoreUnrecognizedVMOptions -Dosgi.requiredJavaVersion=21 -Djdk.xml.elementAttributeLimit=0 --add-modules=ALL-SYSTEM -XX:+UseG1GC -XX:+UseStringDeduplication -Xms512m -Dname.abuchen.portfolio.in-app-update=disable -Dname.kibkib.portfolio.release=kibkib-v0.91.0-r1
       </vmArgs>
       <vmArgsLin>-Djdk.gtk.version=3
       </vmArgsLin>
@@ -78,7 +78,7 @@
       <property name="osgi.instance.area.default" value="@user.home/.PortfolioPerformanceCustom/workspace" os="linux" />
       <property name="osgi.requiredJavaVersion" value="21" />
       <property name="org.eclipse.update.reconcile" value="false" />
-      <property name="eclipse.buildId" value="kibkib-v0.90.0-r15" />
+      <property name="eclipse.buildId" value="kibkib-v0.91.0-r1" />
    </configurations>
 
    <preferencesInfo>

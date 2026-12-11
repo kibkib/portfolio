@@ -8,6 +8,7 @@ on official Portfolio Performance **{{upstream}}**.
 
 ## Key features and benefits
 
+- Add a note to a saved reporting period. The note travels with the portfolio.
 - Review a security’s performance and the trades that started in the same reporting period.
 - See how far a security’s quote has moved since your latest purchase.
 - Mark the latest available quote across the selected period in a security chart. The final chart point uses the same quote as the Quote column for that date.
@@ -33,33 +34,45 @@ records the most recent functional change to each patch.
 
 ## Screenshots
 
+![Reporting period dialog with the optional Note field highlighted](distribution/screenshots/interval-note-new.png)
+
+*[Reporting period notes](distribution/patches/reporting-period-notes.md). Enter an optional note below the date settings when creating a period.*
+
+<br>
+
 ![Statement of Assets with Last Purchase Date, Last Purchase Price and Change Since Last Purchase highlighted](distribution/screenshots/last-purchase-columns.png)
 
 *[Last purchase columns](distribution/patches/last-purchase-columns.md) show when you last bought a security, what you paid per share and how far the quote has moved since then.*
+
+<br>
 
 ![Trades report with the reporting period highlighted, trade start dates and grouped totals](distribution/screenshots/trades-report.png)
 
 *[Trades shared period and totals](distribution/patches/trades-shared-period.md) help you review trades that started in the same period as your other Performance reports and see totals for the filtered trades.*
 
+<br>
+
 ![Formatting settings showing zero decimal places for monetary values](distribution/screenshots/money-display-settings.png)
 
 *[Money display precision](distribution/patches/money-display-precision.md) lets you choose how many decimals monetary reports show, so you can scan amounts in whole currency units while keeping cents in your portfolio.*
+
+<br>
 
 ![Amazon chart in EUR with a tooltip showing the original USD quote under the converted quote](distribution/screenshots/chart-currency-quote.png)
 
 *[Security chart currency](distribution/patches/security-chart-currency.md) shows the original quote alongside the converted quote.*
 
+<br>
+
 ![Amazon price chart with the Latest quote line and its Markings menu option highlighted](distribution/screenshots/latest-quote-line.png)
 
 *[Latest quote line](distribution/patches/latest-quote-line.md) marks the latest available quote on the security chart.*
 
-![Dashboard menu highlighting the default Max Drawdown Duration title, Brokerage Account, three-year period, and Reset label](distribution/screenshots/widget-reset-label-updated.png)
-
-*[Reset dashboard widget label](distribution/patches/widget-reset-label.md) previews and restores the default title.*
-
 See the [screenshot gallery](distribution/screenshots/README.md) for more examples.
 
 ## Installation and compatibility
+
+See the [0.91.0 upgrade and compatibility review](distribution/UPSTREAM-0.91.0.md).
 
 - **Windows:** Extract the ZIP and open the Custom launcher, or run the EXE
   installer. The installer uses a separate directory, shortcuts and uninstall

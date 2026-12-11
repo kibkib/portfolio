@@ -17,6 +17,8 @@ import name.abuchen.portfolio.ui.PortfolioPlugin;
 import name.abuchen.portfolio.ui.dialogs.ReportingPeriodDialog;
 import name.abuchen.portfolio.ui.util.LabelOnly;
 import name.abuchen.portfolio.ui.util.SimpleAction;
+import name.abuchen.portfolio.ui.util.action.MenuContribution;
+import name.abuchen.portfolio.util.TextUtil;
 import name.abuchen.portfolio.util.Interval;
 
 public class ReportingPeriodConfig implements WidgetConfig
@@ -86,11 +88,11 @@ public class ReportingPeriodConfig implements WidgetConfig
     @Override
     public void menuAboutToShow(IMenuManager manager)
     {
-        manager.appendToGroup(DashboardView.INFO_MENU_GROUP_NAME, new LabelOnly(getReportingPeriod().toString()));
+        manager.appendToGroup(DashboardView.INFO_MENU_GROUP_NAME, new LabelOnly(getDisplayLabel()));
 
         MenuManager subMenu = new MenuManager(Messages.LabelReportingPeriod);
 
-        subMenu.add(new LabelOnly(reportingPeriod != null ? getReportingPeriod().toString()
+        subMenu.add(new LabelOnly(reportingPeriod != null ? getDisplayLabel()
                         : Messages.LabelUsingDashboardDefaultReportingPeriod));
         subMenu.add(new Separator());
 
@@ -106,7 +108,8 @@ public class ReportingPeriodConfig implements WidgetConfig
         }
 
         delegate.getDashboardData().getDefaultReportingPeriods().stream()
-                        .forEach(p -> subMenu.add(new SimpleAction(p.toString(), a -> setReportingPeriod(p))));
+                        .forEach(p -> subMenu.add(new MenuContribution(TextUtil.limit(delegate.getDashboardData().getDefaultReportingPeriods().getLabel(p), 100),
+                                        () -> setReportingPeriod(p))));
         subMenu.add(new Separator());
 
         subMenu.add(new SimpleAction(Messages.LabelReportingAddPeriod, a -> {
@@ -115,8 +118,7 @@ public class ReportingPeriodConfig implements WidgetConfig
             if (dialog.open() == ReportingPeriodDialog.OK)
             {
                 ReportingPeriod rp = dialog.getReportingPeriod();
-                if (!delegate.getDashboardData().getDefaultReportingPeriods().contains(rp))
-                    delegate.getDashboardData().getDefaultReportingPeriods().add(rp);
+                delegate.getDashboardData().getDefaultReportingPeriods().add(rp, dialog.getNote());
 
                 setReportingPeriod(rp);
             }
@@ -125,12 +127,18 @@ public class ReportingPeriodConfig implements WidgetConfig
         manager.add(subMenu);
     }
 
+    private String getDisplayLabel()
+    {
+        var periods = delegate.getDashboardData().getDefaultReportingPeriods();
+        return periods == null ? getReportingPeriod().toString() : periods.getLabel(getReportingPeriod());
+    }
+
     @Override
     public String getLabel()
     {
         StringBuilder label = new StringBuilder();
         label.append(Messages.LabelReportingPeriod).append(": "); //$NON-NLS-1$
-        label.append(getReportingPeriod().toString());
+        label.append(getDisplayLabel());
 
         Interval interval = getReportingPeriod().toInterval(LocalDate.now());
         label.append(" (").append(formatter.format(interval.getStart())) //$NON-NLS-1$

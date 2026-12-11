@@ -84,3 +84,7 @@ completeness of these keys; the other 17 languages use English fallback.
 Before a separate upstream PR, complete translations using the official
 process or agree the scope with maintainers. No translations were generated
 or sent to an external service for this patch.
+
+## Upstream 0.91.0
+
+Keep the new upstream Czech resource values and merge the Custom valuation label keys by key. ca88b8da1c retains upstream end-date clamping, while the Calculation Items labels still come from the Custom patch.

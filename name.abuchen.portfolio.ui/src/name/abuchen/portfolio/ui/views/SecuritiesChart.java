@@ -42,7 +42,6 @@ import org.eclipse.swt.layout.FillLayout;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
-import org.eclipse.swt.widgets.Label;
 import org.eclipse.swtchart.IAxis;
 import org.eclipse.swtchart.IAxis.Position;
 import org.eclipse.swtchart.ILegend;
@@ -675,20 +674,47 @@ public class SecuritiesChart
         toolTip.addSeriesExclude(Messages.LabelChartDetailMarkerDividends + "2"); //$NON-NLS-1$
         toolTip.addSeriesExclude(Messages.LabelChartDetailIndicatorBollingerBands);
 
-        toolTip.addExtraInfo((composite, focus) -> {
-            if (focus instanceof LocalDate date)
-            {
-                Interval displayInterval = Interval.of(date.minusDays(5), date.plusDays(5));
+        int precision = FormatHelper.getCalculatedQuoteDisplayPrecision();
+        DecimalFormat calculatedFormat = new DecimalFormat(Values.CalculatedQuote.pattern());
+        calculatedFormat.setMinimumFractionDigits(precision);
+        calculatedFormat.setMaximumFractionDigits(precision);
+        for (String period : new String[] { Messages.LabelChartDetailMovingAverage_5days,
+                        Messages.LabelChartDetailMovingAverage_20days, Messages.LabelChartDetailMovingAverage_30days,
+                        Messages.LabelChartDetailMovingAverage_38days, Messages.LabelChartDetailMovingAverage_50days,
+                        Messages.LabelChartDetailMovingAverage_100days,
+                        Messages.LabelChartDetailMovingAverage_200days, })
+        {
+            toolTip.overrideValueFormat(String.format("%s (%s)", Messages.LabelChartDetailMovingAverageEMA, period), //$NON-NLS-1$
+                            calculatedFormat);
+            toolTip.overrideValueFormat(String.format("%s (%s)", Messages.LabelChartDetailMovingAverageSMA, period), //$NON-NLS-1$
+                            calculatedFormat);
+        }
+        toolTip.overrideValueFormat(Messages.LabelChartDetailIndicatorBollingerBandsLower, calculatedFormat);
+        toolTip.overrideValueFormat(Messages.LabelChartDetailIndicatorBollingerBandsUpper, calculatedFormat);
+        toolTip.overrideValueFormat(MessageFormat.format(Messages.LabelWithQualifier, Messages.ColumnPurchasePrice,
+                        CostMethod.FIFO.getLabel()), calculatedFormat);
+        toolTip.overrideValueFormat(MessageFormat.format(Messages.LabelWithQualifier, Messages.ColumnPurchasePrice,
+                        CostMethod.MOVING_AVERAGE.getLabel()), calculatedFormat);
+        toolTip.overrideValueFormat(Messages.LabelChartDetailIndicatorMacd, calculatedFormat);
+        toolTip.overrideValueFormat(Messages.LabelChartDetailIndicatorMacdSignal, calculatedFormat);
 
-                customTooltipEvents.stream() //
-                                .filter(t -> displayInterval.contains(t.getDateTime())) //
-                                .forEach(t -> {
-                                    if (t instanceof AccountTransaction at)
-                                        addDividendTooltip(composite, at);
-                                    else if (t instanceof PortfolioTransaction pt)
-                                        addInvestmentTooltip(composite, pt);
-                                });
-            }
+        toolTip.addExtraInfo(focus -> {
+            if (!(focus instanceof LocalDate date))
+                return List.of();
+
+            Interval displayInterval = Interval.of(date.minusDays(5), date.plusDays(5));
+
+            var lines = new ArrayList<String>();
+            customTooltipEvents.stream() //
+                            .filter(t -> displayInterval.contains(t.getDateTime())) //
+                            .forEach(t -> {
+                                if (t instanceof AccountTransaction at)
+                                    lines.addAll(dividendTooltipLines(at));
+                                else if (t instanceof PortfolioTransaction pt)
+                                    lines.addAll(investmentTooltipLines(pt));
+                            });
+
+            return lines;
         });
     }
 
@@ -789,43 +815,36 @@ public class SecuritiesChart
         return investmentQuotes.get(transaction);
     }
 
-    private void addInvestmentTooltip(Composite composite, PortfolioTransaction t)
+    private List<String> investmentTooltipLines(PortfolioTransaction t)
     {
-        Label label = new Label(composite, SWT.NONE);
-        label.setText(MessageFormat.format(Messages.LabelToolTipTransactionSummary, t.getType().toString(),
-                        dateTimeFormatter.format(t.getDateTime().toLocalDate()), t.getMonetaryAmount().toString()));
-
+        String summary = MessageFormat.format(Messages.LabelToolTipTransactionSummary, t.getType().toString(),
+                        dateTimeFormatter.format(t.getDateTime().toLocalDate()), t.getMonetaryAmount().toString());
         Quote quote = getInvestmentQuote(t);
-        if (quote != null)
-        {
-            label = new Label(composite, SWT.NONE);
-            label.setText(MessageFormat.format(Messages.LabelToolTipInvestmentDetails, Values.Share.format(t.getShares()),
-                            Values.CalculatedQuote.format(quote)));
-        }
+        if (quote == null)
+            return List.of(summary);
+        return List.of(summary, MessageFormat.format(Messages.LabelToolTipInvestmentDetails,
+                        Values.Share.format(t.getShares()), Values.CalculatedQuote.format(quote)));
     }
 
-    private void addDividendTooltip(Composite composite, AccountTransaction t)
+    private List<String> dividendTooltipLines(AccountTransaction t)
     {
-        Label label = new Label(composite, SWT.NONE);
         String amount = t.getMonetaryAmount().toString();
-        label.setText(MessageFormat.format(Messages.LabelToolTipTransactionSummary, t.getType().toString(),
+
+        var lines = new ArrayList<String>();
+        lines.add(MessageFormat.format(Messages.LabelToolTipTransactionSummary, t.getType().toString(),
                         dateTimeFormatter.format(t.getDateTime().toLocalDate()), amount));
 
         if (chartConverter != null)
         {
             Money gross = dividendAmounts.get(t);
             if (gross != null)
-            {
-                label = new Label(composite, SWT.NONE);
-                label.setText(getDividendLabel(t));
-            }
-            return;
+                lines.add(getDividendLabel(t));
+            return lines;
         }
 
         if (t.getShares() == 0L)
         {
-            label = new Label(composite, SWT.NONE);
-            label.setText("\u2211 " + t.getGrossValue().toString()); //$NON-NLS-1$
+            lines.add("\u2211 " + t.getGrossValue().toString()); //$NON-NLS-1$
         }
         else
         {
@@ -843,25 +862,19 @@ public class SecuritiesChart
             // display gross value in transaction currency, different gross
             // value in security currency exists
             if (!grossValueAmount.equals(grossAmount))
-            {
-                label = new Label(composite, SWT.NONE);
-                label.setText(MessageFormat.format(Messages.LabelToolTipDividendDetailsGross, grossValueAmount));
-            }
+                lines.add(MessageFormat.format(Messages.LabelToolTipDividendDetailsGross, grossValueAmount));
 
             // display gross value, if different to net amount
             if (!grossAmount.equals(amount))
-            {
-                label = new Label(composite, SWT.NONE);
-                label.setText(MessageFormat.format(Messages.LabelToolTipDividendDetailsGross, grossAmount));
-            }
+                lines.add(MessageFormat.format(Messages.LabelToolTipDividendDetailsGross, grossAmount));
 
             // display dividend per share in security currency
-            label = new Label(composite, SWT.NONE);
-            label.setText(MessageFormat.format(Messages.LabelToolTipDividendDetails, Values.Share.format(t.getShares()),
+            lines.add(MessageFormat.format(Messages.LabelToolTipDividendDetails, Values.Share.format(t.getShares()),
                             currency, Values.Quote.format(Math.round(gross * Values.Share.divider()
                                             * Values.Quote.factorToMoney() / t.getShares()))));
-
         }
+
+        return lines;
     }
 
     private void configureSeriesPainter(ILineSeries<Integer> series, LocalDate[] dates, double[] values, Color color,
@@ -1336,7 +1349,9 @@ public class SecuritiesChart
                     }
                     firstQuote = purchasePrice.orElse(referenceQuote);
                     if (purchasePrice.isEmpty())
+                    {
                         showAreaRelativeToFirstQuote = false;
+                    }
                 }
                 else
                 {
