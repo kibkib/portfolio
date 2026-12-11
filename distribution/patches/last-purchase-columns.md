@@ -116,3 +116,7 @@ an unavailable/invalid purchase produce blank change values; valid forex
 data is still required for price conversion. Cache refresh follows the
 existing model/label refresh lifecycle. New labels are EN/CS/DE; other
 languages use English fallback. No new data format is introduced.
+
+## Upstream 0.91.0
+
+Resolve only the Czech resource conflict by key. Keep 421761769e column lifecycle changes and retain last purchase date, receipt price and percentage columns across the three Custom hosts.

@@ -1,6 +1,6 @@
 # Portfolio Performance Custom changelog
 
-Custom revisions are based on official Portfolio Performance 0.90.0. Tags
+Custom revisions are based on the corresponding official Portfolio Performance release. Tags
 identify immutable source versions; asset availability and qualification
 scope are recorded separately. No upstream PR has been submitted for the
 five functional patches. Their author is **kibkib, with AI assistance**,
@@ -27,12 +27,17 @@ Add verified author names and original PR links when importing external patches.
 
 ### Enhancement
 
-- **Reporting period notes**. Add an optional note to identify a saved
-  reporting period in menus and reports.
+- **Reporting period notes**. Add an optional note when creating a period,
+  then edit or clear it in the period manager. A note appears beside the standard
+  period name and is saved with the portfolio. Period identities and performance
+  calculations are unchanged. The feature was first manually verified in the
+  unpublished 0.90.0-r16 candidate and is first released in 0.91.0-r1.
 
 ### Distribution and documentation
 
-- Rebase the active Custom patches on official Portfolio Performance 0.91.0.
+- Upgrade the Custom base from official Portfolio Performance 0.90.0 to
+  0.91.0 with 11 active patches. Keep upstream fixes to reporting valuations,
+  IRR, chart tooltips and axes, dashboard updates and binary version detection.
 - The updated Czech translations now come from upstream. Four older Yahoo
   exchange labels are obsolete because the corresponding exchanges were removed.
 
