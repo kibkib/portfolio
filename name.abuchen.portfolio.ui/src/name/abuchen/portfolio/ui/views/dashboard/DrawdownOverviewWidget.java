@@ -191,11 +191,10 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
             return;
         }
 
-        var shortDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT);
         var longDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG);
         var currentInterval = overview.current().interval();
         var days = MessageFormat.format(Messages.LabelXDays, currentInterval.getDays());
-        setNeutral(peak.primary(), shortDate.format(currentInterval.getStart()));
+        setNeutral(peak.primary(), Values.Date.format(currentInterval.getStart()));
         setNeutral(peak.secondary(), days);
         peak.setTooltip(detail(Messages.LabelPerformancePeak, longDate.format(currentInterval.getStart()))
                         + "\n" + detail(Messages.LabelCurrentDrawdownDuration, days)); //$NON-NLS-1$
@@ -208,10 +207,11 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
     {
         var scheme = ValueColorScheme.current();
         double loss = displayedDrawdown(result.drawdown());
-        String percentage = Double.isFinite(loss) ? Values.Percent2.format(loss) : Messages.LabelNotAvailable;
-        setNeutral(column.primary(), percentage);
-        if (Double.isFinite(loss) && loss < 0.0)
-            column.primary().setTextColor(scheme.negativeForeground());
+        boolean available = Double.isFinite(loss);
+        String percentage = available ? Values.Percent2.format(loss) : Messages.LabelNotAvailable;
+        column.primary().setText(percentage);
+        column.primary().setTextColor(available && loss < 0.0 ? scheme.negativeForeground()
+                        : Colors.theme().defaultForeground());
 
         var money = result.netChange();
         String amount = Values.Money.format(money, getClient().getBaseCurrency());

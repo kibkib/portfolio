@@ -118,9 +118,27 @@ public class DrawdownOverviewWidgetTest
     }
 
     @Test
+    public void noHistoricalValuationsAreUnavailable()
+    {
+        var fixture = portfolio(100, 80);
+        assertNull(DrawdownOverviewWidget.calculate(fixture.index(period(-5, -1))));
+    }
+
+    @Test
+    public void usesTheActualEndWhenTheSelectedPeriodExtendsIntoTheFuture()
+    {
+        var fixture = portfolio(100, 80);
+        var today = LocalDate.now();
+        var index = fixture.index(Interval.of(today.minusDays(1), today.plusDays(2)));
+        var current = DrawdownOverviewWidget.calculate(index).current();
+        assertThat(current.interval(), is(Interval.of(today.minusDays(1), today)));
+        assertThat(current.interval().getDays(), is(1L));
+    }
+
+    @Test
     public void usesTheSelectedPortfolioAndIndexCurrency()
     {
-        var fixture = portfolio(100, 200, 150);
+        var fixture = portfolio(100, 400, 300);
         fixture.transfer(2, 1000, AccountTransaction.Type.DEPOSIT);
         var converter = new TestCurrencyConverter().with(CurrencyUnit.USD);
         var index = PerformanceIndex.forPortfolio(fixture.client(), converter, fixture.portfolio(), period(0, 2),
@@ -129,7 +147,7 @@ public class DrawdownOverviewWidgetTest
         assertThat(result.drawdown(), closeTo(-0.25, TOLERANCE));
         assertThat(result.netChange().getCurrencyCode(), is(CurrencyUnit.USD));
         assertThat(result.netChange().getAmount(),
-                        is(converter.convert(START.plusDays(2), Money.of(CurrencyUnit.EUR, -5000)).getAmount()));
+                        is(converter.convert(START.plusDays(2), Money.of(CurrencyUnit.EUR, -10000)).getAmount()));
     }
 
     @Test
