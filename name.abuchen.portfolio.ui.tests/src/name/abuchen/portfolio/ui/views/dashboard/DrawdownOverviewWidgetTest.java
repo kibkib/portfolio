@@ -10,10 +10,13 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 
-import org.junit.Test;
-import org.junit.Rule;
-import org.junit.rules.TemporaryFolder;
 import org.eclipse.core.runtime.NullProgressMonitor;
+import org.eclipse.jface.action.IAction;
+import org.eclipse.jface.action.MenuManager;
+import org.eclipse.jface.preference.PreferenceStore;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import name.abuchen.portfolio.junit.TestCurrencyConverter;
 import name.abuchen.portfolio.model.Account;
@@ -26,10 +29,12 @@ import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.money.CurrencyUnit;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeriesCache;
 import name.abuchen.portfolio.util.Interval;
 
 @SuppressWarnings("nls")
@@ -143,7 +148,11 @@ public class DrawdownOverviewWidgetTest
         var converter = new TestCurrencyConverter().with(CurrencyUnit.USD);
         var index = PerformanceIndex.forPortfolio(fixture.client(), converter, fixture.portfolio(), period(0, 2),
                         new ArrayList<>());
-        var result = DrawdownOverviewWidget.calculate(index).current();
+        var overview = DrawdownOverviewWidget.calculate(index);
+        assertThat(overview.durations().get(0).interval(), is(period(1, 2)));
+        assertThat(overview.durations().get(1).interval(), is(index.getDrawdown().getMaxDrawdownDuration()));
+        assertThat(overview.durations().get(2).interval(), is(index.getDrawdown().getLongestRecoveryTime()));
+        var result = overview.current();
         assertThat(result.drawdown(), closeTo(-0.25, TOLERANCE));
         assertThat(result.netChange().getCurrencyCode(), is(CurrencyUnit.USD));
         assertThat(result.netChange().getAmount(),
@@ -160,7 +169,14 @@ public class DrawdownOverviewWidgetTest
     }
 
     @Test
-    public void savesOnlyStandardWidgetConfiguration() throws IOException
+    public void oneValuationHasNoDurationHistory()
+    {
+        var index = portfolio(100).index(period(0, 0));
+        assertThat(DrawdownOverviewWidget.calculate(index).durations().isEmpty(), is(true));
+    }
+
+    @Test
+    public void durationMenuTogglesOnlyItsOwnWidgetAndPersistsAcrossReload() throws IOException
     {
         var fixture = portfolio(100, 80);
         var dashboard = new Dashboard("drawdown-test");
@@ -172,17 +188,47 @@ public class DrawdownOverviewWidgetTest
                         "Portfolio" + fixture.portfolio().getUUID());
         widget.getConfiguration().put(Dashboard.Config.REPORTING_PERIOD.name(),
                         new ReportingPeriod.LastX(1, 0).getCode());
+        var data = dashboardData(fixture.client());
+        var config = durations(widget, data);
+        var other = widget.copy();
+        var otherConfig = durations(other, data);
+        assertThat(config.isVisible(), is(false));
+        var menu = new MenuManager();
+        config.menuAboutToShow(menu);
+        var toggle = ((org.eclipse.jface.action.ActionContributionItem) menu.getItems()[0]).getAction();
+        assertThat(toggle.getStyle(), is(IAction.AS_CHECK_BOX));
+        toggle.run();
+        assertThat(config.isVisible(), is(true));
+        assertThat(otherConfig.isVisible(), is(false));
+        toggle.run();
+        assertThat(config.isVisible(), is(false));
+        toggle.run();
         column.getWidgets().add(widget);
+        column.getWidgets().add(other);
         dashboard.getColumns().add(column);
         fixture.client().addDashboard(dashboard);
 
         File file = folder.newFile("drawdown.xml");
         ClientFactory.save(fixture.client(), file);
-        var reloaded = ClientFactory.load(file, null, new NullProgressMonitor()).getDashboards().findFirst()
-                        .orElseThrow().getColumns().get(0).getWidgets().get(0);
+        var client = ClientFactory.load(file, null, new NullProgressMonitor());
+        var widgets = client.getDashboards().findFirst().orElseThrow().getColumns().get(0).getWidgets();
+        var reloaded = widgets.get(0);
+        assertThat(durations(reloaded, dashboardData(client)).isVisible(), is(true));
+        assertThat(durations(widgets.get(1), dashboardData(client)).isVisible(), is(false));
         assertThat(reloaded.getType(), is(widget.getType()));
         assertThat(reloaded.getLabel(), is(widget.getLabel()));
         assertThat(reloaded.getConfiguration(), is(widget.getConfiguration()));
+    }
+
+    private static DashboardData dashboardData(Client client)
+    {
+        var factory = new ExchangeRateProviderFactory(client);
+        return new DashboardData(client, new PreferenceStore(), null, factory, new DataSeriesCache(client, factory));
+    }
+
+    private static DrawdownOverviewWidget.DurationConfig durations(Dashboard.Widget widget, DashboardData data)
+    {
+        return new DrawdownOverviewWidget(widget, data).get(DrawdownOverviewWidget.DurationConfig.class);
     }
 
     private static Interval period(int start, int end)
