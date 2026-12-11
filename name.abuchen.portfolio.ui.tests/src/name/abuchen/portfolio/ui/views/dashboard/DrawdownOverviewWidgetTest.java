@@ -7,13 +7,13 @@ import static org.junit.Assert.assertNull;
 
 import java.io.File;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.time.LocalDate;
 import java.util.ArrayList;
 
-import org.junit.Rule;
 import org.junit.Test;
+import org.junit.Rule;
 import org.junit.rules.TemporaryFolder;
+import org.eclipse.core.runtime.NullProgressMonitor;
 
 import name.abuchen.portfolio.junit.TestCurrencyConverter;
 import name.abuchen.portfolio.model.Account;
@@ -163,7 +163,7 @@ public class DrawdownOverviewWidgetTest
     public void savesOnlyStandardWidgetConfiguration() throws IOException
     {
         var fixture = portfolio(100, 80);
-        var dashboard = new Dashboard();
+        var dashboard = new Dashboard("drawdown-test");
         var column = new Dashboard.Column();
         var widget = new Dashboard.Widget();
         widget.setType(WidgetFactory.DRAWDOWN_OVERVIEW.name());
@@ -174,17 +174,15 @@ public class DrawdownOverviewWidgetTest
                         new ReportingPeriod.LastX(1, 0).getCode());
         column.getWidgets().add(widget);
         dashboard.getColumns().add(column);
-        fixture.client().getDashboards().add(dashboard);
+        fixture.client().addDashboard(dashboard);
 
         File file = folder.newFile("drawdown.xml");
         ClientFactory.save(fixture.client(), file);
-        try (var input = Files.newInputStream(file.toPath()))
-        {
-            var reloaded = ClientFactory.load(input).getDashboards().get(0).getColumns().get(0).getWidgets().get(0);
-            assertThat(reloaded.getType(), is(widget.getType()));
-            assertThat(reloaded.getLabel(), is(widget.getLabel()));
-            assertThat(reloaded.getConfiguration(), is(widget.getConfiguration()));
-        }
+        var reloaded = ClientFactory.load(file, null, new NullProgressMonitor()).getDashboards().findFirst()
+                        .orElseThrow().getColumns().get(0).getWidgets().get(0);
+        assertThat(reloaded.getType(), is(widget.getType()));
+        assertThat(reloaded.getLabel(), is(widget.getLabel()));
+        assertThat(reloaded.getConfiguration(), is(widget.getConfiguration()));
     }
 
     private static Interval period(int start, int end)
