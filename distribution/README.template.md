@@ -2,12 +2,12 @@
 
 Portfolio Performance Custom is an independently maintained edition of
 [Portfolio Performance](https://github.com/portfolio-performance/portfolio).
-It adds reporting improvements, display options and updated Czech translations
-to the official portfolio tracker. This branch documents **{{release}}**, based
+It adds reporting improvements and display options to the official portfolio tracker. This branch documents **{{release}}**, based
 on official Portfolio Performance **{{upstream}}**.
 
 ## Key features and benefits
 
+- Add a note to a saved reporting period. The note travels with the portfolio.
 - Review a security’s performance and the trades that started in the same reporting period.
 - See how far a security’s quote has moved since your latest purchase.
 - Mark the latest available quote across the selected period in a security chart. The final chart point uses the same quote as the Quote column for that date.
@@ -32,6 +32,12 @@ records the most recent functional change to each patch.
 {{patch_table}}
 
 ## Screenshots
+
+![Reporting period dialog with the optional Note field highlighted](distribution/screenshots/interval-note-new.png)
+
+*[Reporting period notes](distribution/patches/reporting-period-notes.md). Enter an optional note below the date settings when creating a period.*
+
+<br>
 
 ![Statement of Assets with Last Purchase Date, Last Purchase Price and Change Since Last Purchase highlighted](distribution/screenshots/last-purchase-columns.png)
 
@@ -65,6 +71,8 @@ See the [screenshot gallery](distribution/screenshots/README.md) for more exampl
 
 ## Installation and compatibility
 
+See the [0.91.0 upgrade and compatibility review](distribution/UPSTREAM-0.91.0.md).
+
 - **Windows:** Extract the ZIP and open the Custom launcher, or run the EXE
   installer. The installer uses a separate directory, shortcuts and uninstall
   registration. Custom does not automatically take over file associations.
@@ -95,8 +103,7 @@ The release notes report the full automated suite and the checks performed on ea
 ## Project and license
 
 Custom is maintained by **kibkib**. Its original patches were authored by kibkib
-with AI assistance, and its Czech translation update comes from POEditor
-contributors. The [original project](https://github.com/portfolio-performance/portfolio)
+with AI assistance. The [original project](https://github.com/portfolio-performance/portfolio)
 is developed by Andreas Buchen and the Portfolio Performance contributors.
 This distribution retains the [Eclipse Public License v1.0](LICENSE).
 Bundled third-party components keep their own notices and licenses.

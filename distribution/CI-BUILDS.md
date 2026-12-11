@@ -8,8 +8,8 @@ The first trial uses `kibkib-v0.90.0-r11`, platform **all**, mode **FULL**.
 | Mode | Platform | Result |
 |---|---|---|
 | QUICK | windows | Selected regression tests. Optionally a development Windows ZIP. Supply fully qualified test classes separated by whitespace or accept the default widget regression class. |
-| STANDARD | windows | Full Maven tests, Czech translation check and Windows x64 ZIP. |
-| FULL | windows, linux or all | One Windows Maven/Tycho build and the Czech translation check. Select the Windows ZIP and EXE, the Linux GTK x64 tar.gz, or all three. Selecting Linux also runs the Ubuntu smoke test. |
+| STANDARD | windows | Full Maven tests and Windows x64 ZIP. |
+| FULL | windows, linux or all | One Windows Maven/Tycho build. Select the Windows ZIP and EXE, the Linux GTK x64 tar.gz, or all three. Selecting Linux also runs the Ubuntu smoke test. |
 
 The controller checks the source commit, Git tree and annotated tag against a
 reviewed list. The workflow pins its controller, external Actions and portable
