@@ -2,19 +2,21 @@ package name.abuchen.portfolio.ui.views.dashboard;
 
 import java.text.MessageFormat;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.FormatStyle;
 import java.util.Arrays;
 import java.util.List;
 import java.util.function.Supplier;
 
+import org.eclipse.jface.action.IAction;
+import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
 
+import name.abuchen.portfolio.model.Dashboard.Config;
 import name.abuchen.portfolio.model.Dashboard.Widget;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
@@ -22,6 +24,7 @@ import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.util.Colors;
+import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.ValueColorScheme;
 import name.abuchen.portfolio.ui.util.swt.ColoredLabel;
 import name.abuchen.portfolio.util.Interval;
@@ -33,7 +36,11 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
     {
     }
 
-    record Overview(PeriodResult maximum, PeriodResult current)
+    record Duration(Interval interval, boolean ongoing)
+    {
+    }
+
+    record Overview(PeriodResult maximum, PeriodResult current, List<Duration> durations)
     {
     }
 
@@ -47,6 +54,56 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         }
     }
 
+    static final class DurationConfig implements WidgetConfig
+    {
+        private final DrawdownOverviewWidget widget;
+
+        DurationConfig(DrawdownOverviewWidget widget)
+        {
+            this.widget = widget;
+        }
+
+        boolean isVisible()
+        {
+            return Boolean.parseBoolean(widget.getWidget().getConfiguration()
+                            .get(Config.FLAG_SHOW_DRAWDOWN_DURATIONS.name()));
+        }
+
+        void setVisible(boolean visible)
+        {
+            widget.getWidget().getConfiguration().put(Config.FLAG_SHOW_DRAWDOWN_DURATIONS.name(),
+                            Boolean.toString(visible));
+            if (!widget.durationControls.isEmpty())
+            {
+                widget.applyDurationVisibility(visible);
+                var container = widget.title.getParent();
+                var dashboard = container.getParent().getParent();
+                dashboard.layout(true, true);
+                if (dashboard.getData(DashboardView.VIEW_KEY) instanceof DashboardView view)
+                    view.updateScrolledCompositeMinSize();
+            }
+            widget.getClient().touch();
+        }
+
+        @Override
+        public void menuAboutToShow(IMenuManager manager)
+        {
+            var action = new SimpleAction(Messages.LabelShowDrawdownDurations, IAction.AS_CHECK_BOX,
+                            a -> setVisible(!isVisible()));
+            action.setChecked(isVisible());
+            manager.add(action);
+        }
+
+        @Override
+        public String getLabel()
+        {
+            return detail(Messages.LabelShowDrawdownDurations, isVisible() ? Messages.LabelYes : Messages.LabelNo);
+        }
+    }
+
+    private List<Label> durationHeadings = List.of();
+    private List<ColoredLabel> durationValues = List.of();
+    private List<Control> durationControls = List.of();
     private Label title;
     private Column peak;
     private Column maximum;
@@ -57,6 +114,7 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         super(widget, dashboardData);
         addConfig(new DataSeriesConfig(this, false));
         addConfig(new ReportingPeriodConfig(this));
+        addConfig(new DurationConfig(this));
     }
 
     @Override
@@ -84,7 +142,28 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         peak = new Column(headings.get(0), primary.get(0), secondary.get(0));
         maximum = new Column(headings.get(1), primary.get(1), secondary.get(1));
         current = new Column(headings.get(2), primary.get(2), secondary.get(2));
+
+        durationHeadings = List.of(createHeading(container, Messages.LabelMaxDeclineDurationShort),
+                        createHeading(container, Messages.LabelMaxDrawdownDurationShort),
+                        createHeading(container, Messages.LabelMaxRecoveryDurationShort));
+        for (Label heading : durationHeadings)
+            ((GridData) heading.getLayoutData()).verticalIndent = 3;
+        durationValues = createValueRow(container);
+        for (var label : durationValues)
+            label.setData(UIConstants.CSS.CLASS_NAME, UIConstants.CSS.KPI);
+        durationControls = java.util.stream.Stream.concat(durationHeadings.stream(), durationValues.stream())
+                        .map(Control.class::cast).toList();
+        applyDurationVisibility(get(DurationConfig.class).isVisible());
         return container;
+    }
+
+    private void applyDurationVisibility(boolean visible)
+    {
+        for (Control control : durationControls)
+        {
+            ((GridData) control.getLayoutData()).exclude = !visible;
+            control.setVisible(visible);
+        }
     }
 
     private static Label createHeading(Composite parent, String text)
@@ -128,7 +207,8 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
     static Overview calculate(PerformanceIndex index)
     {
         var dates = index.getDates();
-        if (dates.length == 0 || index.getFirstDataPoint().isEmpty())
+        var firstDataPoint = index.getFirstDataPoint();
+        if (dates.length == 0 || firstDataPoint.isEmpty())
             return null;
 
         var accumulated = index.getAccumulatedPercentage();
@@ -164,11 +244,16 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         String currency = index.getCurrency();
         int maximumStart = Arrays.binarySearch(dates, maximumInterval.getStart());
         int maximumEnd = Arrays.binarySearch(dates, maximumInterval.getEnd());
+        var durations = firstDataPoint.orElseThrow().isBefore(dates[lastDay])
+                        ? List.of(new Duration(drawdown.getMaxDeclineDuration(), drawdown.isMaxDeclineOngoing()),
+                                        new Duration(drawdown.getMaxDrawdownDuration(), drawdown.isMaxDrawdownOngoing()),
+                                        new Duration(drawdown.getLongestRecoveryTime(), drawdown.isRecoveryOngoing()))
+                        : List.<Duration>of();
         return new Overview(
                         new PeriodResult(maximumInterval, drawdown.getMaxDrawdown(),
                                         Money.of(currency, delta[maximumEnd] - delta[maximumStart])),
                         new PeriodResult(currentInterval, currentDrawdown,
-                                        Money.of(currency, delta[lastDay] - delta[peakDay])));
+                                        Money.of(currency, delta[lastDay] - delta[peakDay])), durations);
     }
 
     static double displayedDrawdown(double value)
@@ -180,6 +265,7 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
     public void update(Overview overview)
     {
         title.setText(TextUtil.tooltip(getWidget().getLabel()));
+        updateDurations(overview == null ? List.of() : overview.durations());
         if (overview == null)
         {
             for (var column : List.of(peak, maximum, current))
@@ -191,7 +277,7 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
             return;
         }
 
-        var longDate = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG);
+        var longDate = DrawdownTooltip.dates();
         var currentInterval = overview.current().interval();
         var days = MessageFormat.format(Messages.LabelXDays, currentInterval.getDays());
         setNeutral(peak.primary(), Values.Date.format(currentInterval.getStart()));
@@ -199,11 +285,33 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         peak.setTooltip(detail(Messages.LabelPerformancePeak, longDate.format(currentInterval.getStart()))
                         + "\n" + detail(Messages.LabelCurrentDrawdownDuration, days)); //$NON-NLS-1$
 
-        updateDrawdown(maximum, overview.maximum(), Messages.LabelMaxDrawdown, longDate);
-        updateDrawdown(current, overview.current(), Messages.LabelCurrentDrawdown, longDate);
+        updateDrawdown(maximum, overview.maximum(), Messages.LabelMaxDrawdown);
+        updateDrawdown(current, overview.current(), Messages.LabelCurrentDrawdown);
     }
 
-    private void updateDrawdown(Column column, PeriodResult result, String heading, DateTimeFormatter longDate)
+    private void updateDurations(List<Duration> durations)
+    {
+        var titles = List.of(Messages.LabelMaximumDeclineDuration, Messages.LabelMaximumDrawdownDuration,
+                        Messages.LabelMaximumRecoveryDuration);
+        for (int i = 0; i < titles.size(); i++)
+        {
+            String value = Messages.LabelNotAvailable;
+            String tooltip = titles.get(i) + "\n" + value; //$NON-NLS-1$
+            if (!durations.isEmpty())
+            {
+                var duration = durations.get(i);
+                value = DrawdownTooltip.days(duration.interval().getDays());
+                tooltip = titles.get(i) + "\n" + DrawdownTooltip.range(duration.interval()); //$NON-NLS-1$
+                if (duration.ongoing())
+                    tooltip += "\n" + Messages.TooltipDrawdownOverviewOngoing; //$NON-NLS-1$
+            }
+            setNeutral(durationValues.get(i), value);
+            durationValues.get(i).setToolTipText(tooltip);
+            durationHeadings.get(i).setToolTipText(tooltip);
+        }
+    }
+
+    private void updateDrawdown(Column column, PeriodResult result, String heading)
     {
         var scheme = ValueColorScheme.current();
         double loss = displayedDrawdown(result.drawdown());
@@ -218,9 +326,7 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         column.secondary().setText(amount);
         column.secondary().setTextColor(money.isNegative() ? scheme.negativeForeground() : scheme.positiveForeground());
 
-        var interval = result.interval();
-        var range = MessageFormat.format(Messages.LabelDateXToY, longDate.format(interval.getStart()),
-                        longDate.format(interval.getEnd()));
+        var range = DrawdownTooltip.range(result.interval());
         column.setTooltip(range + "\n" + detail(heading, percentage) + "\n" //$NON-NLS-1$ //$NON-NLS-2$
                         + detail(Messages.LabelDelta, amount));
     }

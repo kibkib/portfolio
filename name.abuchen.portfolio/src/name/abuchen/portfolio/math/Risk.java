@@ -36,6 +36,10 @@ public final class Risk
         private Interval maxDDDuration;
         private Interval intervalMaxDD;
         private Interval recoveryTime;
+        private Interval maxDeclineDuration;
+        private boolean maxDeclineOngoing;
+        private boolean maxDrawdownOngoing;
+        private boolean recoveryOngoing;
         private double[] drawdownDataSerie;
 
         public Drawdown(double[] values, LocalDate[] dates, int startAt)
@@ -54,6 +58,7 @@ public final class Risk
             maxDD = 0;
             intervalMaxDD = Interval.of(lastPeakDate, lastPeakDate);
             maxDDDuration = Interval.of(lastPeakDate, lastPeakDate);
+            maxDeclineDuration = maxDDDuration;
             recoveryTime = Interval.of(lastBottomDate, lastPeakDate);
             Interval currentDrawdownDuration = null;
             Interval currentRecoveryTime = null;
@@ -65,8 +70,10 @@ public final class Risk
                 currentDrawdownDuration = Interval.of(lastPeakDate, dates[ii]);
                 currentRecoveryTime = Interval.of(lastBottomDate, dates[ii]);
 
-                if (value > peak)
+                boolean newPeak = value > peak;
+                if (newPeak)
                 {
+                    recordDecline(lastPeakDate, lastBottomDate, false);
                     peak = value;
                     lastPeakDate = dates[ii];
                     drawdownDataSerie[ii] = 0;
@@ -95,11 +102,48 @@ public final class Risk
                 }
 
                 if (currentDrawdownDuration != null && currentDrawdownDuration.isLongerThan(maxDDDuration))
+                {
                     maxDDDuration = currentDrawdownDuration;
+                    maxDrawdownOngoing = !newPeak && bottom < peak;
+                }
             }
 
+            recordDecline(lastPeakDate, lastBottomDate, true);
             if (currentRecoveryTime != null && currentRecoveryTime.isLongerThan(recoveryTime))
+            {
                 recoveryTime = currentRecoveryTime;
+                recoveryOngoing = bottom < peak;
+            }
+        }
+
+        private void recordDecline(LocalDate peak, LocalDate bottom, boolean ongoing)
+        {
+            Interval decline = Interval.of(peak, bottom);
+            if (decline.isLongerThan(maxDeclineDuration))
+            {
+                maxDeclineDuration = decline;
+                maxDeclineOngoing = ongoing;
+            }
+        }
+
+        public Interval getMaxDeclineDuration()
+        {
+            return maxDeclineDuration;
+        }
+
+        public boolean isMaxDeclineOngoing()
+        {
+            return maxDeclineOngoing;
+        }
+
+        public boolean isMaxDrawdownOngoing()
+        {
+            return maxDrawdownOngoing;
+        }
+
+        public boolean isRecoveryOngoing()
+        {
+            return recoveryOngoing;
         }
 
         public Interval getLongestRecoveryTime()

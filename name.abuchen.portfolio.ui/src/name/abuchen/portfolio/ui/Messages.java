@@ -704,7 +704,9 @@ public class Messages extends NLS
     public static String LabelDoImport;
     public static String LabelDoNotImport;
     public static String LabelDrawdown;
+    public static String LabelDrawdownDays;
     public static String LabelDrawdownOverview;
+    public static String LabelDrawdownRangeWithDays;
     public static String LabelDuplicateSecurity;
     public static String LabelEarnings;
     public static String LabelEarningsByTaxonomy;
@@ -806,9 +808,15 @@ public class Messages extends NLS
     public static String LabelLayoutRelevant;
     public static String LabelLevelNameNumber;
     public static String LabelLevelNumber;
+    public static String LabelMaxDeclineDurationShort;
     public static String LabelMaxDrawdown;
     public static String LabelMaxDrawdownChart;
     public static String LabelMaxDrawdownDuration;
+    public static String LabelMaxDrawdownDurationShort;
+    public static String LabelMaxRecoveryDurationShort;
+    public static String LabelMaximumDeclineDuration;
+    public static String LabelMaximumDrawdownDuration;
+    public static String LabelMaximumRecoveryDuration;
     public static String LabelMeasureDistance;
     public static String LabelMetric;
     public static String LabelMetricCheckInterval;
@@ -936,6 +944,7 @@ public class Messages extends NLS
     public static String LabelSettings;
     public static String LabelSharpeRatio;
     public static String LabelShowAverage;
+    public static String LabelShowDrawdownDurations;
     public static String LabelShowEventsStarting;
     public static String LabelShowHeadline;
     public static String LabelShowOnlyOneYear;
@@ -1543,6 +1552,7 @@ public class Messages extends NLS
     public static String TooltipAverageHoldingPeriod;
     public static String TooltipCurrentDrawdown;
     public static String TooltipDateOfExchangeRate;
+    public static String TooltipDrawdownOverviewOngoing;
     public static String TooltipFIRENumber;
     public static String TooltipHintPressAlt;
     public static String TooltipMaxDrawdown;
