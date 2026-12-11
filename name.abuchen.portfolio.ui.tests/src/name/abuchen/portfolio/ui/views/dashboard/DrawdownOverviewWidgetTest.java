@@ -4,6 +4,7 @@ import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.number.IsCloseTo.closeTo;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.io.File;
 import java.io.IOException;
@@ -13,7 +14,14 @@ import java.util.ArrayList;
 import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.jface.action.IAction;
 import org.eclipse.jface.action.MenuManager;
+import org.eclipse.jface.layout.GridDataFactory;
+import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.jface.preference.PreferenceStore;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.custom.ScrolledComposite;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Shell;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -34,6 +42,7 @@ import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
+import name.abuchen.portfolio.ui.util.swt.ColoredLabel;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeriesCache;
 import name.abuchen.portfolio.util.Interval;
 
@@ -218,6 +227,104 @@ public class DrawdownOverviewWidgetTest
         assertThat(reloaded.getType(), is(widget.getType()));
         assertThat(reloaded.getLabel(), is(widget.getLabel()));
         assertThat(reloaded.getConfiguration(), is(widget.getConfiguration()));
+    }
+
+    @Test
+    public void firstUpdateLaysOutANewWidgetWithTheDurationRowOff()
+    {
+        var fixture = portfolio(100, 150, 100);
+        assertInitialLayout(fixture.client(), WidgetFactory.DRAWDOWN_OVERVIEW.constructWidget(), false);
+    }
+
+    @Test
+    public void firstUpdateLaysOutSavedWidgetsWithTheDurationRowOffAndOn() throws IOException
+    {
+        var fixture = portfolio(100, 150, 100);
+        var board = new Dashboard("layout-test");
+        var column = new Dashboard.Column();
+        board.getColumns().add(column);
+        fixture.client().addDashboard(board);
+        for (boolean enabled : new boolean[] { false, true })
+        {
+            var widget = WidgetFactory.DRAWDOWN_OVERVIEW.constructWidget();
+            widget.getConfiguration().put(Dashboard.Config.FLAG_SHOW_DRAWDOWN_DURATIONS.name(),
+                            Boolean.toString(enabled));
+            column.getWidgets().add(widget);
+        }
+
+        var file = folder.newFile("drawdown-layout.xml");
+        ClientFactory.save(fixture.client(), file);
+        var client = ClientFactory.load(file, null, new NullProgressMonitor());
+        var widgets = client.getDashboards().findFirst().orElseThrow().getColumns().get(0).getWidgets();
+        assertInitialLayout(client, widgets.get(0), false);
+        assertInitialLayout(client, widgets.get(1), true);
+    }
+
+    private static void assertInitialLayout(Client client, Dashboard.Widget widget, boolean durationsVisible)
+    {
+        var data = dashboardData(client);
+        data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, START.plusDays(2)));
+        var delegate = new DrawdownOverviewWidget(widget, data);
+        var display = Display.getCurrent();
+        boolean ownsDisplay = display == null;
+        if (ownsDisplay)
+            display = new Display();
+        try
+        {
+            var shell = new Shell(display);
+            try
+            {
+                var scrolled = new ScrolledComposite(shell, SWT.V_SCROLL);
+                scrolled.setSize(560, 360);
+                scrolled.setExpandHorizontal(true);
+                scrolled.setExpandVertical(true);
+                var dashboard = new Composite(scrolled, SWT.NONE);
+                dashboard.setLayout(new DashboardLayout());
+                var column = new Composite(dashboard, SWT.NONE);
+                column.setData(new Dashboard.Column());
+                GridLayoutFactory.fillDefaults().applyTo(column);
+                var control = delegate.createControl(column, new DashboardResources(shell));
+                GridDataFactory.fillDefaults().grab(true, false).applyTo(control);
+                scrolled.setContent(dashboard);
+
+                // The dashboard performs a layout before the asynchronous results arrive.
+                dashboard.layout(true, true);
+                resizeScrollArea(scrolled, dashboard);
+                delegate.update(delegate.getUpdateTask().get());
+                resizeScrollArea(scrolled, dashboard);
+
+                var values = java.util.Arrays.stream(control.getChildren()).filter(ColoredLabel.class::isInstance)
+                                .map(ColoredLabel.class::cast).toList();
+                assertThat(values.size(), is(9));
+                for (int i = 0; i < values.size(); i++)
+                {
+                    var value = values.get(i);
+                    boolean visible = i < 6 || durationsVisible;
+                    assertThat("Value " + i + " visibility", value.getVisible(), is(visible));
+                    if (visible)
+                    {
+                        assertTrue("Value " + i + " has rendered height after the first update",
+                                        value.getBounds().height > 0);
+                        assertTrue("Value " + i + " fits inside the widget",
+                                        value.getBounds().y + value.getBounds().height <= control.getClientArea().height);
+                    }
+                }
+            }
+            finally
+            {
+                shell.dispose();
+            }
+        }
+        finally
+        {
+            if (ownsDisplay)
+                display.dispose();
+        }
+    }
+
+    private static void resizeScrollArea(ScrolledComposite scrolled, Composite dashboard)
+    {
+        scrolled.setMinSize(dashboard.computeSize(scrolled.getSize().x, SWT.DEFAULT));
     }
 
     private static DashboardData dashboardData(Client client)
