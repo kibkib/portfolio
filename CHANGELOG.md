@@ -1,6 +1,6 @@
 # Portfolio Performance Custom changelog
 
-Custom revisions are based on official Portfolio Performance 0.90.0. Tags
+Custom revisions are based on the corresponding official Portfolio Performance release. Tags
 identify immutable source versions; asset availability and qualification
 scope are recorded separately. No upstream PR has been submitted for the
 five functional patches. Their author is **kibkib, with AI assistance**,
@@ -27,14 +27,17 @@ Add verified author names and original PR links when importing external patches.
 
 ### Enhancement
 
-- **Reporting period notes**. Add an optional note to identify a saved
-  reporting period in menus and reports.
+- **Reporting period notes**. Add an optional note when creating a period,
+  then edit or clear it in the period manager. A note appears beside the standard
+  period name and is saved with the portfolio. Period identities and performance
+  calculations are unchanged. The feature was first manually verified in the
+  unpublished 0.90.0-r16 candidate and is first released in 0.91.0-r1.
 
 ### Distribution and documentation
 
-- Rebase the active Custom patches on official Portfolio Performance 0.91.0.
-- The updated Czech translations now come from upstream. Four older Yahoo
-  exchange labels are obsolete because the corresponding exchanges were removed.
+- Upgrade the Custom base from official Portfolio Performance 0.90.0 to
+  0.91.0 with 11 active patches. Keep upstream fixes to reporting valuations,
+  IRR, chart tooltips and axes, dashboard updates and binary version detection.
 
 ## kibkib-v0.90.0-r15
 
@@ -100,7 +103,7 @@ registry records the exact source commits and their integration order.
   is disabled on exact equality. The widget title and Edit label continue to
   use the stored value. The reset action has no separate tooltip.
   [Behavior and regression coverage](distribution/patches/widget-reset-label.md).
-- Keep all six other patches, including the Czech translation update.
+- Keep all six other patches.
 
 ### Distribution and verification
 
@@ -116,7 +119,7 @@ registry records the exact source commits and their integration order.
   the reset action visible and disable it when the label matches exactly.
   The preview does not edit the widget. Author: kibkib, with AI assistance.
   [Implementation and platform limitations](distribution/patches/widget-reset-label.md).
-- Keep all six other patches, including the Czech translation update.
+- Keep all six other patches.
 
 ### Distribution and verification
 
@@ -134,7 +137,7 @@ registry records the exact source commits and their integration order.
   Available for existing widgets without migration or new configuration keys.
   Author: kibkib, with AI assistance. No upstream PR submitted.
   [Implementation, seven regressions and limitations](distribution/patches/widget-reset-label.md).
-- Preserve the five earlier functional patches and the Czech translation update.
+- Preserve the earlier patches.
 
 ### Distribution and verification
 
@@ -145,26 +148,8 @@ registry records the exact source commits and their integration order.
 
 ## kibkib-v0.90.0-r7
 
-### Translations
-
-- **Czech translation update** (`czech-translation-update`): import the latest
-  supplied POEditor export for the 19 contexts of stable PP 0.90.0. Update 759
-  translations; 1,925 are already identical; no skipped or incompatible entries.
-  Preserve all five functional patches and all their Custom Czech keys.
-- Source: `Portfolio_Performance_Czech_po_update.json`, SHA-256
-  `6867df83d10dae24aba16ab9d8f47ddea421fd13469f77b23634ab676a9659a9`.
-  Translations: POEditor Czech contributors; individual authors are not included
-  in the export, supplied by kibkib. No upstream PR submitted.
-- Use PP's official context mapping, technical MessageFormat apostrophe escaping
-  and canonical ResourceBundle Editor formatting. Do not edit the language.
-  [Implementation and repeatable update procedure](distribution/patches/czech-translation-update.md).
-
 ### Integration and verification
 
-- Record an explicit resolution for two adjacent-edit conflicts in the Czech UI
-  resource. Preserve Custom keys and import the new POEditor text; unexpected
-  conflict inputs still stop integration. The independent feature remains based
-  on 0.90.0 and contains Czech properties only.
 - STANDARD: targeted importer/conflict regressions, complete Maven suite and
   portable Windows x64 ZIP. No Sandbox, interactive GUI or installer testing.
 - Keep production Java, other languages, data formats and bundled JRE unchanged.
