@@ -10,9 +10,11 @@ import org.eclipse.swt.events.PaintEvent;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Path;
+import org.eclipse.swt.graphics.Region;
 import org.eclipse.swtchart.IAxis;
 import org.eclipse.swtchart.ICustomPaintListener;
 import org.eclipse.swtchart.ILineSeries;
+import org.eclipse.swtchart.internal.series.Series;
 
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.chart.TimelineChart;
@@ -20,12 +22,12 @@ import name.abuchen.portfolio.ui.views.dashboard.DrawdownChartPeriods;
 import name.abuchen.portfolio.ui.views.dashboard.DrawdownChartPeriods.Kind;
 import name.abuchen.portfolio.util.Interval;
 
+@SuppressWarnings("restriction")
 final class DrawdownChartPainter
 {
     private static final int RED_FILL_ALPHA = 50;
     private static final int BLUE_FILL_ALPHA = 58;
-    private static final int DASH = 5;
-    private static final int GAP = 3;
+    private static final int BOUNDARY_SEGMENT = 6;
 
     private record Span(int start, int end)
     {
@@ -86,9 +88,12 @@ final class DrawdownChartPainter
 
     private Span span(Interval interval)
     {
-        int start = Arrays.binarySearch(dates, interval.getStart());
-        int end = Arrays.binarySearch(dates, interval.getEnd());
-        return start >= 0 && end > start ? new Span(start, end) : null;
+        if (dates.length < 2 || interval.getEnd().isBefore(dates[0])
+                        || interval.getStart().isAfter(dates[dates.length - 1]))
+            return null;
+        int start = neighbor(interval.getStart().toEpochDay(), 0);
+        int end = neighbor(interval.getEnd().toEpochDay(), -1);
+        return end > start ? new Span(start, end) : null;
     }
 
     private void paintFill(GC gc)
@@ -102,12 +107,12 @@ final class DrawdownChartPainter
         {
             gc.setAlpha(RED_FILL_ALPHA);
             gc.setBackground(series.getLineColor());
-            paintCurve(gc, new Span(0, drawdown.start()), true);
-            paintCurve(gc, new Span(drawdown.end(), dates.length - 1), true);
+            paintFillSpan(gc, new Span(0, drawdown.start()));
+            paintFillSpan(gc, new Span(drawdown.end(), dates.length - 1));
 
             gc.setAlpha(BLUE_FILL_ALPHA);
             gc.setBackground(color(Kind.DRAWDOWN));
-            paintCurve(gc, drawdown, true);
+            paintFillSpan(gc, drawdown);
         }
         finally
         {
@@ -126,15 +131,11 @@ final class DrawdownChartPainter
         int antialias = gc.getAntialias();
         try
         {
-            gc.setAntialias(SWT.ON);
-            gc.setLineStyle(SWT.LINE_SOLID);
-            gc.setLineWidth(series.getLineWidth() + 1);
-            gc.setForeground(color(Kind.DECLINE));
-            paintCurve(gc, decline, false);
-            gc.setForeground(color(Kind.RECOVERY));
-            paintRecovery(gc);
+            paintNativeStroke(gc, decline, Kind.DECLINE);
+            paintNativeStroke(gc, recovery, Kind.RECOVERY);
 
             gc.setAntialias(SWT.OFF);
+            gc.setLineStyle(SWT.LINE_SOLID);
             gc.setLineWidth(1);
             paintBoundaries(gc);
         }
@@ -146,29 +147,48 @@ final class DrawdownChartPainter
         }
     }
 
-    private void paintRecovery(GC gc)
+    private void paintNativeStroke(GC gc, Span span, Kind kind)
     {
-        if (recovery == null)
+        if (span == null || !(series instanceof Series<?> nativeSeries))
             return;
 
-        if (decline == null || recovery.end() <= decline.start() || decline.end() <= recovery.start())
+        var axis = chart.getAxisSet().getXAxis(0);
+        var range = axis.getRange();
+        long first = dates[span.start()].toEpochDay();
+        long last = dates[span.end()].toEpochDay();
+        if (last < range.lower || first > range.upper)
+            return;
+
+        var size = chart.getPlotArea().getControl().getSize();
+        int left = axis.getPixelCoordinate(Math.max(first, range.lower));
+        int right = axis.getPixelCoordinate(Math.min(last, range.upper));
+        var originalClip = new Region(gc.getDevice());
+        var strokeClip = new Region(gc.getDevice());
+        var originalColor = series.getLineColor();
+        boolean originalArea = series.isAreaEnabled();
+        try
         {
-            paintCurve(gc, recovery, false);
-            return;
+            gc.getClipping(originalClip);
+            strokeClip.add(originalClip);
+            strokeClip.intersect(left, 0, right - left + 1, size.y);
+            gc.setClipping(strokeClip);
+            // Reuse SWTChart's own compressed points, pixel rounding, line
+            // width and antialiasing instead of building a second path.
+            series.setLineColor(color(kind));
+            series.enableArea(false);
+            nativeSeries.draw(gc, size.x, size.y);
         }
-
-        // The risk algorithm can retain a recovery interval that reaches a
-        // fresh trough on the last day. Alternate both colors on its overlap.
-        int start = Math.max(recovery.start(), decline.start());
-        int end = Math.min(recovery.end(), decline.end());
-        paintCurve(gc, new Span(recovery.start(), start), false);
-        paintCurve(gc, new Span(end, recovery.end()), false);
-        gc.setLineStyle(SWT.LINE_DASH);
-        paintCurve(gc, new Span(start, end), false);
-        gc.setLineStyle(SWT.LINE_SOLID);
+        finally
+        {
+            series.enableArea(originalArea);
+            series.setLineColor(originalColor);
+            gc.setClipping(originalClip);
+            strokeClip.dispose();
+            originalClip.dispose();
+        }
     }
 
-    private void paintCurve(GC gc, Span span, boolean fill)
+    private void paintFillSpan(GC gc, Span span)
     {
         if (span == null)
             return;
@@ -190,7 +210,7 @@ final class DrawdownChartPainter
             while (last < end && Double.isFinite(values[last + 1]))
                 last++;
             if (last > first)
-                drawRun(gc, x, y, zero, first, last, fill);
+                drawFillRun(gc, x, y, zero, first, last);
             first = last + 1;
         }
     }
@@ -203,7 +223,7 @@ final class DrawdownChartPainter
         return match >= 0 ? match : -match - 1 + offset;
     }
 
-    private void drawRun(GC gc, IAxis x, IAxis y, int zero, int first, int last, boolean fill)
+    private void drawFillRun(GC gc, IAxis x, IAxis y, int zero, int first, int last)
     {
         var path = new Path(gc.getDevice());
         try
@@ -212,17 +232,10 @@ final class DrawdownChartPainter
             path.moveTo(startX, y.getPixelCoordinate(values[first]));
             for (int i = first + 1; i <= last; i++)
                 path.lineTo(x.getPixelCoordinate(dates[i].toEpochDay()), y.getPixelCoordinate(values[i]));
-            if (fill)
-            {
-                path.lineTo(x.getPixelCoordinate(dates[last].toEpochDay()), zero);
-                path.lineTo(startX, zero);
-                path.close();
-                gc.fillPath(path);
-            }
-            else
-            {
-                gc.drawPath(path);
-            }
+            path.lineTo(x.getPixelCoordinate(dates[last].toEpochDay()), zero);
+            path.lineTo(startX, zero);
+            path.close();
+            gc.fillPath(path);
         }
         finally
         {
@@ -242,10 +255,11 @@ final class DrawdownChartPainter
                 continue;
             int x = xAxis.getPixelCoordinate(day);
             var colors = entry.getValue().stream().map(this::color).toList();
-            for (int y = 0, dash = 0; y < bounds.height; y += DASH + GAP, dash++)
+            int length = colors.size() == 1 ? bounds.height : BOUNDARY_SEGMENT;
+            for (int y = 0, segment = 0; y < bounds.height; y += length, segment++)
             {
-                gc.setForeground(colors.get(dash % colors.size()));
-                gc.drawLine(x, y, x, Math.min(bounds.height - 1, y + DASH - 1));
+                gc.setForeground(colors.get(segment % colors.size()));
+                gc.drawLine(x, y, x, Math.min(bounds.height - 1, y + length - 1));
             }
         }
     }

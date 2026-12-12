@@ -6,6 +6,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.TreeMap;
 
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
@@ -41,11 +42,24 @@ public final class DrawdownChartPeriods
             periods.add(Kind.RECOVERY, risk.getLongestRecoveryTime(), risk.isRecoveryOngoing());
         }
 
-        // Use the same first strictly higher TTWROR peak and positive-peak
-        // rule as the overview and the standalone current drawdown.
+        var peakDay = peakIndex(index);
+        double[] returns = index.getAccumulatedPercentage();
+        if (peakDay.isPresent() && returns[peakDay.getAsInt()] > 0
+                        && returns[returns.length - 1] < returns[peakDay.getAsInt()])
+            periods.add(Kind.CURRENT, Interval.of(dates[peakDay.getAsInt()], dates[dates.length - 1]), true);
+        return periods;
+    }
+
+    public static OptionalInt peakIndex(PerformanceIndex index)
+    {
+        if (index.getDates().length == 0 || index.getFirstDataPoint().isEmpty())
+            return OptionalInt.empty();
+
+        // Match the overview and current drawdown: use the first occurrence
+        // of a tied high in the cumulative TTWROR of the full period.
         double[] returns = index.getAccumulatedPercentage();
         double peak = Double.NEGATIVE_INFINITY;
-        int peakDay = 0;
+        int peakDay = -1;
         for (int day = 0; day < returns.length; day++)
         {
             if (returns[day] > peak)
@@ -54,9 +68,7 @@ public final class DrawdownChartPeriods
                 peakDay = day;
             }
         }
-        if (peak > 0 && returns[returns.length - 1] < peak)
-            periods.add(Kind.CURRENT, Interval.of(dates[peakDay], dates[dates.length - 1]), true);
-        return periods;
+        return peakDay >= 0 ? OptionalInt.of(peakDay) : OptionalInt.empty();
     }
 
     private void add(Kind kind, Interval interval, boolean ongoing)
