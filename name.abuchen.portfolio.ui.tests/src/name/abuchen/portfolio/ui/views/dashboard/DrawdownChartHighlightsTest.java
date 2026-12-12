@@ -102,6 +102,7 @@ public class DrawdownChartHighlightsTest
         assertThat(periods.boundaries().get(START.plusDays(2)).containsAll(List.of(Kind.DECLINE, Kind.RECOVERY)),
                         is(true));
         assertThat(DrawdownOverviewWidget.calculate(index).durations().get(2).interval(), is(recovery));
+        assertFalse(periods.boundaries().containsKey(end));
         var lines = periods.tooltip(recovery.getEnd());
         assertTrue(lines.contains(Messages.LabelMaximumRecoveryDuration));
         assertTrue(lines.contains(DrawdownTooltip.range(recovery)));
