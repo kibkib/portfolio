@@ -279,7 +279,7 @@ final class DrawdownChartPainter
             case CURRENT -> dark ? Colors.getColor(190, 190, 190) : Colors.getColor(85, 85, 85);
             case DECLINE -> dark ? Colors.getColor(202, 145, 231) : Colors.getColor(140, 57, 182);
             case DRAWDOWN -> dark ? Colors.getColor(108, 173, 246) : Colors.getColor(51, 121, 197);
-            case RECOVERY -> dark ? Colors.getColor(255, 171, 71) : Colors.getColor(239, 140, 0);
+            case RECOVERY -> Colors.getColor(0, 128, 0);
         };
     }
 }
