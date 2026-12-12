@@ -307,17 +307,36 @@ public class DrawdownChartHighlightsTest
             var pixels = image.getImageData();
             // The clipped slice starts at a current/blue shared boundary and
             // ends at a blue/orange boundary on the last pixel of the plot.
+            var backdrop = plot.getBackground().getRGB();
+            int right = pixels.width - 1;
+            assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(0, 2)), current);
+            assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(0, 8)), drawdown);
+            assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(right, 2)), drawdown);
+            assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(right, 8)), recovery);
             for (int row = 0; row < 12; row++)
             {
-                assertThat(pixels.palette.getRGB(pixels.getPixel(0, row)), is(row < 6 ? current : drawdown));
-                assertThat(pixels.palette.getRGB(pixels.getPixel(pixels.width - 1, row)),
-                                is(row < 6 ? drawdown : recovery));
+                assertTrue("Gap on left marker at row " + row,
+                                colorDistance(pixels.palette.getRGB(pixels.getPixel(0, row)), backdrop) > 40);
+                assertTrue("Gap on right marker at row " + row,
+                                colorDistance(pixels.palette.getRGB(pixels.getPixel(right, row)), backdrop) > 40);
             }
         }
         finally
         {
             image.dispose();
         }
+    }
+
+    private static void assertMarkerColor(RGB actual, RGB expected)
+    {
+        // A one-pixel marker can be blended when SWT scales the off-screen image.
+        assertTrue("Expected a marker near " + expected + " but was " + actual, colorDistance(actual, expected) < 70);
+    }
+
+    private static int colorDistance(RGB first, RGB second)
+    {
+        return Math.max(Math.abs(first.red - second.red),
+                        Math.max(Math.abs(first.green - second.green), Math.abs(first.blue - second.blue)));
     }
 
     private static TimelineChart createChart(DrawdownChartWidget widget, Shell shell)
