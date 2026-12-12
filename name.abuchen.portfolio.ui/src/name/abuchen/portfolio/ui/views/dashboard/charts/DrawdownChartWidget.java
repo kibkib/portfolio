@@ -2,6 +2,7 @@ package name.abuchen.portfolio.ui.views.dashboard.charts;
 
 import java.text.DecimalFormat;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.function.Supplier;
 
 import org.eclipse.jface.action.IAction;
@@ -15,6 +16,8 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swtchart.ILineSeries;
+import org.eclipse.swtchart.ILineSeries.PlotSymbolType;
+import org.eclipse.swtchart.Range;
 
 import name.abuchen.portfolio.model.Dashboard.Config;
 import name.abuchen.portfolio.model.Dashboard.Widget;
@@ -70,11 +73,42 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         }
     }
 
+    private final class SincePeakConfig implements WidgetConfig
+    {
+        boolean isEnabled()
+        {
+            return Boolean.parseBoolean(getWidget().getConfiguration().get(Config.FLAG_SHOW_DRAWDOWN_SINCE_PEAK.name()));
+        }
+
+        @Override
+        public void menuAboutToShow(IMenuManager manager)
+        {
+            var action = new SimpleAction(Messages.LabelShowDrawdownSincePeak, IAction.AS_CHECK_BOX, event -> {
+                getWidget().getConfiguration().put(Config.FLAG_SHOW_DRAWDOWN_SINCE_PEAK.name(),
+                                Boolean.toString(!isEnabled()));
+                if (index != null)
+                    refreshSeries();
+                getClient().touch();
+            });
+            action.setChecked(isEnabled());
+            manager.add(action);
+        }
+
+        @Override
+        public String getLabel()
+        {
+            return Messages.LabelShowDrawdownSincePeak + ": " + (isEnabled() ? Messages.LabelYes : Messages.LabelNo); //$NON-NLS-1$
+        }
+    }
+
     private Label title;
     private TimelineChart chart;
     private DrawdownChartPainter painter;
     private ILineSeries<?> lineSeries;
     private PerformanceIndex index;
+    private boolean sincePeak;
+    private LocalDate[] displayedDates;
+    private double[] displayedValues;
     private static final Color colorDrawdown = Display.getDefault().getSystemColor(SWT.COLOR_RED);
 
     public DrawdownChartWidget(Widget widget, DashboardData dashboardData)
@@ -86,6 +120,7 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         addConfig(new ChartShowYAxisConfig(this, true));
         addConfig(new ChartHeightConfig(this));
         addConfig(new HighlightConfig());
+        addConfig(new SincePeakConfig());
     }
 
     @Override
@@ -98,7 +133,16 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         title.setText(TextUtil.tooltip(getWidget().getLabel()));
         GridDataFactory.fillDefaults().grab(true, false).applyTo(title);
 
-        chart = new TimelineChart(container);
+        chart = new TimelineChart(container)
+        {
+            @Override
+            public void adjustRange()
+            {
+                super.adjustRange();
+                if (sincePeak)
+                    adjustPeakRange();
+            }
+        };
         chart.getTitle().setVisible(false);
         chart.getTitle().setText(title.getText());
         chart.getAxisSet().getYAxis(0).getTick().setVisible(get(ChartShowYAxisConfig.class).getIsShowYAxis());
@@ -153,9 +197,6 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
 
             chart.getTitle().setText(title.getText());
 
-            for (var s : chart.getSeriesSet().getSeries())
-                chart.getSeriesSet().deleteSeries(s.getId());
-
             chart.getAxisSet().getYAxis(0).getTick().setFormat(new AxisTickPercentNumberFormat("0.#%")); //$NON-NLS-1$
             chart.getAxisSet().getYAxis(0).getTick().setVisible(get(ChartShowYAxisConfig.class).getIsShowYAxis());
 
@@ -165,8 +206,7 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
             index = getDashboardData().getDataSeriesCache()
                             .lookup(get(DataSeriesConfig.class).getDataSeries(), reportingPeriod);
 
-            addDrawdown();
-
+            replaceSeries();
             chart.adjustRange();
         }
         finally
@@ -176,19 +216,61 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         chart.redraw();
     }
 
-    private void addDrawdown()
+    private void refreshSeries()
+    {
+        chart.suspendUpdate(true);
+        try
+        {
+            replaceSeries();
+            chart.adjustRange();
+        }
+        finally
+        {
+            chart.suspendUpdate(false);
+        }
+        chart.redraw();
+    }
+
+    private void replaceSeries()
     {
         String lineID = get(DataSeriesConfig.class).getDataSeries().getUUID() + Messages.LabelDrawdown;
         String label = Messages.LabelDrawdown + " (" + get(DataSeriesConfig.class).getDataSeries().getLabel() + ")"; //$NON-NLS-1$//$NON-NLS-2$
 
-        lineSeries = chart.addDateSeries(lineID, index.getDates(), index.getDrawdown().getMaxDrawdownSerie(),
-                        colorDrawdown, label);
+        for (var series : chart.getSeriesSet().getSeries())
+            chart.getSeriesSet().deleteSeries(series.getId());
+
+        var dates = index.getDates();
+        var values = index.getDrawdown().getMaxDrawdownSerie();
+        int start = get(SincePeakConfig.class).isEnabled()
+                        ? DrawdownChartPeriods.peakIndex(index).orElse(-1) : -1;
+        sincePeak = start >= 0;
+        displayedDates = sincePeak ? Arrays.copyOfRange(dates, start, dates.length) : dates;
+        displayedValues = sincePeak ? Arrays.copyOfRange(values, start, values.length) : values;
+        lineSeries = chart.addDateSeries(lineID, displayedDates, displayedValues, colorDrawdown, label);
+        boolean singlePoint = sincePeak && displayedDates.length == 1;
+        if (singlePoint)
+        {
+            lineSeries.setSymbolType(PlotSymbolType.CIRCLE);
+            lineSeries.setSymbolColor(colorDrawdown);
+        }
+        chart.getToolTip().showToolTipOnlyForDatesInDataSeries(singlePoint ? lineID : null);
         updateHighlights();
+    }
+
+    private void adjustPeakRange()
+    {
+        var x = chart.getAxisSet().getXAxis(0);
+        var y = chart.getAxisSet().getYAxis(0);
+        long start = displayedDates[0].toEpochDay();
+        long end = displayedDates[displayedDates.length - 1].toEpochDay();
+        x.setRange(start == end ? new Range(start - 0.5, end + 0.5) : new Range(start, end));
+        var adjusted = y.getRange();
+        y.setRange(new Range(Math.min(adjusted.lower, 0), Math.max(adjusted.upper, 0)));
     }
 
     private void updateHighlights()
     {
         var periods = get(HighlightConfig.class).isEnabled() ? DrawdownChartPeriods.of(index) : null;
-        painter.update(lineSeries, index.getDates(), index.getDrawdown().getMaxDrawdownSerie(), periods);
+        painter.update(lineSeries, displayedDates, displayedValues, periods);
     }
 }
