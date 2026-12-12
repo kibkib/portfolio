@@ -19,7 +19,12 @@ import org.eclipse.jface.action.ActionContributionItem;
 import org.eclipse.jface.action.IAction;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.preference.PreferenceStore;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.GC;
+import org.eclipse.swt.graphics.Image;
+import org.eclipse.swt.graphics.RGB;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Event;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swtchart.ILineSeries;
 import org.junit.Rule;
@@ -198,7 +203,7 @@ public class DrawdownChartHighlightsTest
     public void restoredSincePeakChartUsesOriginalValuesKeepsThePeriodAndUpdatesItsAxes() throws IOException
     {
         var display = Display.getDefault();
-        var client = client(100, 150, 60, 200, 190, 195);
+        var client = client(100, 150, 60, 200, 190, 195, 198);
         var dashboard = new Dashboard("since-peak-test");
         client.addDashboard(dashboard);
         var column = new Dashboard.Column();
@@ -219,7 +224,7 @@ public class DrawdownChartHighlightsTest
         try
         {
             var data = dashboardData(client);
-            var end = START.plusDays(5);
+            var end = START.plusDays(6);
             var period = new ReportingPeriod.FromXtoY(START, end);
             data.setDefaultReportingPeriod(period);
             var fullWidget = new DrawdownChartWidget(saved.get(0), data);
@@ -232,8 +237,8 @@ public class DrawdownChartHighlightsTest
             assertTrue(checkbox(restrictedWidget).isChecked());
             assertTrue(checkbox(restrictedWidget, Messages.LabelShowDrawdownSincePeak).isChecked());
             assertFalse(checkbox(fullWidget, Messages.LabelShowDrawdownSincePeak).isChecked());
-            assertArrayEquals(Arrays.copyOfRange(fullSeries.getXSeries(), 3, 6), slice.getXSeries(), 0);
-            assertArrayEquals(Arrays.copyOfRange(fullSeries.getYSeries(), 3, 6), slice.getYSeries(), 0);
+            assertArrayEquals(Arrays.copyOfRange(fullSeries.getXSeries(), 3, 7), slice.getXSeries(), 0);
+            assertArrayEquals(Arrays.copyOfRange(fullSeries.getYSeries(), 3, 7), slice.getYSeries(), 0);
             var x = chart.getAxisSet().getXAxis(0);
             var y = chart.getAxisSet().getYAxis(0);
             assertThat(x.getRange().lower, is((double) peak.toEpochDay()));
@@ -241,6 +246,10 @@ public class DrawdownChartHighlightsTest
             assertTrue(y.getRange().lower > fullChart.getAxisSet().getYAxis(0).getRange().lower);
             assertTrue(y.getRange().upper >= 0);
             assertThat(restrictedWidget.get(ReportingPeriodConfig.class).getReportingPeriod(), is(period));
+            assertBoundaryPixels(chart, SWT.COLOR_WHITE, new RGB(85, 85, 85), new RGB(51, 121, 197),
+                            new RGB(239, 140, 0));
+            assertBoundaryPixels(chart, SWT.COLOR_BLACK, new RGB(190, 190, 190), new RGB(108, 173, 246),
+                            new RGB(255, 171, 71));
 
             checkbox(restrictedWidget).run();
             assertTrue(singleSeries(chart).isAreaEnabled());
@@ -253,7 +262,7 @@ public class DrawdownChartHighlightsTest
             assertFalse(checkbox(restrictedWidget, Messages.LabelShowDrawdownSincePeak).isChecked());
             checkbox(restrictedWidget, Messages.LabelShowDrawdownSincePeak).run();
             assertTrue(checkbox(restrictedWidget).isChecked());
-            assertArrayEquals(Arrays.copyOfRange(fullSeries.getYSeries(), 3, 6), singleSeries(chart).getYSeries(), 0);
+            assertArrayEquals(Arrays.copyOfRange(fullSeries.getYSeries(), 3, 7), singleSeries(chart).getYSeries(), 0);
 
             data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, START.plusDays(2)));
             restrictedWidget.update();
@@ -264,12 +273,50 @@ public class DrawdownChartHighlightsTest
             assertArrayEquals(new double[] { 0 }, singleSeries(chart).getYSeries(), 0);
             assertTrue(x.getRange().lower < peak.toEpochDay() && x.getRange().upper > peak.toEpochDay());
             assertTrue(y.getRange().lower <= 0 && y.getRange().upper >= 0);
-            assertThat(fullSeries.getYSeries().length, is(6));
+            assertThat(fullSeries.getYSeries().length, is(7));
             assertFalse(saved.get(0).getConfiguration().containsKey(sincePeakKey));
         }
         finally
         {
             shell.dispose();
+        }
+    }
+
+    private static void assertBoundaryPixels(TimelineChart chart, int background, RGB current, RGB drawdown,
+                    RGB recovery)
+    {
+        var plot = chart.getPlotArea().getControl();
+        plot.setBackground(plot.getDisplay().getSystemColor(background));
+        var size = plot.getSize();
+        var image = new Image(plot.getDisplay(), size.x, size.y);
+        var gc = new GC(image);
+        try
+        {
+            var event = new Event();
+            event.gc = gc;
+            event.width = size.x;
+            event.height = size.y;
+            plot.notifyListeners(SWT.Paint, event);
+        }
+        finally
+        {
+            gc.dispose();
+        }
+        try
+        {
+            var pixels = image.getImageData();
+            // The clipped slice starts at a current/blue shared boundary and
+            // ends at a blue/orange boundary on the last pixel of the plot.
+            for (int row = 0; row < 12; row++)
+            {
+                assertThat(pixels.palette.getRGB(pixels.getPixel(0, row)), is(row < 6 ? current : drawdown));
+                assertThat(pixels.palette.getRGB(pixels.getPixel(pixels.width - 1, row)),
+                                is(row < 6 ? drawdown : recovery));
+            }
+        }
+        finally
+        {
+            image.dispose();
         }
     }
 
