@@ -98,6 +98,7 @@ public final class Risk
                     {
                         bottom = value;
                         lastBottomDate = dates[ii];
+                        currentRecoveryTime = Interval.of(lastBottomDate, dates[ii]);
                     }
                 }
 
