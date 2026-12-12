@@ -22,6 +22,7 @@ import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.ClientPerformanceSnapshot.CategoryType;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
+import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.views.dashboard.charts.ClientDataSeriesChartWidget;
@@ -623,12 +624,31 @@ public enum WidgetFactory
 
     public WidgetDelegate<?> constructDelegate(Dashboard.Widget widget, DashboardData data)
     {
-        return this.createFunction.apply(widget, data);
+        WidgetDelegate<?> delegate = this.createFunction.apply(widget, data);
+        delegate.normalizeStoredDefaultLabel();
+        return delegate;
+    }
+
+    boolean updateDashboardPeriodLabel(Widget widget, DashboardData data, ReportingPeriod previous,
+                    ReportingPeriod current)
+    {
+        // An unopened dashboard has no controls or live widget delegates.
+        WidgetDelegate<?> delegate = this.createFunction.apply(widget.copy(), data);
+        String previousLabel = delegate.getDefaultLabel(previous);
+        if (!previousLabel.equals(widget.getLabel()))
+            return false;
+
+        String currentLabel = delegate.getDefaultLabel(current);
+        if (previousLabel.equals(currentLabel))
+            return false;
+
+        widget.setLabel(currentLabel);
+        return true;
     }
 
     WidgetDelegate<?> constructNewWidget(DashboardData data)
     {
-        WidgetDelegate<?> delegate = constructDelegate(constructWidget(), data);
+        WidgetDelegate<?> delegate = this.createFunction.apply(constructWidget(), data);
         delegate.getWidget().setLabel(delegate.getDefaultLabel());
         return delegate;
     }
