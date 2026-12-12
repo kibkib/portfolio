@@ -88,7 +88,7 @@ public final class DrawdownChartPeriods
         highlights.forEach((kind, highlight) -> {
             var interval = highlight.interval();
             boundaries.computeIfAbsent(interval.getStart(), date -> new ArrayList<>()).add(kind);
-            if (kind != Kind.CURRENT)
+            if (kind != Kind.CURRENT && !highlight.ongoing())
                 boundaries.computeIfAbsent(interval.getEnd(), date -> new ArrayList<>()).add(kind);
         });
         return boundaries;

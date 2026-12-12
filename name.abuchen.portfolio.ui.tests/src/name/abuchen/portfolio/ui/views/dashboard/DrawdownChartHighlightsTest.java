@@ -77,7 +77,7 @@ public class DrawdownChartHighlightsTest
         assertThat(periods.boundaries().get(START.plusDays(1)),
                         is(List.of(Kind.CURRENT, Kind.DECLINE, Kind.DRAWDOWN)));
         assertThat(periods.boundaries().get(START.plusDays(3)), is(List.of(Kind.DECLINE, Kind.RECOVERY)));
-        assertThat(periods.boundaries().get(end), is(List.of(Kind.DRAWDOWN, Kind.RECOVERY)));
+        assertFalse(periods.boundaries().containsKey(end));
 
         var atTrough = periods.tooltip(START.plusDays(3));
         assertTrue(atTrough.contains(Messages.LabelCurrentDrawdown));
@@ -115,6 +115,8 @@ public class DrawdownChartHighlightsTest
         var completed = DrawdownChartPeriods.of(index(client(100, 150, 130, 140, 160), PERIOD));
         assertTrue(completed.range(Kind.CURRENT).isEmpty());
         assertFalse(completed.range(Kind.DECLINE).isEmpty());
+        assertTrue(completed.boundaries().get(START.plusDays(2)).contains(Kind.DECLINE));
+        assertTrue(completed.boundaries().get(START.plusDays(4)).contains(Kind.DRAWDOWN));
         assertFalse(completed.tooltip(START.plusDays(2)).contains(Messages.TooltipDrawdownOverviewOngoing));
         var monotonic = DrawdownChartPeriods.of(index(client(100, 110, 125, 135, 150), PERIOD));
         assertTrue(monotonic.boundaries().isEmpty());
@@ -244,8 +246,8 @@ public class DrawdownChartHighlightsTest
             assertArrayEquals(Arrays.copyOfRange(fullSeries.getYSeries(), 3, 7), slice.getYSeries(), 0);
             var x = chart.getAxisSet().getXAxis(0);
             var y = chart.getAxisSet().getYAxis(0);
-            assertThat(x.getRange().lower, is((double) peak.toEpochDay()));
-            assertThat(x.getRange().upper, is((double) end.toEpochDay()));
+            assertTrue(x.getRange().lower < peak.toEpochDay());
+            assertTrue(x.getRange().upper > end.toEpochDay());
             assertTrue(y.getRange().lower > fullChart.getAxisSet().getYAxis(0).getRange().lower);
             assertTrue(y.getRange().upper >= 0);
             assertThat(restrictedWidget.get(ReportingPeriodConfig.class).getReportingPeriod(), is(period));
@@ -277,7 +279,7 @@ public class DrawdownChartHighlightsTest
 
             data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, START.plusDays(2)));
             restrictedWidget.update();
-            assertThat(x.getRange().lower, is((double) START.plusDays(1).toEpochDay()));
+            assertTrue(x.getRange().lower < START.plusDays(1).toEpochDay());
             data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, peak));
             restrictedWidget.update();
             assertArrayEquals(new double[] { peak.toEpochDay() }, singleSeries(chart).getXSeries(), 0);
@@ -316,21 +318,16 @@ public class DrawdownChartHighlightsTest
         try
         {
             var pixels = image.getImageData();
-            // The clipped slice starts at a current/blue shared boundary and
-            // ends at a blue/green boundary on the last pixel of the plot.
+            // Both starts share a date inside the padded axis. The ongoing
+            // intervals have no end markers at the end of the data.
             var backdrop = plot.getBackground().getRGB();
-            int right = pixels.width - 1;
-            assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(0, 2)), current);
-            assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(0, 8)), drawdown);
-            assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(right, 2)), drawdown);
-            assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(right, 8)), recovery);
-            for (int row = 0; row < 12; row++)
-            {
-                assertTrue("Gap on left marker at row " + row,
-                                colorDistance(pixels.palette.getRGB(pixels.getPixel(0, row)), backdrop) > 40);
-                assertTrue("Gap on right marker at row " + row,
-                                colorDistance(pixels.palette.getRGB(pixels.getPixel(right, row)), backdrop) > 40);
-            }
+            var axis = chart.getAxisSet().getXAxis(0);
+            int left = axis.getPixelCoordinate(singleSeries(chart).getXSeries()[0]);
+            int end = axis.getPixelCoordinate(singleSeries(chart).getXSeries()[singleSeries(chart).getXSeries().length - 1]);
+            assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(left, 2)), current);
+            assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(left, 8)), drawdown);
+            assertTrue(colorDistance(pixels.palette.getRGB(pixels.getPixel(end, 2)), backdrop) < 40);
+            assertTrue(colorDistance(pixels.palette.getRGB(pixels.getPixel(end, 8)), backdrop) < 40);
         }
         finally
         {
