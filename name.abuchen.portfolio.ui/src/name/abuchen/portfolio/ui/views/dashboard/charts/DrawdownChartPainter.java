@@ -10,11 +10,11 @@ import org.eclipse.swt.events.PaintEvent;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Path;
+import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.graphics.Region;
 import org.eclipse.swtchart.IAxis;
 import org.eclipse.swtchart.ICustomPaintListener;
 import org.eclipse.swtchart.ILineSeries;
-import org.eclipse.swtchart.internal.series.Series;
 
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.chart.TimelineChart;
@@ -22,7 +22,6 @@ import name.abuchen.portfolio.ui.views.dashboard.DrawdownChartPeriods;
 import name.abuchen.portfolio.ui.views.dashboard.DrawdownChartPeriods.Kind;
 import name.abuchen.portfolio.util.Interval;
 
-@SuppressWarnings("restriction")
 final class DrawdownChartPainter
 {
     private static final int RED_FILL_ALPHA = 50;
@@ -134,8 +133,8 @@ final class DrawdownChartPainter
         try
         {
             gc.setAlpha(255);
-            paintNativeStroke(gc, decline, Kind.DECLINE);
-            paintNativeStroke(gc, recovery, Kind.RECOVERY);
+            paintStroke(gc, decline, Kind.DECLINE);
+            paintStroke(gc, recovery, Kind.RECOVERY);
 
             gc.setAntialias(SWT.OFF);
             paintBoundaries(gc);
@@ -150,9 +149,9 @@ final class DrawdownChartPainter
         }
     }
 
-    private void paintNativeStroke(GC gc, Span span, Kind kind)
+    private void paintStroke(GC gc, Span span, Kind kind)
     {
-        if (span == null || !(series instanceof Series<?> nativeSeries))
+        if (span == null)
             return;
 
         var axis = chart.getAxisSet().getXAxis(0);
@@ -167,28 +166,55 @@ final class DrawdownChartPainter
         int right = axis.getPixelCoordinate(Math.min(last, range.upper));
         var originalClip = new Region(gc.getDevice());
         var strokeClip = new Region(gc.getDevice());
-        var originalColor = series.getLineColor();
-        boolean originalArea = series.isAreaEnabled();
         try
         {
             gc.getClipping(originalClip);
             strokeClip.add(originalClip);
             strokeClip.intersect(left, 0, right - left + 1, size.y);
             gc.setClipping(strokeClip);
-            // Reuse SWTChart's own compressed points, pixel rounding, line
-            // width and antialiasing instead of building a second path.
-            series.setLineColor(color(kind));
-            series.enableArea(false);
-            nativeSeries.draw(gc, size.x, size.y);
+            gc.setForeground(color(kind));
+            gc.setAntialias(series.getAntialias());
+            gc.setLineWidth(series.getLineWidth());
+            gc.setLineStyle(SWT.LINE_SOLID);
+            int start = Math.max(span.start(), neighbor((long) Math.floor(range.lower), -1));
+            int end = Math.min(span.end(), neighbor((long) Math.ceil(range.upper), 0));
+            drawStroke(gc, start, end);
         }
         finally
         {
-            series.enableArea(originalArea);
-            series.setLineColor(originalColor);
             gc.setClipping(originalClip);
             strokeClip.dispose();
             originalClip.dispose();
         }
+    }
+
+    private void drawStroke(GC gc, int start, int end)
+    {
+        // Use the series' public projection and independent segments, as the
+        // chart does, so sharp turns cannot produce a miter overhang.
+        Point previous = null;
+        int low = 0;
+        int high = 0;
+        for (int i = start; i <= end; i++)
+        {
+            var point = Double.isFinite(values[i]) ? series.getPixelCoordinates(i) : null;
+            if (previous != null && (point == null || point.x != previous.x))
+            {
+                if (low != high)
+                    gc.drawLine(previous.x, low, previous.x, high);
+                if (point != null)
+                    gc.drawLine(previous.x, previous.y, point.x, point.y);
+            }
+            if (point != null)
+            {
+                boolean sameColumn = previous != null && previous.x == point.x;
+                low = sameColumn ? Math.min(low, point.y) : point.y;
+                high = sameColumn ? Math.max(high, point.y) : point.y;
+            }
+            previous = point;
+        }
+        if (previous != null && low != high)
+            gc.drawLine(previous.x, low, previous.x, high);
     }
 
     private void paintFillSpan(GC gc, Span span)
