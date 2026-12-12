@@ -259,11 +259,7 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
 
     private void adjustPeakRange()
     {
-        var x = chart.getAxisSet().getXAxis(0);
         var y = chart.getAxisSet().getYAxis(0);
-        long start = displayedDates[0].toEpochDay();
-        long end = displayedDates[displayedDates.length - 1].toEpochDay();
-        x.setRange(start == end ? new Range(start - 0.5, end + 0.5) : new Range(start, end));
         var adjusted = y.getRange();
         y.setRange(new Range(Math.min(adjusted.lower, 0), Math.max(adjusted.upper, 0)));
     }
