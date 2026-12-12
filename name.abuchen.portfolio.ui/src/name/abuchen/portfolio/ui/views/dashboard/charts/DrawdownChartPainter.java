@@ -15,6 +15,7 @@ import org.eclipse.swt.graphics.Region;
 import org.eclipse.swtchart.IAxis;
 import org.eclipse.swtchart.ICustomPaintListener;
 import org.eclipse.swtchart.ILineSeries;
+import org.eclipse.swtchart.LineStyle;
 
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.chart.TimelineChart;
@@ -56,6 +57,7 @@ final class DrawdownChartPainter
             @Override
             public void paintControl(PaintEvent event)
             {
+                paintMinorGrid(event.gc);
                 paintFill(event.gc);
             }
         });
@@ -93,6 +95,39 @@ final class DrawdownChartPainter
         int start = neighbor(interval.getStart().toEpochDay(), 0);
         int end = neighbor(interval.getEnd().toEpochDay(), -1);
         return end > start ? new Span(start, end) : null;
+    }
+
+    private void paintMinorGrid(GC gc)
+    {
+        var axis = chart.getAxisSet().getYAxis(0);
+        var grid = axis.getGrid();
+        if (!grid.isVisible() || grid.getStyle() == LineStyle.NONE)
+            return;
+
+        var plot = chart.getPlotArea();
+        var size = plot.getSize();
+        var ticks = axis.getTick().getTickLabelValues();
+        var previousBackground = gc.getBackground();
+        try
+        {
+            gc.setBackground(Colors.getColor(Colors.interpolate(plot.getBackground().getRGB(),
+                            grid.getForeground().getRGB(), 0.4f)));
+            for (int i = 1; i < ticks.length; i++)
+            {
+                int first = axis.getPixelCoordinate(ticks[i - 1]);
+                int second = axis.getPixelCoordinate(ticks[i]);
+                if (Math.abs(first - second) > 1)
+                {
+                    int row = first + (second - first) / 2;
+                    if (row >= 0 && row < size.y)
+                        gc.fillRectangle(0, row, size.x, 1);
+                }
+            }
+        }
+        finally
+        {
+            gc.setBackground(previousBackground);
+        }
     }
 
     private void paintFill(GC gc)
