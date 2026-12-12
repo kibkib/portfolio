@@ -771,6 +771,7 @@ public class Messages extends NLS
     public static String LabelHeldSecurities;
     public static String LabelHide;
     public static String LabelHideMarkings;
+    public static String LabelHighlightDrawdownPeriods;
     public static String LabelHistoricalReturnsAndVolatiltity;
     public static String LabelImportNotesFromSource;
     public static String LabelIncludeSecuritiesInPieChart;
