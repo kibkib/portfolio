@@ -65,8 +65,9 @@ public class DrawdownChartHighlightsTest
         assertThat(periods.range(Kind.DECLINE).orElseThrow(), is(overview.durations().get(0).interval()));
         assertThat(periods.range(Kind.DRAWDOWN).orElseThrow(), is(overview.durations().get(1).interval()));
         assertThat(periods.range(Kind.RECOVERY).orElseThrow(), is(overview.durations().get(2).interval()));
-        assertThat(periods.boundaries().get(START.plusDays(1)), is(List.of(Kind.CURRENT, Kind.DECLINE, Kind.DRAWDOWN)));
-        assertThat(periods.boundaries().get(START.plusDays(3)), is(List.of(Kind.DECLINE, Kind.RECOVERY)));
+        assertThat(periods.boundaries().get(START.plusDays(1)),
+                        is(List.of(Kind.CURRENT, Kind.DECLINE, Kind.DRAWDOWN, Kind.RECOVERY)));
+        assertThat(periods.boundaries().get(START.plusDays(3)), is(List.of(Kind.DECLINE)));
         assertThat(periods.boundaries().get(PERIOD.getEnd()), is(List.of(Kind.DRAWDOWN, Kind.RECOVERY)));
 
         var atTrough = periods.tooltip(START.plusDays(3));
@@ -150,8 +151,10 @@ public class DrawdownChartHighlightsTest
             assertThat(saved.get(1).getConfiguration().get(key), is("false"));
             assertFalse(checkbox(highlighted).isChecked());
             checkbox(highlighted).run();
-            decorated.adjustRange();
             assertFalse(decoratedSeries.isAreaEnabled());
+            assertAxes(plain, decorated);
+            plain.adjustRange();
+            decorated.adjustRange();
             assertAxes(plain, decorated);
             assertArrayEquals(plainSeries.getYSeries(), singleSeries(decorated).getYSeries(), 0);
 
