@@ -21,6 +21,7 @@ import org.eclipse.jface.action.IAction;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.preference.PreferenceStore;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.graphics.GC;
 import org.eclipse.swt.graphics.Image;
 import org.eclipse.swt.graphics.RGB;
@@ -46,6 +47,7 @@ import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.chart.TimelineChart;
 import name.abuchen.portfolio.ui.views.dashboard.DrawdownChartPeriods.Kind;
 import name.abuchen.portfolio.ui.views.dashboard.charts.DrawdownChartWidget;
@@ -247,10 +249,11 @@ public class DrawdownChartHighlightsTest
             assertTrue(y.getRange().lower > fullChart.getAxisSet().getYAxis(0).getRange().lower);
             assertTrue(y.getRange().upper >= 0);
             assertThat(restrictedWidget.get(ReportingPeriodConfig.class).getReportingPeriod(), is(period));
-            assertBoundaryPixels(chart, SWT.COLOR_WHITE, new RGB(85, 85, 85), new RGB(51, 121, 197),
-                            new RGB(239, 140, 0));
-            assertBoundaryPixels(chart, SWT.COLOR_BLACK, new RGB(190, 190, 190), new RGB(108, 173, 246),
-                            new RGB(255, 171, 71));
+            var recovery = new RGB(0, 128, 0);
+            assertBoundaryPixels(chart, display.getSystemColor(SWT.COLOR_WHITE), new RGB(85, 85, 85),
+                            new RGB(51, 121, 197), recovery);
+            assertBoundaryPixels(chart, Colors.getColor(81, 86, 88), new RGB(190, 190, 190),
+                            new RGB(108, 173, 246), recovery);
 
             checkbox(restrictedWidget).run();
             assertTrue(singleSeries(chart).isAreaEnabled());
@@ -290,11 +293,11 @@ public class DrawdownChartHighlightsTest
         }
     }
 
-    private static void assertBoundaryPixels(TimelineChart chart, int background, RGB current, RGB drawdown,
+    private static void assertBoundaryPixels(TimelineChart chart, Color background, RGB current, RGB drawdown,
                     RGB recovery)
     {
         var plot = chart.getPlotArea().getControl();
-        plot.setBackground(plot.getDisplay().getSystemColor(background));
+        plot.setBackground(background);
         var size = plot.getSize();
         var image = new Image(plot.getDisplay(), size.x, size.y);
         var gc = new GC(image);
@@ -314,7 +317,7 @@ public class DrawdownChartHighlightsTest
         {
             var pixels = image.getImageData();
             // The clipped slice starts at a current/blue shared boundary and
-            // ends at a blue/orange boundary on the last pixel of the plot.
+            // ends at a blue/green boundary on the last pixel of the plot.
             var backdrop = plot.getBackground().getRGB();
             int right = pixels.width - 1;
             assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(0, 2)), current);
