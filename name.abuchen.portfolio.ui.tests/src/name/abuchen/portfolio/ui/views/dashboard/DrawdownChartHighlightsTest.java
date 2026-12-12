@@ -82,15 +82,20 @@ public class DrawdownChartHighlightsTest
     }
 
     @Test
-    public void aFreshTroughOnTheLastDayCanOverlapTheRecoveryFromTheEarlierTrough()
+    public void aFreshTroughOnTheLastDayUsesTheRecoveryIntervalProvidedByRisk()
     {
         var end = START.plusDays(5);
-        var periods = DrawdownChartPeriods.of(index(client(100, 150, 130, 135, 140, 120), Interval.of(START, end)));
-        assertThat(periods.range(Kind.DECLINE).orElseThrow(), is(Interval.of(START.plusDays(1), end)));
-        assertThat(periods.range(Kind.RECOVERY).orElseThrow(), is(Interval.of(START.plusDays(2), end)));
-        var lines = periods.tooltip(START.plusDays(4));
-        assertTrue(lines.contains(Messages.LabelMaximumDeclineDuration));
+        var index = index(client(100, 90, 120, 110, 115, 100), Interval.of(START, end));
+        var periods = DrawdownChartPeriods.of(index);
+        var recovery = index.getDrawdown().getLongestRecoveryTime();
+        assertThat(periods.range(Kind.DECLINE).orElseThrow(), is(Interval.of(START.plusDays(2), end)));
+        assertThat(periods.range(Kind.RECOVERY).orElseThrow(), is(recovery));
+        assertThat(DrawdownOverviewWidget.calculate(index).durations().get(2).interval(), is(recovery));
+        var lines = periods.tooltip(recovery.getEnd());
         assertTrue(lines.contains(Messages.LabelMaximumRecoveryDuration));
+        assertTrue(lines.contains(DrawdownTooltip.range(recovery)));
+        assertThat(periods.tooltip(end).contains(Messages.LabelMaximumRecoveryDuration),
+                        is(recovery.getEnd().equals(end)));
     }
 
     @Test
