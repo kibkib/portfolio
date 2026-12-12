@@ -78,9 +78,10 @@ public class ReportingPeriodConfig implements WidgetConfig
         });
     }
 
-    String getOwnPeriodLabel()
+    String getOwnPeriodLabel(ReportingPeriod dashboardPeriod)
     {
-        return reportingPeriod != null ? reportingPeriod.toString() : ""; //$NON-NLS-1$
+        return reportingPeriod != null && !reportingPeriod.equals(dashboardPeriod) ? reportingPeriod.toString()
+                        : ""; //$NON-NLS-1$
     }
 
     @Override

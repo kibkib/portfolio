@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -43,6 +44,7 @@ import name.abuchen.portfolio.ui.views.PerformanceChartView;
 import name.abuchen.portfolio.ui.views.StatementOfAssetsHistoryView;
 import name.abuchen.portfolio.ui.views.dataseries.BasicDataSeriesConfigurator;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeriesCache;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeriesSerializer;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeriesSet;
 
@@ -137,7 +139,8 @@ public class WidgetResetLabelTest
 
     private DashboardData data(Client client)
     {
-        return new DashboardData(client, new PreferenceStore(), null, new ExchangeRateProviderFactory(client), null);
+        var factory = new ExchangeRateProviderFactory(client);
+        return new DashboardData(client, new PreferenceStore(), null, factory, new DataSeriesCache(client, factory));
     }
 
     private MenuManager menu(WidgetDelegate<?> delegate)
@@ -533,6 +536,9 @@ public class WidgetResetLabelTest
         assertEquals(WidgetFactory.HEATMAP_FEES.getLabel() + ", ETF + Account",
                         WidgetFactory.HEATMAP_FEES.constructDelegate(widget, dashboardData).getDefaultLabel());
         widget.getConfiguration().put(Dashboard.Config.REPORTING_PERIOD.name(), period.getCode());
+        assertEquals(WidgetFactory.HEATMAP_FEES.getLabel() + ", ETF + Account",
+                        WidgetFactory.HEATMAP_FEES.constructDelegate(widget, dashboardData).getDefaultLabel());
+        dashboardData.setDefaultReportingPeriod(new ReportingPeriod.YearX(2025));
         assertEquals(WidgetFactory.HEATMAP_FEES.getLabel() + ", ETF + Account, 2026",
                         WidgetFactory.HEATMAP_FEES.constructDelegate(widget, dashboardData).getDefaultLabel());
     }
@@ -567,6 +573,7 @@ public class WidgetResetLabelTest
             widget.getConfiguration().put(Dashboard.Config.CONFIG_UUID.name(), configured.getUUID());
             var originalConfig = Map.copyOf(widget.getConfiguration());
             widget.setLabel(name + ", " + series.getLabel() + ", " + ownPeriod);
+            factory.constructDelegate(widget, data);
             var chart = new TestChart(widget, data, useCase);
 
             assertEquals(name + ", " + ownPeriod, widget.getLabel());
@@ -611,6 +618,7 @@ public class WidgetResetLabelTest
         var asset = WidgetFactory.ASSET_CHART.constructNewWidget(data).getWidget();
         var performance = WidgetFactory.CHART.constructWidget();
         performance.setLabel(Messages.LabelPerformanceChart + ", " + initial);
+        WidgetFactory.CHART.constructDelegate(performance, data);
         var chart = new TestChart(performance, data, DataSeries.UseCase.PERFORMANCE);
         var heading = WidgetFactory.HEADING.constructWidget();
         column.getWidgets().addAll(List.of(asset, performance, heading));
@@ -672,7 +680,7 @@ public class WidgetResetLabelTest
         widget.setLabel(shared);
 
         config.setReportingPeriod(year);
-        assertEquals(shared + ", 2026", delegate.displayedLabel);
+        assertEquals(shared, delegate.displayedLabel);
         assertFalse(reset(delegate).isEnabled());
         var relative = new ReportingPeriod.LastX(1, 0);
         config.setReportingPeriod(relative);
@@ -687,8 +695,120 @@ public class WidgetResetLabelTest
         assertEquals("My exact text", delegate.displayedLabel);
         assertTrue(reset(delegate).isEnabled());
         reset(delegate).run();
-        assertEquals(shared + ", 2026", delegate.displayedLabel);
+        assertEquals(shared, delegate.displayedLabel);
         assertFalse(reset(delegate).isEnabled());
+    }
+
+    @Test
+    public void globalPeriodUpdatesAutomaticLabelsForEveryWidgetType()
+    {
+        var client = new Client();
+        var dashboardData = data(client);
+        var local = new ReportingPeriod.YearX(2025);
+        var other = new ReportingPeriod.YearX(2024);
+        dashboardData.setDefaultReportingPeriod(other);
+
+        var board = new Dashboard("saved widgets");
+        client.addDashboard(board);
+        var column = new Dashboard.Column();
+        board.getColumns().add(column);
+        var matchingLabels = new HashMap<Dashboard.Widget, String>();
+        var differingLabels = new HashMap<Dashboard.Widget, String>();
+
+        for (var factory : WidgetFactory.values())
+        {
+            var inherited = factory.constructNewWidget(dashboardData);
+            var base = inherited.getDefaultLabel();
+            var widget = inherited.getWidget().copy();
+            String expected = base;
+            if (inherited.optionallyGet(ReportingPeriodConfig.class).isPresent())
+            {
+                widget.getConfiguration().put(Dashboard.Config.REPORTING_PERIOD.name(), local.getCode());
+                expected += ", " + local;
+            }
+            var own = factory.constructDelegate(widget, dashboardData);
+            assertEquals(factory.name(), expected, own.getDefaultLabel());
+            widget.setLabel(expected);
+            column.getWidgets().addAll(List.of(widget, inherited.getWidget()));
+            matchingLabels.put(widget, base);
+            differingLabels.put(widget, expected);
+            matchingLabels.put(inherited.getWidget(), base);
+            differingLabels.put(inherited.getWidget(), base);
+
+            var custom = widget.copy();
+            custom.setLabel(base + " ");
+            matchingLabels.put(custom, custom.getLabel());
+            differingLabels.put(custom, custom.getLabel());
+            column.getWidgets().add(custom);
+        }
+
+        dashboardData.setDefaultReportingPeriod(new ReportingPeriod.YearX(2025));
+        matchingLabels.forEach((widget, label) -> assertEquals(widget.getType(), label, widget.getLabel()));
+
+        dashboardData.setDefaultReportingPeriod(other);
+        differingLabels.forEach((widget, label) -> assertEquals(widget.getType(), label, widget.getLabel()));
+    }
+
+    @Test
+    public void feeAndTaxRateTitlesRefreshOnPeriodChangesAndReset()
+    {
+        var client = new Client();
+        var board = new Dashboard("rates");
+        client.addDashboard(board);
+        var column = new Dashboard.Column();
+        board.getColumns().add(column);
+        var dashboardData = data(client);
+        var resources = new DashboardResources(shell);
+        var local = new ReportingPeriod.YearX(2025);
+        var other = new ReportingPeriod.YearX(2024);
+
+        for (var factory : List.of(WidgetFactory.PORTFOLIO_FEE_RATE, WidgetFactory.PORTFOLIO_TAX_RATE))
+        {
+            dashboardData.setDefaultReportingPeriod(other);
+            var delegate = factory.constructNewWidget(dashboardData);
+            column.getWidgets().add(delegate.getWidget());
+            delegate.createControl(shell, resources);
+            var title = (Label) delegate.getTitleControl();
+            var base = title.getText();
+            var period = delegate.get(ReportingPeriodConfig.class);
+
+            period.setReportingPeriod(local);
+            assertEquals(base + ", " + local, title.getText());
+            dashboardData.setDefaultReportingPeriod(new ReportingPeriod.YearX(2025));
+            delegate.update();
+            assertEquals(base, title.getText());
+            assertFalse(reset(delegate).isEnabled());
+
+            delegate.getWidget().setLabel("My exact text");
+            dashboardData.setDefaultReportingPeriod(other);
+            delegate.update();
+            assertEquals("My exact text", title.getText());
+            reset(delegate).run();
+            assertEquals(base + ", " + local, title.getText());
+            assertFalse(reset(delegate).isEnabled());
+            period.setReportingPeriod(null);
+            assertEquals(base, title.getText());
+        }
+    }
+
+    @Test
+    public void reopeningAnExactPreviousDefaultRemovesTheRedundantPeriod()
+    {
+        var dashboardData = data(new Client());
+        var period = new ReportingPeriod.LastX(2, 0);
+        var factory = WidgetFactory.PORTFOLIO_FEE_RATE;
+        var widget = factory.constructNewWidget(dashboardData).getWidget();
+        var base = widget.getLabel();
+        widget.getConfiguration().put(Dashboard.Config.REPORTING_PERIOD.name(), period.getCode());
+        var legacy = base + ", " + period;
+        widget.setLabel(legacy);
+        dashboardData.setDefaultReportingPeriod(period);
+
+        var custom = widget.copy();
+        custom.setLabel(legacy + " ");
+        assertEquals(legacy + " ", factory.constructDelegate(custom, dashboardData).getWidget().getLabel());
+        assertEquals(base, factory.constructDelegate(widget, dashboardData).getWidget().getLabel());
+        assertEquals(period.getCode(), widget.getConfiguration().get(Dashboard.Config.REPORTING_PERIOD.name()));
     }
 
     @Test

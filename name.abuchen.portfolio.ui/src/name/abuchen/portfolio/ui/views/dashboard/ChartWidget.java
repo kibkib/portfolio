@@ -23,7 +23,6 @@ import org.eclipse.ui.forms.events.HyperlinkEvent;
 
 import com.google.common.collect.Lists;
 
-import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.ConfigurationSet;
 import name.abuchen.portfolio.model.Dashboard;
 import name.abuchen.portfolio.model.Dashboard.Widget;
@@ -206,62 +205,21 @@ public class ChartWidget extends WidgetDelegate<Object>
             addConfig(new AggregationConfig(this));
         addConfig(new ReportingPeriodConfig(this));
         addConfig(new ChartHeightConfig(this));
-
-        // Recognize exact defaults saved by earlier chart label formats.
-        WidgetFactory factory = getFactory(widget);
-        String label = getDefaultLabel();
-        if (!label.equals(widget.getLabel()) && (factory.getLabel().equals(widget.getLabel())
-                        || formatLabel(factory, get(ReportingPeriodConfig.class).getReportingPeriod()).equals(widget.getLabel())
-                        || super.getDefaultLabel().equals(widget.getLabel())))
-        {
-            widget.setLabel(label);
-            getClient().touch();
-        }
     }
 
     @Override
-    public String getDefaultLabel()
+    String getDefaultDataSeriesLabel()
     {
-        ReportingPeriod period = get(ReportingPeriodConfig.class).getReportingPeriod();
-        ReportingPeriod dashboardPeriod = getDashboardData().getDefaultReportingPeriod();
-        return formatLabel(getFactory(getWidget()), Objects.equals(period, dashboardPeriod) ? null : period);
+        return ""; //$NON-NLS-1$
     }
 
-    private static WidgetFactory getFactory(Widget widget)
+    @Override
+    boolean isLegacyDefaultLabel(String label)
     {
-        return WidgetFactory.valueOf(widget.getType());
-    }
-
-    private static String formatLabel(WidgetFactory factory, ReportingPeriod period)
-    {
-        return period == null ? factory.getLabel() : factory.getLabel() + ", " + period; //$NON-NLS-1$
-    }
-
-    static void updateDashboardPeriodLabels(Client client, ReportingPeriod previous, ReportingPeriod current)
-    {
-        boolean changed = false;
-        for (Widget widget : client.getDashboards().flatMap(d -> d.getColumns().stream())
-                        .flatMap(c -> c.getWidgets().stream()).toList())
-        {
-            if (!WidgetFactory.CHART.name().equals(widget.getType())
-                            && !WidgetFactory.ASSET_CHART.name().equals(widget.getType()))
-                continue;
-
-            ReportingPeriod ownPeriod = ReportingPeriodConfig.readOwnReportingPeriod(widget);
-            if (ownPeriod == null)
-                continue;
-
-            WidgetFactory factory = getFactory(widget);
-            String previousLabel = formatLabel(factory, ownPeriod.equals(previous) ? null : ownPeriod);
-            String currentLabel = formatLabel(factory, ownPeriod.equals(current) ? null : ownPeriod);
-            if (!previousLabel.equals(currentLabel) && previousLabel.equals(widget.getLabel()))
-            {
-                widget.setLabel(currentLabel);
-                changed = true;
-            }
-        }
-        if (changed)
-            client.touch();
+        var period = get(ReportingPeriodConfig.class);
+        return formatLabel("", "").equals(label) //$NON-NLS-1$ //$NON-NLS-2$
+                        || formatLabel("", Objects.toString(period.getReportingPeriod(), "")).equals(label) //$NON-NLS-1$ //$NON-NLS-2$
+                        || formatLabel(super.getDefaultDataSeriesLabel(), period.getOwnPeriodLabel(null)).equals(label);
     }
 
     @Override
