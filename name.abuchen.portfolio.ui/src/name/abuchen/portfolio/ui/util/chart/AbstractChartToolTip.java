@@ -37,6 +37,8 @@ public abstract class AbstractChartToolTip implements Listener
         Composite plotArea = getPlotArea();
         plotArea.addListener(SWT.MouseDown, this);
         plotArea.addListener(SWT.MouseMove, this);
+        plotArea.addListener(SWT.MouseExit, this);
+        plotArea.addListener(SWT.MouseEnter, this);
         plotArea.addListener(SWT.MouseUp, this);
         plotArea.addListener(SWT.Dispose, this);
     }
@@ -90,18 +92,33 @@ public abstract class AbstractChartToolTip implements Listener
         switch (event.type)
         {
             case SWT.Dispose, SWT.MouseUp:
-                showToolTip = false;
+                if (event.type == SWT.Dispose || event.button == 1)
+                {
+                    showToolTip = false;
+                    closeToolTip();
+                }
+                break;
+            case SWT.MouseExit:
                 closeToolTip();
                 break;
-            case SWT.MouseMove:
+            case SWT.MouseEnter, SWT.MouseMove:
                 if (showToolTip)
-                    moveToolTip(event);
+                {
+                    // Capture can deliver moves outside the plot or end without a local MouseUp.
+                    if ((event.stateMask & SWT.BUTTON1) == 0)
+                        showToolTip = false;
+
+                    if (showToolTip && getPlotArea().getClientArea().contains(event.x, event.y))
+                        moveToolTip(event);
+                    else
+                        closeToolTip();
+                }
                 break;
             case SWT.MouseDown:
                 // open tooltip only on left-click or on left click with MOD3
                 // (Alt on most platforms, Option on macOS)
                 var isValidKey = event.stateMask == 0 || event.stateMask == SWT.MOD3;
-                if (event.button == 1 && isValidKey)
+                if (event.button == 1 && isValidKey && getPlotArea().getClientArea().contains(event.x, event.y))
                 {
                     showToolTip = true;
                     isAltPressed = event.stateMask == SWT.MOD3;
@@ -115,6 +132,7 @@ public abstract class AbstractChartToolTip implements Listener
 
     private void closeToolTip()
     {
+        focus = null;
         if (tip != null)
         {
             tip.dispose();
@@ -165,7 +183,6 @@ public abstract class AbstractChartToolTip implements Listener
 
         if (newFocusObject == null)
         {
-            focus = null;
             closeToolTip();
         }
         else if (focusObjectChanged && exists)

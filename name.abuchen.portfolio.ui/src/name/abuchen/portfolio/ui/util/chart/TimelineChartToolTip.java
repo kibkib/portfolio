@@ -173,38 +173,52 @@ public class TimelineChartToolTip extends AbstractChartToolTip
     {
         IAxis xAxis = getChart().getAxisSet().getXAxes()[0];
 
-        long epochDay = (long) xAxis.getDataCoordinate(event.x);
+        var range = xAxis.getRange();
+        long first = Long.MAX_VALUE;
+        long last = Long.MIN_VALUE;
+        LocalDate[] quotes = null;
 
+        // Only series contributing to the tooltip determine the date bounds.
+        for (var series : getChart().getSeriesSet().getSeries())
+        {
+            if (excludeFromTooltip.contains(series.getId()) || !(series.getDataModel() instanceof TimelineSeriesModel model))
+                continue;
+            if (showToolTipOnlyForDatesInThisDataSeries != null
+                            && !showToolTipOnlyForDatesInThisDataSeries.equals(series.getId()))
+                continue;
+
+            var dates = model.getXDateSeries();
+            if (dates.length == 0)
+                continue;
+
+            first = Math.min(first, dates[0].toEpochDay());
+            last = Math.max(last, dates[dates.length - 1].toEpochDay());
+            if (showToolTipOnlyForDatesInThisDataSeries != null)
+                quotes = dates;
+        }
+
+        first = Math.max(first, (long) Math.ceil(range.lower));
+        last = Math.min(last, (long) Math.floor(range.upper));
+        if (first > last)
+            return null;
+
+        long epochDay = Math.clamp((long) xAxis.getDataCoordinate(event.x), first, last);
         var date = LocalDate.ofEpochDay(epochDay);
-
-        if (showToolTipOnlyForDatesInThisDataSeries == null)
+        if (quotes == null)
             return date;
 
-        ISeries<?> timeSeries = getChart().getSeriesSet().getSeries(showToolTipOnlyForDatesInThisDataSeries);
-        if (timeSeries == null)
-            return date;
-
-        var dataModel = (TimelineSeriesModel) timeSeries.getDataModel();
-        var xDateSeries = dataModel.getXDateSeries();
-
-        int line = Arrays.binarySearch(xDateSeries, date);
-
+        int line = Arrays.binarySearch(quotes, date);
         if (line >= 0)
             return date;
 
-        // otherwise: find closest existing date
+        // Snap to the closest visible quote, preferring the later date on ties.
         line = -line - 1;
-
-        if (line == 0)
-            return xDateSeries[line];
-
-        int length = xDateSeries.length;
-        if (line >= length)
-            return xDateSeries[length - 1];
-
-        // check which date is closer to the targeted date
-        var left = xDateSeries[line - 1];
-        var right = xDateSeries[line];
+        var left = quotes[line - 1];
+        var right = quotes[line];
+        if (left.toEpochDay() < first)
+            return right.toEpochDay() <= last ? right : null;
+        if (right.toEpochDay() > last)
+            return left;
 
         return epochDay - left.toEpochDay() < right.toEpochDay() - epochDay ? left : right;
     }
