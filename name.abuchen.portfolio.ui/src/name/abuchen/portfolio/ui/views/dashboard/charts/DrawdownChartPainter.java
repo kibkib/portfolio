@@ -127,6 +127,7 @@ final class DrawdownChartPainter
             return;
 
         var foreground = gc.getForeground();
+        var background = gc.getBackground();
         var line = gc.getLineAttributes();
         int antialias = gc.getAntialias();
         try
@@ -135,13 +136,12 @@ final class DrawdownChartPainter
             paintNativeStroke(gc, recovery, Kind.RECOVERY);
 
             gc.setAntialias(SWT.OFF);
-            gc.setLineStyle(SWT.LINE_SOLID);
-            gc.setLineWidth(1);
             paintBoundaries(gc);
         }
         finally
         {
             gc.setForeground(foreground);
+            gc.setBackground(background);
             gc.setLineAttributes(line);
             gc.setAntialias(antialias);
         }
@@ -247,19 +247,22 @@ final class DrawdownChartPainter
     {
         var xAxis = chart.getAxisSet().getXAxis(0);
         var bounds = chart.getPlotArea().getControl().getBounds();
+        if (bounds.width <= 0 || bounds.height <= 0)
+            return;
         var range = xAxis.getRange();
         for (var entry : boundaries.entrySet())
         {
             long day = entry.getKey().toEpochDay();
             if (day < range.lower || day > range.upper)
                 continue;
-            int x = xAxis.getPixelCoordinate(day);
+            // SWTChart maps the upper endpoint to width, outside the final pixel.
+            int x = Math.clamp(xAxis.getPixelCoordinate(day), 0, bounds.width - 1);
             var colors = entry.getValue().stream().map(this::color).toList();
             int length = colors.size() == 1 ? bounds.height : BOUNDARY_SEGMENT;
             for (int y = 0, segment = 0; y < bounds.height; y += length, segment++)
             {
-                gc.setForeground(colors.get(segment % colors.size()));
-                gc.drawLine(x, y, x, Math.min(bounds.height - 1, y + length - 1));
+                gc.setBackground(colors.get(segment % colors.size()));
+                gc.fillRectangle(x, y, 1, Math.min(bounds.height - y, length));
             }
         }
     }
