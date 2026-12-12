@@ -27,10 +27,17 @@ public final class DrawdownChartPeriods
 
     private final Map<Kind, Highlight> highlights = new EnumMap<>(Kind.class);
 
+    private final LocalDate lastDate;
+
+    private DrawdownChartPeriods(LocalDate lastDate)
+    {
+        this.lastDate = lastDate;
+    }
+
     public static DrawdownChartPeriods of(PerformanceIndex index)
     {
-        var periods = new DrawdownChartPeriods();
         var dates = index.getDates();
+        var periods = new DrawdownChartPeriods(dates.length == 0 ? null : dates[dates.length - 1]);
         if (dates.length < 2 || index.getFirstDataPoint().filter(d -> d.isBefore(dates[dates.length - 1])).isEmpty())
             return periods;
 
@@ -88,7 +95,10 @@ public final class DrawdownChartPeriods
         highlights.forEach((kind, highlight) -> {
             var interval = highlight.interval();
             boundaries.computeIfAbsent(interval.getStart(), date -> new ArrayList<>()).add(kind);
-            if (kind != Kind.CURRENT && !highlight.ongoing())
+            // The risk calculation can flag a decline ending at an earlier trough
+            // as ongoing while the enclosing drawdown is still open.
+            boolean openAtEnd = highlight.ongoing() && interval.getEnd().equals(lastDate);
+            if (kind != Kind.CURRENT && !openAtEnd)
                 boundaries.computeIfAbsent(interval.getEnd(), date -> new ArrayList<>()).add(kind);
         });
         return boundaries;
