@@ -1,0 +1,231 @@
+package name.abuchen.portfolio.ui.views.dashboard;
+
+import static org.hamcrest.CoreMatchers.is;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import org.eclipse.core.runtime.NullProgressMonitor;
+import org.eclipse.e4.ui.services.IStylingEngine;
+import org.eclipse.jface.action.ActionContributionItem;
+import org.eclipse.jface.action.IAction;
+import org.eclipse.jface.action.MenuManager;
+import org.eclipse.jface.preference.PreferenceStore;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swtchart.ILineSeries;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+import name.abuchen.portfolio.junit.TestCurrencyConverter;
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.ClientFactory;
+import name.abuchen.portfolio.model.Dashboard;
+import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
+import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.snapshot.PerformanceIndex;
+import name.abuchen.portfolio.snapshot.ReportingPeriod;
+import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.util.chart.TimelineChart;
+import name.abuchen.portfolio.ui.views.dashboard.DrawdownChartPeriods.Kind;
+import name.abuchen.portfolio.ui.views.dashboard.charts.DrawdownChartWidget;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeriesCache;
+import name.abuchen.portfolio.util.Interval;
+
+@SuppressWarnings("nls")
+public class DrawdownChartHighlightsTest
+{
+    private static final LocalDate START = LocalDate.of(2020, 1, 1);
+    private static final Interval PERIOD = Interval.of(START, START.plusDays(4));
+
+    @Rule
+    public TemporaryFolder folder = new TemporaryFolder();
+
+    @Test
+    public void periodsMatchOverviewAndPreserveSharedBoundaries()
+    {
+        var index = index(client(100, 150, 140, 130, 140), PERIOD);
+        var overview = DrawdownOverviewWidget.calculate(index);
+        var periods = DrawdownChartPeriods.of(index);
+        assertThat(periods.range(Kind.CURRENT).orElseThrow(), is(overview.current().interval()));
+        assertThat(periods.range(Kind.DECLINE).orElseThrow(), is(overview.durations().get(0).interval()));
+        assertThat(periods.range(Kind.DRAWDOWN).orElseThrow(), is(overview.durations().get(1).interval()));
+        assertThat(periods.range(Kind.RECOVERY).orElseThrow(), is(overview.durations().get(2).interval()));
+        assertThat(periods.boundaries().get(START.plusDays(1)), is(List.of(Kind.CURRENT, Kind.DECLINE, Kind.DRAWDOWN)));
+        assertThat(periods.boundaries().get(START.plusDays(3)), is(List.of(Kind.DECLINE, Kind.RECOVERY)));
+        assertThat(periods.boundaries().get(PERIOD.getEnd()), is(List.of(Kind.DRAWDOWN, Kind.RECOVERY)));
+
+        var atTrough = periods.tooltip(START.plusDays(3));
+        assertTrue(atTrough.contains(Messages.LabelCurrentDrawdown));
+        assertTrue(atTrough.contains(Messages.LabelMaximumDeclineDuration));
+        assertTrue(atTrough.contains(Messages.LabelMaximumDrawdownDuration));
+        assertTrue(atTrough.contains(Messages.LabelMaximumRecoveryDuration));
+        assertTrue(atTrough.contains(DrawdownTooltip.range(overview.durations().get(0).interval())));
+        assertTrue(atTrough.contains(Messages.TooltipDrawdownOverviewOngoing));
+        assertTrue(periods.tooltip(PERIOD.getEnd().plusDays(1)).isEmpty());
+    }
+
+    @Test
+    public void newHighClosesCurrentPeriodAndEmptyOrMonotonicHistoryHasNoHighlights()
+    {
+        var completed = DrawdownChartPeriods.of(index(client(100, 150, 130, 140, 160), PERIOD));
+        assertTrue(completed.range(Kind.CURRENT).isEmpty());
+        assertFalse(completed.range(Kind.DECLINE).isEmpty());
+        assertFalse(completed.tooltip(START.plusDays(2)).contains(Messages.TooltipDrawdownOverviewOngoing));
+        var monotonic = DrawdownChartPeriods.of(index(client(100, 110, 125, 135, 150), PERIOD));
+        assertTrue(monotonic.boundaries().isEmpty());
+        assertTrue(DrawdownChartPeriods.of(index(new Client(), PERIOD)).boundaries().isEmpty());
+        var oneDay = Interval.of(PERIOD.getStart(), PERIOD.getStart());
+        assertTrue(DrawdownChartPeriods.of(index(client(100), oneDay)).boundaries().isEmpty());
+    }
+
+    @Test
+    public void restoredChartsApplyTheSingleOptionOnFirstUpdateAndKeepOriginalSeriesAndAxes() throws IOException
+    {
+        var display = Display.getDefault();
+        var client = client(100, 150, 140, 130, 140);
+        var dashboard = new Dashboard("drawdown-chart-test");
+        client.addDashboard(dashboard);
+        var column = new Dashboard.Column();
+        dashboard.getColumns().add(column);
+        var enabled = WidgetFactory.DRAWDOWN_CHART.constructWidget();
+        var off = WidgetFactory.DRAWDOWN_CHART.constructWidget();
+        var key = Dashboard.Config.FLAG_HIGHLIGHT_DRAWDOWN_PERIODS.name();
+        enabled.getConfiguration().put(key, "true");
+        column.getWidgets().addAll(List.of(off, enabled));
+
+        var file = folder.newFile("drawdown-chart.xml");
+        ClientFactory.save(client, file);
+        client = ClientFactory.load(file, null, new NullProgressMonitor());
+        var saved = client.getDashboards().findFirst().orElseThrow().getColumns().get(0).getWidgets();
+
+        var shell = new Shell(display);
+        try
+        {
+            var data = dashboardData(client);
+            var original = new DrawdownChartWidget(saved.get(0), data);
+            var highlighted = new DrawdownChartWidget(saved.get(1), data);
+            var plain = createChart(original, shell);
+            var decorated = createChart(highlighted, shell);
+            var plainSeries = singleSeries(plain);
+            var decoratedSeries = singleSeries(decorated);
+            assertTrue(plainSeries.isAreaEnabled());
+            assertFalse(decoratedSeries.isAreaEnabled());
+            assertArrayEquals(plainSeries.getXSeries(), decoratedSeries.getXSeries(), 0);
+            assertArrayEquals(plainSeries.getYSeries(), decoratedSeries.getYSeries(), 0);
+            assertAxes(plain, decorated);
+
+            var toggle = checkbox(highlighted);
+            assertThat(toggle.getStyle(), is(IAction.AS_CHECK_BOX));
+            assertTrue(toggle.isChecked());
+            toggle.run();
+            assertTrue(decoratedSeries.isAreaEnabled());
+            assertThat(saved.get(0).getConfiguration().containsKey(key), is(false));
+            assertThat(saved.get(1).getConfiguration().get(key), is("false"));
+            assertFalse(checkbox(highlighted).isChecked());
+            checkbox(highlighted).run();
+            decorated.adjustRange();
+            assertFalse(decoratedSeries.isAreaEnabled());
+            assertAxes(plain, decorated);
+            assertArrayEquals(plainSeries.getYSeries(), singleSeries(decorated).getYSeries(), 0);
+
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, START.plusDays(1)));
+            highlighted.update();
+            assertTrue(singleSeries(decorated).isAreaEnabled());
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(PERIOD));
+            highlighted.update();
+            assertFalse(singleSeries(decorated).isAreaEnabled());
+        }
+        finally
+        {
+            shell.dispose();
+        }
+    }
+
+    private static TimelineChart createChart(DrawdownChartWidget widget, Shell shell)
+    {
+        var composite = widget.createControl(shell, new DashboardResources(shell));
+        composite.setSize(520, 200);
+        composite.layout(true, true);
+        widget.update(widget.getUpdateTask().get());
+        return (TimelineChart) Arrays.stream(composite.getChildren()).filter(TimelineChart.class::isInstance)
+                        .findFirst().orElseThrow();
+    }
+
+    private static IAction checkbox(DrawdownChartWidget widget)
+    {
+        var menu = new MenuManager();
+        widget.getWidgetConfigs().filter(c -> c.getLabel().startsWith(Messages.LabelHighlightDrawdownPeriods))
+                        .findFirst().orElseThrow().menuAboutToShow(menu);
+        assertThat(menu.getItems().length, is(1));
+        return ((ActionContributionItem) menu.getItems()[0]).getAction();
+    }
+
+    private static ILineSeries<?> singleSeries(TimelineChart chart)
+    {
+        var series = chart.getSeriesSet().getSeries();
+        assertThat(series.length, is(1));
+        return (ILineSeries<?>) series[0];
+    }
+
+    private static void assertAxes(TimelineChart plain, TimelineChart decorated)
+    {
+        var plainX = plain.getAxisSet().getXAxis(0).getRange();
+        var decoratedX = decorated.getAxisSet().getXAxis(0).getRange();
+        var plainY = plain.getAxisSet().getYAxis(0).getRange();
+        var decoratedY = decorated.getAxisSet().getYAxis(0).getRange();
+        assertThat(decoratedX.lower, is(plainX.lower));
+        assertThat(decoratedX.upper, is(plainX.upper));
+        assertThat(decoratedY.lower, is(plainY.lower));
+        assertThat(decoratedY.upper, is(plainY.upper));
+    }
+
+    private static PerformanceIndex index(Client client, Interval interval)
+    {
+        return PerformanceIndex.forClient(client, new TestCurrencyConverter(), interval, new ArrayList<>());
+    }
+
+    private static DashboardData dashboardData(Client client)
+    {
+        var factory = new ExchangeRateProviderFactory(client);
+        var styling = (IStylingEngine) Proxy.newProxyInstance(IStylingEngine.class.getClassLoader(),
+                        new Class<?>[] { IStylingEngine.class }, (proxy, method, args) -> null);
+        var data = new DashboardData(client, new PreferenceStore(), styling, factory, new DataSeriesCache(client, factory));
+        data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(PERIOD));
+        return data;
+    }
+
+    private static Client client(int... prices)
+    {
+        var client = new Client();
+        client.setBaseCurrency("EUR");
+        var account = new Account();
+        account.setCurrencyCode("EUR");
+        client.addAccount(account);
+        var portfolio = new Portfolio();
+        portfolio.setReferenceAccount(account);
+        client.addPortfolio(portfolio);
+        var security = new Security("Sample", "EUR");
+        client.addSecurity(security);
+        for (int day = 0; day < prices.length; day++)
+            security.addPrice(new SecurityPrice(START.plusDays(day), Values.Quote.factorize(prices[day])));
+        portfolio.addTransaction(new PortfolioTransaction(START.atStartOfDay(), "EUR",
+                        Values.Amount.factorize(prices[0]), security, Values.Share.factorize(1),
+                        PortfolioTransaction.Type.DELIVERY_INBOUND, 0, 0));
+        return client;
+    }
+}

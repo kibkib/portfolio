@@ -4,6 +4,8 @@ import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.util.function.Supplier;
 
+import org.eclipse.jface.action.IAction;
+import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.swt.SWT;
@@ -12,10 +14,13 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
+import org.eclipse.swtchart.ILineSeries;
 
+import name.abuchen.portfolio.model.Dashboard.Config;
 import name.abuchen.portfolio.model.Dashboard.Widget;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.chart.TimelineChart;
 import name.abuchen.portfolio.ui.util.format.AxisTickPercentNumberFormat;
 import name.abuchen.portfolio.ui.views.dashboard.ChartHeightConfig;
@@ -23,7 +28,9 @@ import name.abuchen.portfolio.ui.views.dashboard.ChartShowYAxisConfig;
 import name.abuchen.portfolio.ui.views.dashboard.DashboardData;
 import name.abuchen.portfolio.ui.views.dashboard.DashboardResources;
 import name.abuchen.portfolio.ui.views.dashboard.DataSeriesConfig;
+import name.abuchen.portfolio.ui.views.dashboard.DrawdownChartPeriods;
 import name.abuchen.portfolio.ui.views.dashboard.ReportingPeriodConfig;
+import name.abuchen.portfolio.ui.views.dashboard.WidgetConfig;
 import name.abuchen.portfolio.ui.views.dashboard.WidgetDelegate;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeriesCache;
@@ -32,8 +39,42 @@ import name.abuchen.portfolio.util.TextUtil;
 
 public class DrawdownChartWidget extends WidgetDelegate<Object>
 {
+    private final class HighlightConfig implements WidgetConfig
+    {
+        boolean isEnabled()
+        {
+            return Boolean.parseBoolean(getWidget().getConfiguration().get(Config.FLAG_HIGHLIGHT_DRAWDOWN_PERIODS.name()));
+        }
+
+        @Override
+        public void menuAboutToShow(IMenuManager manager)
+        {
+            var action = new SimpleAction(Messages.LabelHighlightDrawdownPeriods, IAction.AS_CHECK_BOX, event -> {
+                getWidget().getConfiguration().put(Config.FLAG_HIGHLIGHT_DRAWDOWN_PERIODS.name(),
+                                Boolean.toString(!isEnabled()));
+                if (lineSeries != null)
+                {
+                    updateHighlights();
+                    chart.redraw();
+                }
+                getClient().touch();
+            });
+            action.setChecked(isEnabled());
+            manager.add(action);
+        }
+
+        @Override
+        public String getLabel()
+        {
+            return Messages.LabelHighlightDrawdownPeriods + ": " + (isEnabled() ? Messages.LabelYes : Messages.LabelNo); //$NON-NLS-1$
+        }
+    }
+
     private Label title;
     private TimelineChart chart;
+    private DrawdownChartPainter painter;
+    private ILineSeries<?> lineSeries;
+    private PerformanceIndex index;
     private static final Color colorDrawdown = Display.getDefault().getSystemColor(SWT.COLOR_RED);
 
     public DrawdownChartWidget(Widget widget, DashboardData dashboardData)
@@ -44,6 +85,7 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         addConfig(new ReportingPeriodConfig(this));
         addConfig(new ChartShowYAxisConfig(this, true));
         addConfig(new ChartHeightConfig(this));
+        addConfig(new HighlightConfig());
     }
 
     @Override
@@ -62,6 +104,8 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         chart.getAxisSet().getYAxis(0).getTick().setVisible(get(ChartShowYAxisConfig.class).getIsShowYAxis());
         chart.getToolTip().setDefaultValueFormat(new DecimalFormat("0.##%")); //$NON-NLS-1$
         chart.getToolTip().reverseLabels(true);
+        painter = new DrawdownChartPainter(chart);
+        chart.getToolTip().addExtraInfo(painter::tooltip);
 
         int yHint = get(ChartHeightConfig.class).getPixel();
         GridDataFactory.fillDefaults().hint(SWT.DEFAULT, yHint).grab(true, false).span(2, 1).applyTo(chart);
@@ -118,10 +162,10 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
             Interval reportingPeriod = get(ReportingPeriodConfig.class).getReportingPeriod()
                             .toInterval(LocalDate.now());
 
-            PerformanceIndex index = getDashboardData().getDataSeriesCache()
+            index = getDashboardData().getDataSeriesCache()
                             .lookup(get(DataSeriesConfig.class).getDataSeries(), reportingPeriod);
 
-            addDrawdown(index);
+            addDrawdown();
 
             chart.adjustRange();
         }
@@ -132,13 +176,19 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         chart.redraw();
     }
 
-    private void addDrawdown(PerformanceIndex index)
+    private void addDrawdown()
     {
-        double[] values = index.getDrawdown().getMaxDrawdownSerie();
         String lineID = get(DataSeriesConfig.class).getDataSeries().getUUID() + Messages.LabelDrawdown;
         String label = Messages.LabelDrawdown + " (" + get(DataSeriesConfig.class).getDataSeries().getLabel() + ")"; //$NON-NLS-1$//$NON-NLS-2$
 
-        var lineSeries = chart.addDateSeries(lineID, index.getDates(), values, colorDrawdown, label);
-        lineSeries.enableArea(true);
+        lineSeries = chart.addDateSeries(lineID, index.getDates(), index.getDrawdown().getMaxDrawdownSerie(),
+                        colorDrawdown, label);
+        updateHighlights();
+    }
+
+    private void updateHighlights()
+    {
+        var periods = get(HighlightConfig.class).isEnabled() ? DrawdownChartPeriods.of(index) : null;
+        painter.update(lineSeries, index.getDates(), index.getDrawdown().getMaxDrawdownSerie(), periods);
     }
 }
