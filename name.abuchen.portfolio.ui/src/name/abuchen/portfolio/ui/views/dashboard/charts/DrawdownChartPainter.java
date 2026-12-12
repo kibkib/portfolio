@@ -130,8 +130,10 @@ final class DrawdownChartPainter
         var background = gc.getBackground();
         var line = gc.getLineAttributes();
         int antialias = gc.getAntialias();
+        int alpha = gc.getAlpha();
         try
         {
+            gc.setAlpha(255);
             paintNativeStroke(gc, decline, Kind.DECLINE);
             paintNativeStroke(gc, recovery, Kind.RECOVERY);
 
@@ -144,6 +146,7 @@ final class DrawdownChartPainter
             gc.setBackground(background);
             gc.setLineAttributes(line);
             gc.setAntialias(antialias);
+            gc.setAlpha(alpha);
         }
     }
 
