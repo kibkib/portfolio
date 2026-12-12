@@ -89,6 +89,18 @@ public class ChartTooltipBoundsTest
     }
 
     @Test
+    public void renderedDatesMatchTheTooltipAtBothEdgesAndInTheMiddle()
+    {
+        var chart = timeline(0, 10, 30);
+        var axis = chart.getAxisSet().getXAxis(0);
+        int width = chart.getToolTip().getPlotArea().getClientArea().width;
+        for (int day : new int[] { 0, 10, 30 })
+            assertEquals(START.plusDays(day), at(chart, axis.getPixelCoordinate(START.toEpochDay() + day)));
+        range(chart, 0, 30);
+        assertEquals(START.plusDays(30), at(chart, width - 1));
+    }
+
+    @Test
     public void emptySeries()
     {
         var chart = timeline();
