@@ -18,7 +18,7 @@ public final class Dashboard
         COUNT,
         /** collapsed state (true/false) of widgets */
         COLLAPSED,
-        FLAG_COLORED_VALUE, FLAG_SHOW_DRAWDOWN_DURATIONS, FLAG_HIGHLIGHT_DRAWDOWN_PERIODS;
+        FLAG_COLORED_VALUE, FLAG_SHOW_DRAWDOWN_DURATIONS, FLAG_HIGHLIGHT_DRAWDOWN_PERIODS, FLAG_SHOW_DRAWDOWN_SINCE_PEAK;
     }
 
     public static final class Column
