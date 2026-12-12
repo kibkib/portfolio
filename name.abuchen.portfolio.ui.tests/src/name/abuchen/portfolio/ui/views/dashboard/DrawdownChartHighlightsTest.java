@@ -251,11 +251,10 @@ public class DrawdownChartHighlightsTest
             assertTrue(y.getRange().lower > fullChart.getAxisSet().getYAxis(0).getRange().lower);
             assertTrue(y.getRange().upper >= 0);
             assertThat(restrictedWidget.get(ReportingPeriodConfig.class).getReportingPeriod(), is(period));
-            var recovery = new RGB(0, 128, 0);
             assertBoundaryPixels(chart, display.getSystemColor(SWT.COLOR_WHITE), new RGB(85, 85, 85),
-                            new RGB(51, 121, 197), recovery);
+                            new RGB(51, 121, 197));
             assertBoundaryPixels(chart, Colors.getColor(81, 86, 88), new RGB(190, 190, 190),
-                            new RGB(108, 173, 246), recovery);
+                            new RGB(108, 173, 246));
 
             checkbox(restrictedWidget).run();
             assertTrue(singleSeries(chart).isAreaEnabled());
@@ -295,8 +294,7 @@ public class DrawdownChartHighlightsTest
         }
     }
 
-    private static void assertBoundaryPixels(TimelineChart chart, Color background, RGB current, RGB drawdown,
-                    RGB recovery)
+    private static void assertBoundaryPixels(TimelineChart chart, Color background, RGB current, RGB drawdown)
     {
         var plot = chart.getPlotArea().getControl();
         plot.setBackground(background);
@@ -305,6 +303,8 @@ public class DrawdownChartHighlightsTest
         var gc = new GC(image);
         try
         {
+            gc.setBackground(background);
+            gc.fillRectangle(0, 0, size.x, size.y);
             var event = new Event();
             event.gc = gc;
             event.width = size.x;
