@@ -111,7 +111,30 @@ public class DashboardData
         ReportingPeriod previous = this.defaultReportingPeriod;
         this.defaultReportingPeriod = reportingPeriod;
         if (previous != null && !previous.equals(reportingPeriod))
-            ChartWidget.updateDashboardPeriodLabels(client, previous, reportingPeriod);
+            updateDashboardPeriodLabels(previous, reportingPeriod);
+    }
+
+    private void updateDashboardPeriodLabels(ReportingPeriod previous, ReportingPeriod current)
+    {
+        boolean changed = false;
+        for (Widget widget : client.getDashboards().flatMap(d -> d.getColumns().stream())
+                        .flatMap(c -> c.getWidgets().stream()).toList())
+        {
+            if (widget.getType() == null || !widget.getConfiguration().containsKey(Dashboard.Config.REPORTING_PERIOD.name()))
+                continue;
+
+            try
+            {
+                changed |= WidgetFactory.valueOf(widget.getType()).updateDashboardPeriodLabel(widget, this, previous,
+                                current);
+            }
+            catch (IllegalArgumentException e)
+            {
+                // Skip widgets that the dashboard cannot construct.
+            }
+        }
+        if (changed)
+            client.touch();
     }
 
     public ReportingPeriod getDefaultReportingPeriod()

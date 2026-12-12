@@ -12,6 +12,7 @@ import org.eclipse.swt.widgets.Control;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Dashboard;
+import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
 
 /**
@@ -83,14 +84,44 @@ public abstract class WidgetDelegate<D>
     }
 
     /** Returns the current localized default without changing widget state. */
-    public String getDefaultLabel()
+    public final String getDefaultLabel()
+    {
+        return getDefaultLabel(data.getDefaultReportingPeriod());
+    }
+
+    final String getDefaultLabel(ReportingPeriod dashboardPeriod)
+    {
+        String period = optionallyGet(ReportingPeriodConfig.class).map(c -> c.getOwnPeriodLabel(dashboardPeriod))
+                        .orElse(""); //$NON-NLS-1$
+        return formatLabel(getDefaultDataSeriesLabel(), period);
+    }
+
+    final String formatLabel(String series, String period)
     {
         String label = WidgetFactory.valueOf(getWidget().getType()).getLabel();
-        String series = config.stream().map(WidgetConfig::getDataSeriesLabel).filter(s -> !s.isBlank())
-                        .collect(Collectors.joining(" / ")); //$NON-NLS-1$
-        String period = optionallyGet(ReportingPeriodConfig.class).map(ReportingPeriodConfig::getOwnPeriodLabel)
-                        .orElse(""); //$NON-NLS-1$
         return Stream.of(label, series, period).filter(s -> !s.isBlank()).collect(Collectors.joining(", ")); //$NON-NLS-1$
+    }
+
+    String getDefaultDataSeriesLabel()
+    {
+        return config.stream().map(WidgetConfig::getDataSeriesLabel).filter(s -> !s.isBlank())
+                        .collect(Collectors.joining(" / ")); //$NON-NLS-1$
+    }
+
+    boolean isLegacyDefaultLabel(String label)
+    {
+        // Earlier defaults included an explicit period even when it matched the dashboard.
+        return getDefaultLabel(null).equals(label);
+    }
+
+    final void normalizeStoredDefaultLabel()
+    {
+        String current = getDefaultLabel();
+        if (!current.equals(widget.getLabel()) && isLegacyDefaultLabel(widget.getLabel()))
+        {
+            widget.setLabel(current);
+            getClient().touch();
+        }
     }
 
     static String formatDataSeries(List<DataSeries> series)
