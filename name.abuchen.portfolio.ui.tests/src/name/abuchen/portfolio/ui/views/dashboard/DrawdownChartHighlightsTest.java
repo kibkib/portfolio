@@ -3,6 +3,7 @@ package name.abuchen.portfolio.ui.views.dashboard;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertArrayEquals;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -255,8 +256,15 @@ public class DrawdownChartHighlightsTest
             assertTrue(singleSeries(chart).isAreaEnabled());
             assertArrayEquals(slice.getYSeries(), singleSeries(chart).getYSeries(), 0);
             checkbox(restrictedWidget, Messages.LabelShowDrawdownSincePeak).run();
+            assertArrayEquals(fullSeries.getXSeries(), singleSeries(chart).getXSeries(), 0);
             assertArrayEquals(fullSeries.getYSeries(), singleSeries(chart).getYSeries(), 0);
-            assertAxes(fullChart, chart);
+            var originalX = fullChart.getAxisSet().getXAxis(0).getRange();
+            var originalY = fullChart.getAxisSet().getYAxis(0).getRange();
+            // SWTChart calculates its margins from the current plot geometry.
+            assertEquals(originalX.lower, x.getRange().lower, 0.01);
+            assertEquals(originalX.upper, x.getRange().upper, 0.01);
+            assertEquals(originalY.lower, y.getRange().lower, 0.001);
+            assertEquals(originalY.upper, y.getRange().upper, 0.001);
             checkbox(restrictedWidget).run();
             assertTrue(checkbox(restrictedWidget).isChecked());
             assertFalse(checkbox(restrictedWidget, Messages.LabelShowDrawdownSincePeak).isChecked());
