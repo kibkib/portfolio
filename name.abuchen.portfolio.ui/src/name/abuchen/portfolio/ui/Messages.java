@@ -946,6 +946,7 @@ public class Messages extends NLS
     public static String LabelSharpeRatio;
     public static String LabelShowAverage;
     public static String LabelShowDrawdownDurations;
+    public static String LabelShowDrawdownSincePeak;
     public static String LabelShowEventsStarting;
     public static String LabelShowHeadline;
     public static String LabelShowOnlyOneYear;

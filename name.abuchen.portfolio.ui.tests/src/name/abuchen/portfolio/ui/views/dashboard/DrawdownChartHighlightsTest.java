@@ -89,7 +89,10 @@ public class DrawdownChartHighlightsTest
         var periods = DrawdownChartPeriods.of(index);
         var recovery = index.getDrawdown().getLongestRecoveryTime();
         assertThat(periods.range(Kind.DECLINE).orElseThrow(), is(Interval.of(START.plusDays(2), end)));
+        assertThat(recovery, is(Interval.of(START.plusDays(1), START.plusDays(2))));
         assertThat(periods.range(Kind.RECOVERY).orElseThrow(), is(recovery));
+        assertThat(periods.boundaries().get(START.plusDays(2)).containsAll(List.of(Kind.DECLINE, Kind.RECOVERY)),
+                        is(true));
         assertThat(DrawdownOverviewWidget.calculate(index).durations().get(2).interval(), is(recovery));
         var lines = periods.tooltip(recovery.getEnd());
         assertTrue(lines.contains(Messages.LabelMaximumRecoveryDuration));
@@ -177,6 +180,99 @@ public class DrawdownChartHighlightsTest
         }
     }
 
+    @Test
+    public void peakMatchesTheCurrentDrawdownAndUsesTheFirstTiedHigh()
+    {
+        var client = client(100, 150, 100, 150, 125);
+        var period = Interval.of(START, LocalDate.now().plusDays(3));
+        var index = index(client, period);
+        var peak = index.getDates()[DrawdownChartPeriods.peakIndex(index).orElseThrow()];
+        assertThat(peak, is(START.plusDays(1)));
+        assertThat(peak, is(DrawdownOverviewWidget.calculate(index).current().interval().getStart()));
+        assertThat(peak, is(DrawdownChartPeriods.of(index).range(Kind.CURRENT).orElseThrow().getStart()));
+        assertThat(index.getDates()[index.getDates().length - 1], is(LocalDate.now()));
+        assertTrue(DrawdownChartPeriods.peakIndex(index(new Client(), PERIOD)).isEmpty());
+    }
+
+    @Test
+    public void restoredSincePeakChartUsesOriginalValuesKeepsThePeriodAndUpdatesItsAxes() throws IOException
+    {
+        var display = Display.getDefault();
+        var client = client(100, 150, 60, 200, 190, 195);
+        var dashboard = new Dashboard("since-peak-test");
+        client.addDashboard(dashboard);
+        var column = new Dashboard.Column();
+        dashboard.getColumns().add(column);
+        var full = WidgetFactory.DRAWDOWN_CHART.constructWidget();
+        var restricted = WidgetFactory.DRAWDOWN_CHART.constructWidget();
+        var sincePeakKey = Dashboard.Config.FLAG_SHOW_DRAWDOWN_SINCE_PEAK.name();
+        restricted.getConfiguration().put(sincePeakKey, "true");
+        restricted.getConfiguration().put(Dashboard.Config.FLAG_HIGHLIGHT_DRAWDOWN_PERIODS.name(), "true");
+        column.getWidgets().addAll(List.of(full, restricted));
+
+        var file = folder.newFile("drawdown-since-peak.xml");
+        ClientFactory.save(client, file);
+        client = ClientFactory.load(file, null, new NullProgressMonitor());
+        var saved = client.getDashboards().findFirst().orElseThrow().getColumns().get(0).getWidgets();
+
+        var shell = new Shell(display);
+        try
+        {
+            var data = dashboardData(client);
+            var end = START.plusDays(5);
+            var period = new ReportingPeriod.FromXtoY(START, end);
+            data.setDefaultReportingPeriod(period);
+            var fullWidget = new DrawdownChartWidget(saved.get(0), data);
+            var restrictedWidget = new DrawdownChartWidget(saved.get(1), data);
+            var fullChart = createChart(fullWidget, shell);
+            var chart = createChart(restrictedWidget, shell);
+            var fullSeries = singleSeries(fullChart);
+            var slice = singleSeries(chart);
+            var peak = START.plusDays(3);
+            assertTrue(checkbox(restrictedWidget).isChecked());
+            assertTrue(checkbox(restrictedWidget, Messages.LabelShowDrawdownSincePeak).isChecked());
+            assertFalse(checkbox(fullWidget, Messages.LabelShowDrawdownSincePeak).isChecked());
+            assertArrayEquals(Arrays.copyOfRange(fullSeries.getXSeries(), 3, 6), slice.getXSeries(), 0);
+            assertArrayEquals(Arrays.copyOfRange(fullSeries.getYSeries(), 3, 6), slice.getYSeries(), 0);
+            var x = chart.getAxisSet().getXAxis(0);
+            var y = chart.getAxisSet().getYAxis(0);
+            assertThat(x.getRange().lower, is((double) peak.toEpochDay()));
+            assertThat(x.getRange().upper, is((double) end.toEpochDay()));
+            assertTrue(y.getRange().lower > fullChart.getAxisSet().getYAxis(0).getRange().lower);
+            assertTrue(y.getRange().upper >= 0);
+            assertThat(restrictedWidget.get(ReportingPeriodConfig.class).getReportingPeriod(), is(period));
+
+            checkbox(restrictedWidget).run();
+            assertTrue(singleSeries(chart).isAreaEnabled());
+            assertArrayEquals(slice.getYSeries(), singleSeries(chart).getYSeries(), 0);
+            checkbox(restrictedWidget, Messages.LabelShowDrawdownSincePeak).run();
+            assertArrayEquals(fullSeries.getYSeries(), singleSeries(chart).getYSeries(), 0);
+            assertAxes(fullChart, chart);
+            checkbox(restrictedWidget).run();
+            assertTrue(checkbox(restrictedWidget).isChecked());
+            assertFalse(checkbox(restrictedWidget, Messages.LabelShowDrawdownSincePeak).isChecked());
+            checkbox(restrictedWidget, Messages.LabelShowDrawdownSincePeak).run();
+            assertTrue(checkbox(restrictedWidget).isChecked());
+            assertArrayEquals(Arrays.copyOfRange(fullSeries.getYSeries(), 3, 6), singleSeries(chart).getYSeries(), 0);
+
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, START.plusDays(2)));
+            restrictedWidget.update();
+            assertThat(x.getRange().lower, is((double) START.plusDays(1).toEpochDay()));
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, peak));
+            restrictedWidget.update();
+            assertArrayEquals(new double[] { peak.toEpochDay() }, singleSeries(chart).getXSeries(), 0);
+            assertArrayEquals(new double[] { 0 }, singleSeries(chart).getYSeries(), 0);
+            assertTrue(x.getRange().lower < peak.toEpochDay() && x.getRange().upper > peak.toEpochDay());
+            assertTrue(y.getRange().lower <= 0 && y.getRange().upper >= 0);
+            assertThat(fullSeries.getYSeries().length, is(6));
+            assertFalse(saved.get(0).getConfiguration().containsKey(sincePeakKey));
+        }
+        finally
+        {
+            shell.dispose();
+        }
+    }
+
     private static TimelineChart createChart(DrawdownChartWidget widget, Shell shell)
     {
         var composite = widget.createControl(shell, new DashboardResources(shell));
@@ -189,8 +285,13 @@ public class DrawdownChartHighlightsTest
 
     private static IAction checkbox(DrawdownChartWidget widget)
     {
+        return checkbox(widget, Messages.LabelHighlightDrawdownPeriods);
+    }
+
+    private static IAction checkbox(DrawdownChartWidget widget, String label)
+    {
         var menu = new MenuManager();
-        widget.getWidgetConfigs().filter(c -> c.getLabel().startsWith(Messages.LabelHighlightDrawdownPeriods))
+        widget.getWidgetConfigs().filter(c -> c.getLabel().startsWith(label))
                         .findFirst().orElseThrow().menuAboutToShow(menu);
         assertThat(menu.getItems().length, is(1));
         return ((ActionContributionItem) menu.getItems()[0]).getAction();
