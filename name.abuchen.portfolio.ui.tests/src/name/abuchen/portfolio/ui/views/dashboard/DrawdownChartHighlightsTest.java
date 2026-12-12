@@ -80,6 +80,18 @@ public class DrawdownChartHighlightsTest
     }
 
     @Test
+    public void aFreshTroughOnTheLastDayCanOverlapTheRecoveryFromTheEarlierTrough()
+    {
+        var end = START.plusDays(5);
+        var periods = DrawdownChartPeriods.of(index(client(100, 150, 130, 135, 140, 120), Interval.of(START, end)));
+        assertThat(periods.range(Kind.DECLINE).orElseThrow(), is(Interval.of(START.plusDays(1), end)));
+        assertThat(periods.range(Kind.RECOVERY).orElseThrow(), is(Interval.of(START.plusDays(2), end)));
+        var lines = periods.tooltip(START.plusDays(4));
+        assertTrue(lines.contains(Messages.LabelMaximumDeclineDuration));
+        assertTrue(lines.contains(Messages.LabelMaximumRecoveryDuration));
+    }
+
+    @Test
     public void newHighClosesCurrentPeriodAndEmptyOrMonotonicHistoryHasNoHighlights()
     {
         var completed = DrawdownChartPeriods.of(index(client(100, 150, 130, 140, 160), PERIOD));
