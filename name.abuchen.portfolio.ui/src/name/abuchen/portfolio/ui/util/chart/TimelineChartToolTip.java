@@ -203,6 +203,16 @@ public class TimelineChartToolTip extends AbstractChartToolTip
             return null;
 
         long epochDay = Math.clamp((long) xAxis.getDataCoordinate(event.x), first, last);
+        if (quotes == null)
+        {
+            // SWTChart truncates the position of a date to a whole pixel.
+            // Recover that date when the pointer is on its rendered pixel.
+            long nextDay = Math.clamp((long) xAxis.getDataCoordinate(event.x + 1), first, last);
+            int lastPixel = getPlotArea().getClientArea().width - 1;
+            int pixel = Math.clamp(xAxis.getPixelCoordinate(nextDay), 0, lastPixel);
+            if (pixel == event.x)
+                epochDay = nextDay;
+        }
         var date = LocalDate.ofEpochDay(epochDay);
         if (quotes == null)
             return date;
