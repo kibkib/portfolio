@@ -132,7 +132,7 @@ final class DrawdownChartPainter
             gc.setForeground(color(Kind.DECLINE));
             paintCurve(gc, decline, false);
             gc.setForeground(color(Kind.RECOVERY));
-            paintCurve(gc, recovery, false);
+            paintRecovery(gc);
 
             gc.setAntialias(SWT.OFF);
             gc.setLineWidth(1);
@@ -144,6 +144,28 @@ final class DrawdownChartPainter
             gc.setLineAttributes(line);
             gc.setAntialias(antialias);
         }
+    }
+
+    private void paintRecovery(GC gc)
+    {
+        if (recovery == null)
+            return;
+
+        if (decline == null || recovery.end() <= decline.start() || decline.end() <= recovery.start())
+        {
+            paintCurve(gc, recovery, false);
+            return;
+        }
+
+        // The risk algorithm can retain a recovery interval that reaches a
+        // fresh trough on the last day. Alternate both colors on its overlap.
+        int start = Math.max(recovery.start(), decline.start());
+        int end = Math.min(recovery.end(), decline.end());
+        paintCurve(gc, new Span(recovery.start(), start), false);
+        paintCurve(gc, new Span(end, recovery.end()), false);
+        gc.setLineStyle(SWT.LINE_DASH);
+        paintCurve(gc, new Span(start, end), false);
+        gc.setLineStyle(SWT.LINE_SOLID);
     }
 
     private void paintCurve(GC gc, Span span, boolean fill)
@@ -219,10 +241,10 @@ final class DrawdownChartPainter
             if (day < range.lower || day > range.upper)
                 continue;
             int x = xAxis.getPixelCoordinate(day);
-            var kinds = entry.getValue();
+            var colors = entry.getValue().stream().map(this::color).toList();
             for (int y = 0, dash = 0; y < bounds.height; y += DASH + GAP, dash++)
             {
-                gc.setForeground(color(kinds.get(dash % kinds.size())));
+                gc.setForeground(colors.get(dash % colors.size()));
                 gc.drawLine(x, y, x, Math.min(bounds.height - 1, y + DASH - 1));
             }
         }
