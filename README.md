@@ -47,6 +47,12 @@ records the most recent functional change to each patch.
 
 ## Screenshots
 
+![Drawdown charts with colored intervals and the Highlight drawdown periods and Show since last peak menu options](distribution/screenshots/drawdown-chart-highlights.png)
+
+*[Drawdown chart highlights](distribution/patches/drawdown-chart-highlights.md) show decline, drawdown and recovery intervals and can focus the chart on the last performance peak.*
+
+<br>
+
 ![Reporting period dialog with the optional Note field highlighted](distribution/screenshots/interval-note-new.png)
 
 *[Reporting period notes](distribution/patches/reporting-period-notes.md). Enter an optional note below the date settings when creating a period.*

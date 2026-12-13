@@ -28,6 +28,12 @@ calendar days of all highlighted periods containing that date. The tooltip
 indicates intervals still open at the end of the reporting period. It includes
 start and end dates, even when the visible chart shows only part of an interval.
 
+## Screenshots
+
+![Drawdown charts with colored intervals and the Highlight drawdown periods and Show since last peak menu options](../screenshots/drawdown-chart-highlights.png)
+
+*The upper chart shows highlighted periods. The lower chart focuses on the period after the last performance peak.*
+
 ## Data and rendering
 
 The chart uses its configured reporting period, data series and currency to

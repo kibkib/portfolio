@@ -9,6 +9,7 @@ patch links for larger context and usage instructions.
 | Performance → Trades | [Shared reporting period](../patches/trades-shared-period.md#screenshots) | The selected period, trade start dates, open and closed trades, and grouped totals. |
 | Statement of Assets | [Last Purchase columns](../patches/last-purchase-columns.md#screenshots) | The latest buy date, execution price and quote change. |
 | Settings → Formatting and Statement of Assets | [Money display precision](../patches/money-display-precision.md#screenshots) | The monetary-only setting and the effect of showing decimals in the report. |
+| Dashboard | [Drawdown chart highlights](../patches/drawdown-chart-highlights.md#screenshots) | Colored drawdown intervals and the option to focus on the last performance peak. |
 | Dashboard | [Reset widget label](../patches/widget-reset-label.md#screenshots) | The default title with its selected account and reporting period, and the Reset label action. |
 | Statement of Assets | [Grouping level](../patches/taxonomy-grouping-level.md#screenshots) | The submenu for selecting the depth of a taxonomy. |
 | Performance → Trades | [Grouping level in Trades](../patches/taxonomy-grouping-level.md#screenshots) | Level 2 of the Asset Allocation taxonomy. |
