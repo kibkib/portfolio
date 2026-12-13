@@ -241,8 +241,7 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
 
         var dates = index.getDates();
         var values = index.getDrawdown().getMaxDrawdownSerie();
-        int start = get(SincePeakConfig.class).isEnabled()
-                        ? DrawdownChartPeriods.peakIndex(index).orElse(-1) : -1;
+        int start = get(SincePeakConfig.class).isEnabled() ? lastPeakIndex(dates, values) : -1;
         sincePeak = start >= 0;
         displayedDates = sincePeak ? Arrays.copyOfRange(dates, start, dates.length) : dates;
         displayedValues = sincePeak ? Arrays.copyOfRange(values, start, values.length) : values;
@@ -255,6 +254,20 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         }
         chart.getToolTip().showToolTipOnlyForDatesInDataSeries(singlePoint ? lineID : null);
         updateHighlights();
+    }
+
+    private int lastPeakIndex(LocalDate[] dates, double[] values)
+    {
+        var firstDataPoint = index.getFirstDataPoint().orElse(null);
+        if (firstDataPoint == null)
+            return -1;
+
+        for (int day = dates.length - 1; day >= 0 && !dates[day].isBefore(firstDataPoint); day--)
+        {
+            if (values[day] == 0)
+                return day;
+        }
+        return -1;
     }
 
     private void adjustPeakRange()
