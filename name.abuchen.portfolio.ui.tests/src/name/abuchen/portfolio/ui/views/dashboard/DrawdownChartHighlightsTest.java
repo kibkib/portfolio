@@ -206,6 +206,51 @@ public class DrawdownChartHighlightsTest
     }
 
     @Test
+    public void sincePeakUsesTheLastZeroAtOrBeforeTheReportingEnd()
+    {
+        var client = client(200, 200, 200, 100, 400, 390, 380, 500, 500, 490);
+        var data = dashboardData(client);
+        var ongoingEnd = START.plusDays(3);
+        var completedEnd = START.plusDays(5);
+        assertTrue(index(client, Interval.of(START, ongoingEnd)).getDrawdown().isMaxDrawdownOngoing());
+        assertFalse(index(client, Interval.of(START, completedEnd)).getDrawdown().isMaxDrawdownOngoing());
+
+        var widget = new DrawdownChartWidget(WidgetFactory.DRAWDOWN_CHART.constructWidget(), data);
+        var shell = new Shell(Display.getDefault());
+        try
+        {
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, ongoingEnd));
+            var chart = createChart(widget, shell);
+            checkbox(widget, Messages.LabelShowDrawdownSincePeak).run();
+            assertArrayEquals(new double[] { START.plusDays(2).toEpochDay(), ongoingEnd.toEpochDay() },
+                            singleSeries(chart).getXSeries(), 0);
+
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, completedEnd));
+            widget.update();
+            assertArrayEquals(new double[] { START.plusDays(4).toEpochDay(), completedEnd.toEpochDay() },
+                            singleSeries(chart).getXSeries(), 0);
+
+            // The effective series still starts at the reporting boundary when
+            // an earlier peak falls outside the reporting period.
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(completedEnd, START.plusDays(6)));
+            widget.update();
+            assertArrayEquals(new double[] { completedEnd.toEpochDay(), START.plusDays(6).toEpochDay() },
+                            singleSeries(chart).getXSeries(), 0);
+
+            var today = LocalDate.now();
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, today));
+            widget.update();
+            var dates = singleSeries(chart).getXSeries();
+            assertEquals(START.plusDays(8).toEpochDay(), dates[0], 0);
+            assertEquals(today.toEpochDay(), dates[dates.length - 1], 0);
+        }
+        finally
+        {
+            shell.dispose();
+        }
+    }
+
+    @Test
     public void restoredSincePeakChartUsesOriginalValuesKeepsThePeriodAndUpdatesItsAxes() throws IOException
     {
         var display = Display.getDefault();
