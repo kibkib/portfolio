@@ -23,6 +23,14 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.91.0-r3
+
+### Bug fix
+
+- **[Drawdown chart highlights](distribution/patches/drawdown-chart-highlights.md)**.
+  Focus the chart from the last zero drawdown through the end of the selected
+  reporting period, including historical periods.
+
 ## kibkib-v0.91.0-r2
 
 ### New feature
@@ -30,6 +38,23 @@ Add verified author names and original PR links when importing external patches.
 - **Drawdown overview**. Compare maximum and current drawdowns in one
   dashboard widget. See the date of the performance peak, the time since
   that peak, and the net change in value over each drawdown interval.
+
+### Enhancement
+
+- **[Drawdown chart highlights](distribution/patches/drawdown-chart-highlights.md)**.
+  Highlight the longest decline, drawdown and recovery, or show the chart
+  from the last performance peak.
+- **[Reset dashboard widget label](distribution/patches/widget-reset-label.md)**.
+  Include a widget-specific reporting period in its default title when it
+  differs from the dashboard period.
+
+### Bug fix
+
+- **[Drawdown recovery calculation](distribution/patches/drawdown-recovery-fix.md)**.
+  Measure recovery from the actual trough when the reporting period ends on a
+  new low.
+- **[Chart tooltip bounds](distribution/patches/chart-tooltip-bounds-fix.md)**.
+  Hide tooltips outside the plot and keep dates within the visible chart range.
 
 ## kibkib-v0.91.0-r1
 
