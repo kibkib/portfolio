@@ -12,7 +12,6 @@ import java.util.function.Consumer;
 import java.util.stream.LongStream;
 
 import name.abuchen.portfolio.math.AllTimeHigh;
-import name.abuchen.portfolio.math.Risk.Drawdown;
 import name.abuchen.portfolio.math.Risk.Volatility;
 import name.abuchen.portfolio.model.ClientProperties;
 import name.abuchen.portfolio.model.Dashboard;
