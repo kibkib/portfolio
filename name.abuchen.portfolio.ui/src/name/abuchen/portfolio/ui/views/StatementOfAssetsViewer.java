@@ -77,6 +77,7 @@ import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.AssetCategory;
 import name.abuchen.portfolio.snapshot.AssetPosition;
 import name.abuchen.portfolio.snapshot.ClientSnapshot;
+import name.abuchen.portfolio.snapshot.CurrencyNeutralIndex;
 import name.abuchen.portfolio.snapshot.GroupByTaxonomy;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
@@ -153,6 +154,7 @@ public class StatementOfAssetsViewer
 
         private final Interval globalInterval;
         private final Map<Interval, Map<Security, java.util.Optional<LazySecurityPerformanceRecord>>> nativePerformance = new HashMap<>();
+        private final Map<PerformanceIndex, Double> neutralIndexes = new HashMap<>();
         private Set<CacheKey> calculated = new HashSet<>();
 
         private boolean hideTotalsAtTheTop;
@@ -188,7 +190,8 @@ public class StatementOfAssetsViewer
             var neutral = (Double) new ElementValueProvider(record -> {
                 var nativeRecord = nativeRecord(record.getSecurity(), interval);
                 return nativeRecord == null ? null : nativeRecord.getTrueTimeWeightedRateOfReturn();
-            }, null, index -> null).getValue(element, currency, interval);
+            }, null, index -> neutralIndexes.computeIfAbsent(index, CurrencyNeutralIndex::calculate))
+                            .getValue(element, currency, interval);
             if (metric == CurrencyMetric.TTWROR || neutral == null)
                 return neutral;
             var actual = (Double) new ElementValueProvider(LazySecurityPerformanceRecord::getTrueTimeWeightedRateOfReturn,

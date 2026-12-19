@@ -11,6 +11,7 @@ import org.junit.Test;
 import name.abuchen.portfolio.junit.SecurityBuilder;
 import name.abuchen.portfolio.junit.TaxonomyBuilder;
 import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.BuySellEntry;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
@@ -52,6 +53,8 @@ public class StatementOfAssetsCurrencyColumnsTest
         var account = new Account("CZK");
         account.setCurrencyCode("CZK");
         client.addAccount(account);
+        account.addTransaction(new AccountTransaction(start.atStartOfDay(), "CZK", czk(2200).getAmount(), null,
+                        AccountTransaction.Type.DEPOSIT));
         var portfolio = new Portfolio();
         portfolio.setReferenceAccount(account);
         client.addPortfolio(portfolio);
@@ -72,6 +75,9 @@ public class StatementOfAssetsCurrencyColumnsTest
         {
             assertEquals(czk(420), model.currencyValue(row, "CZK", interval, CurrencyMetric.ABSOLUTE));
             assertEquals(czk(-100), model.currencyValue(row, "CZK", interval, CurrencyMetric.ABSOLUTE_EFFECT));
+            assertEquals(0.20, (Double) model.currencyValue(row, "CZK", interval, CurrencyMetric.TTWROR), 1e-12);
+            assertEquals(320d / 2200 - 0.20, (Double) model.currencyValue(row, "CZK", interval,
+                            CurrencyMetric.POINTS_EFFECT), 1e-12);
         }
         for (var row : model.getElements().stream().filter(Element::isSecurity).toList())
         {
