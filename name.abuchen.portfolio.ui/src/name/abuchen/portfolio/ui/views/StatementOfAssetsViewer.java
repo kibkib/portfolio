@@ -82,6 +82,7 @@ import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.snapshot.SecurityPosition;
 import name.abuchen.portfolio.snapshot.filter.ClientFilter;
+import name.abuchen.portfolio.snapshot.filter.NativeCurrencyPerformance;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyPortfolio;
 import name.abuchen.portfolio.snapshot.security.LazySecurityPerformanceRecord;
@@ -151,10 +152,49 @@ public class StatementOfAssetsViewer
         private GroupByTaxonomy groupByTaxonomy;
 
         private final Interval globalInterval;
+        private final Map<Interval, Map<Security, java.util.Optional<LazySecurityPerformanceRecord>>> nativePerformance = new HashMap<>();
         private Set<CacheKey> calculated = new HashSet<>();
 
         private boolean hideTotalsAtTheTop;
         private boolean hideTotalsAtTheBottom;
+
+        private LazySecurityPerformanceRecord nativeRecord(Security security, Interval interval)
+        {
+            return nativePerformance.computeIfAbsent(interval, key -> new HashMap<>())
+                            .computeIfAbsent(security, key -> java.util.Optional.ofNullable(
+                                            NativeCurrencyPerformance.calculate(filteredClient, key, converter, interval)))
+                            .orElse(null);
+        }
+
+        /* package */ Object currencyValue(Element element, String currency, Interval interval, CurrencyMetric metric)
+        {
+            calculatePerformanceAndInjectIntoElements(currency, interval);
+            var sum = (Function<Stream<Object>, Object>) values -> values.map(Money.class::cast)
+                            .collect(MoneyCollectors.sum(currency));
+            if (metric == CurrencyMetric.ABSOLUTE || metric == CurrencyMetric.ABSOLUTE_EFFECT)
+            {
+                var neutral = (Money) new ElementValueProvider(record -> {
+                    var nativeRecord = nativeRecord(record.getSecurity(), interval);
+                    return nativeRecord == null ? null : converter.with(currency)
+                                    .convert(interval.capEnd(LocalDate.now()).getEnd(), nativeRecord.getDelta());
+                }, sum).getValue(element, currency, interval);
+                if (metric == CurrencyMetric.ABSOLUTE || neutral == null)
+                    return neutral;
+                var actual = (Money) new ElementValueProvider(LazySecurityPerformanceRecord::getDelta, sum)
+                                .getValue(element, currency, interval);
+                return actual == null ? null : actual.subtract(neutral);
+            }
+
+            var neutral = (Double) new ElementValueProvider(record -> {
+                var nativeRecord = nativeRecord(record.getSecurity(), interval);
+                return nativeRecord == null ? null : nativeRecord.getTrueTimeWeightedRateOfReturn();
+            }, null, index -> null).getValue(element, currency, interval);
+            if (metric == CurrencyMetric.TTWROR || neutral == null)
+                return neutral;
+            var actual = (Double) new ElementValueProvider(LazySecurityPerformanceRecord::getTrueTimeWeightedRateOfReturn,
+                            null, PerformanceIndex::getFinalAccumulatedPercentage).getValue(element, currency, interval);
+            return actual == null ? null : actual - neutral;
+        }
 
         public Model(IPreferenceStore preferences, Client client, ClientFilter filter, CurrencyConverter converter,
                         LocalDate date, Taxonomy taxonomy)
@@ -687,6 +727,7 @@ public class StatementOfAssetsViewer
         List<ReportingPeriod> options = owner.getPart().getReportingPeriods().stream().collect(toMutableList());
 
         addPerformanceColumns(options);
+        addCurrencyColumns(options);
         addDividendColumns(options);
         addTaxonomyColumns();
         addAttributeColumns();
@@ -970,6 +1011,32 @@ public class StatementOfAssetsViewer
         column.setDescription(Messages.ColumnAbsolutePerformancePercent_Description);
         column.setLabelProvider(labelProvider);
         column.setSorter(ColumnViewerSorter.create(new ElementComparator(labelProvider)));
+        column.setVisible(false);
+        support.addColumn(column);
+    }
+
+    /* package */ enum CurrencyMetric
+    {
+        ABSOLUTE, TTWROR, ABSOLUTE_EFFECT, POINTS_EFFECT
+    }
+
+    private void addCurrencyColumns(List<ReportingPeriod> options)
+    {
+        addCurrencyColumn("neutralAbsolute", Messages.ColumnCurrencyNeutralAbsolute, CurrencyMetric.ABSOLUTE, options); //$NON-NLS-1$
+        addCurrencyColumn("neutralTtwror", Messages.ColumnCurrencyNeutralTTWROR, CurrencyMetric.TTWROR, options); //$NON-NLS-1$
+        addCurrencyColumn("currencyEffectAbsolute", Messages.ColumnCurrencyEffectAbsolute, CurrencyMetric.ABSOLUTE_EFFECT, options); //$NON-NLS-1$
+        addCurrencyColumn("currencyEffectPoints", Messages.ColumnCurrencyEffectPoints, CurrencyMetric.POINTS_EFFECT, options); //$NON-NLS-1$
+    }
+
+    private void addCurrencyColumn(String id, String label, CurrencyMetric metric, List<ReportingPeriod> options)
+    {
+        var column = new Column(id, label, SWT.RIGHT, 100);
+        var provider = new ReportingPeriodLabelProvider((ElementValueProvider) null, true);
+        provider.currencyMetric = metric;
+        column.setOptions(new ReportingPeriodColumnOptions(label + " {0}", options)); //$NON-NLS-1$
+        column.setGroupLabel(Messages.GroupLabelPerformance);
+        column.setLabelProvider(provider);
+        column.setSorter(ColumnViewerSorter.create(new ElementComparator(provider)));
         column.setVisible(false);
         support.addColumn(column);
     }
@@ -1731,6 +1798,7 @@ public class StatementOfAssetsViewer
         private boolean showColorAndArrows;
         private ElementValueProvider valueProvider;
         private Function<Element, String> currencyProvider;
+        private CurrencyMetric currencyMetric;
 
         public ReportingPeriodLabelProvider(Function<LazySecurityPerformanceRecord, ?> valueProvider)
         {
@@ -1784,6 +1852,9 @@ public class StatementOfAssetsViewer
             // the period is calculated relative to the date of the snapshot
             Interval interval = option != null ? option.toInterval(model.getDate()) : model.getGlobalInterval();
 
+            if (currencyMetric != null)
+                return model.currencyValue(element, model.getCurrencyConverter().getTermCurrency(), interval, currencyMetric);
+
             String currencyCode = currencyProvider != null ? currencyProvider.apply(element)
                             : model.getCurrencyConverter().getTermCurrency();
 
@@ -1804,7 +1875,8 @@ public class StatementOfAssetsViewer
             else if (value instanceof Quote quote)
                 return Values.CalculatedQuote.format(quote, client.getBaseCurrency());
             else if (value instanceof Double d)
-                return Values.Percent2.format(d);
+                return currencyMetric == CurrencyMetric.POINTS_EFFECT
+                                ? new java.text.DecimalFormat("0.00").format(d * 100) : Values.Percent2.format(d); //$NON-NLS-1$
 
             return null;
         }
