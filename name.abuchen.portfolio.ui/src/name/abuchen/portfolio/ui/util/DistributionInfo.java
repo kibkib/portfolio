@@ -27,6 +27,7 @@ public final class DistributionInfo
     public static String getWindowTitle()
     {
         String release = getRelease();
-        return release.isBlank() ? getApplicationName() : getApplicationName() + " | " + release; //$NON-NLS-1$
+        return release.isBlank() ? getApplicationName()
+                        : getApplicationName() + " | " + (release.startsWith("kibkib-v") ? release.substring("kibkib-v".length()) : release); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
     }
 }
