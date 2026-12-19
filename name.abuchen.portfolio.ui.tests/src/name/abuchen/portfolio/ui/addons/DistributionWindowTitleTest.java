@@ -30,11 +30,11 @@ public class DistributionWindowTitleTest
             window.getSharedElements().add(part);
             application.getChildren().add(window);
 
-            for (String release : new String[] { "kibkib-v0.90.0-r2", "kibkib-v0.90.0-r3" })
+            for (String release : new String[] { "kibkib-v0.90.0-r2", "kibkib-v0.90.0-r3", "kibkib-v0.90.0-r3-dev9" })
             {
                 System.setProperty(key, release);
                 new StartupAddon().updateDistributionWindowTitle(application);
-                assertEquals("Portfolio Performance Custom | " + release, window.getLabel());
+                assertEquals("Portfolio Performance Custom | " + release.substring("kibkib-v".length()), window.getLabel());
                 assertEquals(DistributionInfo.getWindowTitle(), window.getLabel());
                 assertEquals(release + " (PP 0.90.0)", DistributionInfo.getVersionLabel("0.90.0"));
                 assertEquals(1234, window.getWidth());
