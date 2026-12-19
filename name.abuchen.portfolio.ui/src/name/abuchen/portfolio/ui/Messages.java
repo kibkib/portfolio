@@ -148,7 +148,11 @@ public class Messages extends NLS
     public static String ColumnCountByYear;
     public static String ColumnCreditNote;
     public static String ColumnCurrency;
+    public static String ColumnCurrencyEffectAbsolute;
+    public static String ColumnCurrencyEffectPoints;
     public static String ColumnCurrencyGains;
+    public static String ColumnCurrencyNeutralAbsolute;
+    public static String ColumnCurrencyNeutralTTWROR;
     public static String ColumnCurrencyProvider;
     public static String ColumnCurrentQuote;
     public static String ColumnCurrentShares;
