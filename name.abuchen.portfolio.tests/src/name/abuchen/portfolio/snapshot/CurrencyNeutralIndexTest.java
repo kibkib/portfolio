@@ -11,6 +11,8 @@ import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Portfolio;
+import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.model.Transaction.Unit;
@@ -98,5 +100,39 @@ public class CurrencyNeutralIndexTest
     private static Money money(String currency, double amount)
     {
         return Money.of(currency, Values.Amount.factorize(amount));
+    }
+
+    @Test
+    public void chainsOneGroupIndexForSecuritiesInTwoCurrencies()
+    {
+        var client = new Client();
+        client.setBaseCurrency("CZK");
+        var start = LocalDate.of(2023, 1, 1);
+        var purchase = start.plusDays(1);
+        var end = purchase.plusDays(1);
+        var account = new Account("CZK");
+        account.setCurrencyCode("CZK");
+        client.addAccount(account);
+        var portfolio = new Portfolio();
+        portfolio.setReferenceAccount(account);
+        client.addPortfolio(portfolio);
+        for (String currency : new String[] { "USD", "EUR" })
+        {
+            var rate = new Security(currency + "/CZK", currency);
+            rate.setTargetCurrencyCode("CZK");
+            rate.addPrice(new SecurityPrice(purchase, Values.Quote.factorize(24)));
+            rate.addPrice(new SecurityPrice(end, Values.Quote.factorize(currency.equals("USD") ? 21 : 25)));
+            client.addSecurity(rate);
+            var security = new Security(currency + " stock", currency);
+            security.addPrice(new SecurityPrice(purchase, Values.Quote.factorize(100)));
+            security.addPrice(new SecurityPrice(end, Values.Quote.factorize(120)));
+            client.addSecurity(security);
+            portfolio.addTransaction(new PortfolioTransaction(purchase.atStartOfDay(), currency,
+                            money(currency, 100).getAmount(), security, Values.Share.factorize(1),
+                            PortfolioTransaction.Type.DELIVERY_INBOUND, 0, 0));
+        }
+        var converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client), "CZK");
+        var actual = PerformanceIndex.forClient(client, converter, Interval.of(start, end), new ArrayList<>());
+        assertEquals(0.20, CurrencyNeutralIndex.calculate(actual), 1e-12);
     }
 }

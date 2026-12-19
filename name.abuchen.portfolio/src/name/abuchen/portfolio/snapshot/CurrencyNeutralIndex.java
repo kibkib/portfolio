@@ -89,21 +89,19 @@ public final class CurrencyNeutralIndex
             }
             else if (account.getSecurity() != null)
             {
+                int direction = switch (account.getType())
+                {
+                    case DIVIDENDS, TAX_REFUND, FEES_REFUND -> 1;
+                    case TAXES, FEES -> -1;
+                    default -> 0;
+                };
+                if (direction == 0)
+                    continue;
                 var nativeConverter = historical.with(account.getSecurity().getCurrencyCode());
                 long actual = fixed.convert(date, account.getMonetaryAmount()).getAmount();
                 long normalized = fixed.convert(date, NativeCurrencyPerformance.nativeIncome(account, nativeConverter))
                                 .getAmount();
-                switch (account.getType())
-                {
-                    case DIVIDENDS, TAX_REFUND, FEES_REFUND:
-                        index.outboundTransferals[day] += normalized - actual;
-                        break;
-                    case TAXES, FEES:
-                        index.outboundTransferals[day] += actual - normalized;
-                        break;
-                    default:
-                        break;
-                }
+                index.outboundTransferals[day] += direction * (normalized - actual);
             }
         }
 

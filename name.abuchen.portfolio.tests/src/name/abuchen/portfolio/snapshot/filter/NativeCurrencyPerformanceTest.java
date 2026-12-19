@@ -52,6 +52,10 @@ public class NativeCurrencyPerformanceTest
         assertEquals(money("CZK", 420), converter.convert(end, result.getDelta()));
         assertEquals(0.20, result.getTrueTimeWeightedRateOfReturn(), 1e-12);
         assertEquals(money("CZK", 2200), portfolio.getTransactions().get(0).getMonetaryAmount());
+        var historical = NativeCurrencyPerformance.calculate(client, security, converter, Interval.of(buy, end));
+        assertEquals(money("USD", 20), historical.getDelta());
+        var earlierEnd = NativeCurrencyPerformance.calculate(client, security, converter, Interval.of(start, buy));
+        assertEquals(money("USD", 0), earlierEnd.getDelta());
     }
 
     @Test
