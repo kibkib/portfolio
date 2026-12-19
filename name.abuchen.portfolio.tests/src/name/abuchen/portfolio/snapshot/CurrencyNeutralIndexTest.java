@@ -1,0 +1,102 @@
+package name.abuchen.portfolio.snapshot;
+
+import static org.junit.Assert.assertEquals;
+
+import java.time.LocalDate;
+import java.util.ArrayList;
+
+import org.junit.Test;
+
+import name.abuchen.portfolio.model.Account;
+import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.AccountTransferEntry;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.model.SecurityPrice;
+import name.abuchen.portfolio.model.Transaction.Unit;
+import name.abuchen.portfolio.money.CurrencyConverterImpl;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
+import name.abuchen.portfolio.money.Money;
+import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.util.Interval;
+
+@SuppressWarnings("nls")
+public class CurrencyNeutralIndexTest
+{
+    @Test
+    public void reconcilesInternalCurrencyTransferAndRetainsExplicitFee()
+    {
+        var client = new Client();
+        client.setBaseCurrency("CZK");
+        var start = LocalDate.of(2023, 1, 1);
+        var conversion = start.plusDays(1);
+        var end = conversion.plusDays(1);
+        var rate = new Security("USD/CZK", "USD");
+        rate.setTargetCurrencyCode("CZK");
+        rate.addPrice(new SecurityPrice(start, Values.Quote.factorize(22)));
+        rate.addPrice(new SecurityPrice(conversion, Values.Quote.factorize(22)));
+        rate.addPrice(new SecurityPrice(end, Values.Quote.factorize(21)));
+        client.addSecurity(rate);
+        var czk = new Account("CZK");
+        czk.setCurrencyCode("CZK");
+        client.addAccount(czk);
+        var usd = new Account("USD");
+        usd.setCurrencyCode("USD");
+        client.addAccount(usd);
+        czk.addTransaction(new AccountTransaction(start.atStartOfDay(), "CZK", money("CZK", 2200).getAmount(),
+                        null, AccountTransaction.Type.DEPOSIT));
+        var transfer = new AccountTransferEntry(czk, usd);
+        transfer.setDate(conversion.atStartOfDay());
+        transfer.getSourceTransaction().setMonetaryAmount(money("CZK", 2200));
+        transfer.getTargetTransaction().setMonetaryAmount(money("USD", 100));
+        transfer.insert();
+        var converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client), "CZK");
+        var interval = Interval.of(start, end);
+
+        var actual = PerformanceIndex.forClient(client, converter, interval, new ArrayList<>());
+        assertEquals(2100d / 2200 - 1, actual.getFinalAccumulatedPercentage(), 1e-12);
+        assertEquals(0, CurrencyNeutralIndex.calculate(actual), 1e-12);
+
+        usd.addTransaction(new AccountTransaction(end.atStartOfDay(), "USD", money("USD", 1).getAmount(),
+                        null, AccountTransaction.Type.FEES));
+        actual = PerformanceIndex.forClient(client, converter, interval, new ArrayList<>());
+        assertEquals(-0.01, CurrencyNeutralIndex.calculate(actual), 1e-12);
+        assertEquals(money("USD", 100), transfer.getTargetTransaction().getMonetaryAmount());
+    }
+
+    @Test
+    public void keepsAnExplicitTransferFeeInTheFirstDayReturn()
+    {
+        var client = new Client();
+        client.setBaseCurrency("CZK");
+        var start = LocalDate.of(2023, 1, 1);
+        var end = start.plusDays(1);
+        var rate = new Security("USD/CZK", "USD");
+        rate.setTargetCurrencyCode("CZK");
+        rate.addPrice(new SecurityPrice(start, Values.Quote.factorize(22)));
+        rate.addPrice(new SecurityPrice(end, Values.Quote.factorize(21)));
+        client.addSecurity(rate);
+        var czk = new Account("CZK");
+        czk.setCurrencyCode("CZK");
+        client.addAccount(czk);
+        var usd = new Account("USD");
+        usd.setCurrencyCode("USD");
+        client.addAccount(usd);
+        czk.addTransaction(new AccountTransaction(start.atStartOfDay(), "CZK", money("CZK", 2210).getAmount(),
+                        null, AccountTransaction.Type.DEPOSIT));
+        var transfer = new AccountTransferEntry(czk, usd);
+        transfer.setDate(end.atStartOfDay());
+        transfer.getSourceTransaction().setMonetaryAmount(money("CZK", 2210));
+        transfer.getSourceTransaction().addUnit(new Unit(Unit.Type.FEE, money("CZK", 10)));
+        transfer.getTargetTransaction().setMonetaryAmount(money("USD", 100));
+        transfer.insert();
+        var converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client), "CZK");
+        var actual = PerformanceIndex.forClient(client, converter, Interval.of(start, end), new ArrayList<>());
+        assertEquals(-10d / 2210, CurrencyNeutralIndex.calculate(actual), 1e-12);
+    }
+
+    private static Money money(String currency, double amount)
+    {
+        return Money.of(currency, Values.Amount.factorize(amount));
+    }
+}

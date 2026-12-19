@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.List;
+import java.util.function.Consumer;
 
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.model.Account;
@@ -26,6 +27,11 @@ import name.abuchen.portfolio.util.Interval;
     }
 
     /* package */void calculate(List<Exception> warnings)
+    {
+        calculate(warnings, null);
+    }
+
+    /* package */void calculate(List<Exception> warnings, Consumer<ClientIndex> adjustFlows)
     {
         // the actual interval should not extend into the future
         Interval interval = getReportInterval().capEnd(LocalDate.now());
@@ -50,6 +56,8 @@ import name.abuchen.portfolio.util.Interval;
         fees = new long[size];
 
         collectTransferalsAndTaxes(interval);
+        if (adjustFlows != null)
+            adjustFlows.accept(this);
 
         var snapshot = new ClientSnapshotIterator(getClient(), getCurrencyConverter());
 

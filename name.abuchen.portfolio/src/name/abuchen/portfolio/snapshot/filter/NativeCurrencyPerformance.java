@@ -103,7 +103,7 @@ public final class NativeCurrencyPerformance
         return converter.convert(transaction.getDateTime(), stored.orElseGet(transaction::getGrossValue));
     }
 
-    private static Money nativeIncome(AccountTransaction transaction, CurrencyConverter converter)
+    public static Money nativeIncome(AccountTransaction transaction, CurrencyConverter converter)
     {
         if (transaction.getType() != AccountTransaction.Type.DIVIDENDS)
             return converter.convert(transaction.getDateTime(), transaction.getMonetaryAmount());
