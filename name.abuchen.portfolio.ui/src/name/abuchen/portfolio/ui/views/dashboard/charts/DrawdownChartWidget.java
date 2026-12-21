@@ -10,7 +10,6 @@ import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.events.PaintEvent;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -22,7 +21,6 @@ import org.eclipse.swtchart.Range;
 
 import name.abuchen.portfolio.model.Dashboard.Config;
 import name.abuchen.portfolio.model.Dashboard.Widget;
-import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.SimpleAction;
@@ -140,20 +138,16 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
             @Override
             public void adjustRange()
             {
-                if (sincePeak)
+                if (sincePeak && displayedDates.length == 1)
+                {
                     adjustPeakRange();
+                }
                 else
+                {
                     super.adjustRange();
-            }
-
-            @Override
-            protected void paintTimeGrid(PaintEvent event)
-            {
-                if (sincePeak && displayedDates[displayedDates.length - 1].toEpochDay()
-                                - displayedDates[0].toEpochDay() <= 31)
-                    paintShortDateLabels(event);
-                else
-                    super.paintTimeGrid(event);
+                    if (sincePeak)
+                        adjustPeakRange();
+                }
             }
         };
         chart.getTitle().setVisible(false);
@@ -278,60 +272,36 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         for (int day = dates.length - 1; day >= 0 && !dates[day].isBefore(firstDataPoint); day--)
         {
             if (values[day] == 0)
+            {
+                // Keep the entire last continuous run at the high watermark.
+                while (day > 0 && values[day - 1] == 0 && !dates[day - 1].isBefore(firstDataPoint))
+                    day--;
                 return day;
+            }
         }
         return -1;
     }
 
     private void adjustPeakRange()
     {
-        // SWTChart expands a constant range by half the coordinate (or by
-        // one for zero). That is unsuitable for epoch days and drawdown ratios.
-        double first = displayedDates[0].toEpochDay();
-        double last = displayedDates[displayedDates.length - 1].toEpochDay();
-        double dateMargin = Math.max(1, (last - first) * 0.02);
+        // SWTChart's generic range for one epoch day is far too wide.
+        if (displayedDates.length == 1)
+        {
+            double date = displayedDates[0].toEpochDay();
+            chart.getAxisSet().getXAxis(0).setRange(new Range(date - 1, date + 1));
+        }
 
+        var y = chart.getAxisSet().getYAxis(0);
         double minimum = Arrays.stream(displayedValues).min().orElse(0);
-        // Keep the percentage ticks readable even for a flat or tiny drawdown.
-        double depth = Math.max(0.005, -minimum);
-        double valueMargin = depth * 0.1;
-
-        chart.setRedraw(false);
-        try
+        if (minimum > -0.005)
         {
-            chart.getAxisSet().getXAxis(0).setRange(new Range(first - dateMargin, last + dateMargin));
-            chart.getAxisSet().getYAxis(0).setRange(new Range(-depth - valueMargin, valueMargin));
+            // A flat or tiny drawdown needs a readable percentage scale.
+            y.setRange(new Range(-0.0055, 0.0005));
         }
-        finally
+        else
         {
-            chart.setRedraw(true);
-        }
-    }
-
-    private void paintShortDateLabels(PaintEvent event)
-    {
-        // The normal monthly grid has no label when all visible dates are
-        // inside a month. Use only real displayed dates in the short view.
-        var axis = chart.getAxisSet().getXAxis(0);
-        event.gc.setForeground(chart.getTitle().getForeground());
-        int previousEnd = -5;
-        int last = displayedDates.length - 1;
-        String endLabel = Values.Date.format(displayedDates[last]);
-        int endWidth = event.gc.textExtent(endLabel).x;
-        int endX = Math.max(0, Math.min(axis.getPixelCoordinate(displayedDates[last].toEpochDay()) + 5,
-                        event.width - endWidth));
-
-        for (int i = 0; i <= last; i++)
-        {
-            String label = Values.Date.format(displayedDates[i]);
-            int width = event.gc.textExtent(label).x;
-            int x = Math.max(0, Math.min(axis.getPixelCoordinate(displayedDates[i].toEpochDay()) + 5,
-                            event.width - width));
-            if (x >= previousEnd + 5 && (i == 0 || i == last || x + width + 5 <= endX))
-            {
-                event.gc.drawText(label, x, 5, true);
-                previousEnd = x + width;
-            }
+            var adjusted = y.getRange();
+            y.setRange(new Range(Math.min(adjusted.lower, 0), Math.max(adjusted.upper, 0)));
         }
     }
 

@@ -112,6 +112,45 @@ public class DrawdownChartHighlightsTest
     }
 
     @Test
+    public void recoveryHighlightEndsAtTheFirstZeroBeforeAFlatHigh()
+    {
+        var end = START.plusDays(7);
+        var client = client(100, 98, 97, 101, 101, 101, 101, 101);
+        var index = index(client, Interval.of(START, end));
+        var periods = DrawdownChartPeriods.of(index);
+        var recovery = Interval.of(START.plusDays(2), START.plusDays(3));
+        assertEquals(recovery, index.getDrawdown().getLongestRecoveryTime());
+        assertFalse(index.getDrawdown().isRecoveryOngoing());
+        assertEquals(recovery, periods.range(Kind.RECOVERY).orElseThrow());
+        assertEquals(recovery, DrawdownOverviewWidget.calculate(index).durations().get(2).interval());
+        assertTrue(periods.boundaries().get(recovery.getStart()).contains(Kind.RECOVERY));
+        assertTrue(periods.boundaries().get(recovery.getEnd()).contains(Kind.RECOVERY));
+        assertFalse(periods.tooltip(end).contains(Messages.LabelMaximumRecoveryDuration));
+
+        var data = dashboardData(client);
+        data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, end));
+        var widget = new DrawdownChartWidget(WidgetFactory.DRAWDOWN_CHART.constructWidget(), data);
+        var shell = new Shell(Display.getDefault());
+        try
+        {
+            var chart = createChart(widget, shell);
+            checkbox(widget).run();
+            var series = singleSeries(chart);
+            var x = chart.getAxisSet().getXAxis(0);
+            var y = chart.getAxisSet().getYAxis(0);
+            var pixels = renderPlot(chart);
+            assertColorNear(pixels, x.getPixelCoordinate(START.plusDays(2).toEpochDay() + 0.5),
+                            y.getPixelCoordinate(series.getYSeries()[2] / 2), new RGB(0, 128, 0));
+            assertColorNear(pixels, x.getPixelCoordinate(START.plusDays(5).toEpochDay()),
+                            y.getPixelCoordinate(0), new RGB(255, 0, 0));
+        }
+        finally
+        {
+            shell.dispose();
+        }
+    }
+
+    @Test
     public void newHighClosesCurrentPeriodAndEmptyOrMonotonicHistoryHasNoHighlights()
     {
         var completed = DrawdownChartPeriods.of(index(client(100, 150, 130, 140, 160), PERIOD));
@@ -207,7 +246,7 @@ public class DrawdownChartHighlightsTest
     }
 
     @Test
-    public void sincePeakUsesTheLastZeroAtOrBeforeTheReportingEnd()
+    public void sincePeakUsesTheStartOfTheLastContinuousZeroRun()
     {
         var client = client(200, 200, 200, 100, 400, 390, 380, 500, 500, 490);
         var data = dashboardData(client);
@@ -223,7 +262,8 @@ public class DrawdownChartHighlightsTest
             data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, ongoingEnd));
             var chart = createChart(widget, shell);
             checkbox(widget, Messages.LabelShowDrawdownSincePeak).run();
-            assertArrayEquals(new double[] { START.plusDays(2).toEpochDay(), ongoingEnd.toEpochDay() },
+            assertArrayEquals(new double[] { START.toEpochDay(), START.plusDays(1).toEpochDay(),
+                            START.plusDays(2).toEpochDay(), ongoingEnd.toEpochDay() },
                             singleSeries(chart).getXSeries(), 0);
 
             data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, completedEnd));
@@ -242,7 +282,7 @@ public class DrawdownChartHighlightsTest
             data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, today));
             widget.update();
             var dates = singleSeries(chart).getXSeries();
-            assertEquals(START.plusDays(8).toEpochDay(), dates[0], 0);
+            assertEquals(START.plusDays(7).toEpochDay(), dates[0], 0);
             assertEquals(today.toEpochDay(), dates[dates.length - 1], 0);
         }
         finally
@@ -254,7 +294,7 @@ public class DrawdownChartHighlightsTest
     @Test
     public void sincePeakAxesStayLocalForOnePointAndTinyDrawdown()
     {
-        var client = client(100000, 90000, 110000, 109999, 109998, 109997, 110001, 110001);
+        var client = client(100000, 90000, 110000, 109999, 109998, 109997, 110001, 110001, 109999);
         var data = dashboardData(client);
         var widget = new DrawdownChartWidget(WidgetFactory.DRAWDOWN_CHART.constructWidget(), data);
         var fullWidget = new DrawdownChartWidget(WidgetFactory.DRAWDOWN_CHART.constructWidget(), data);
@@ -270,7 +310,6 @@ public class DrawdownChartHighlightsTest
             assertArrayEquals(new double[] { 0 }, singleSeries(chart).getYSeries(), 0);
             assertLocalAxes(chart, peak, peak);
             assertCroppedSuffix(chart, fullChart);
-            assertDateLabelPainted(chart, peak);
             assertZeroPointPainted(chart, peak);
 
             for (int days : new int[] { 1, 3 })
@@ -284,20 +323,37 @@ public class DrawdownChartHighlightsTest
                 assertTrue(singleSeries(chart).getYSeries()[1] > -0.001);
                 assertLocalAxes(chart, peak, end);
                 assertCroppedSuffix(chart, fullChart);
-                assertDateLabelPainted(chart, peak);
-                assertDateLabelPainted(chart, end);
             }
+
+            var lastPeak = START.plusDays(6);
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, lastPeak));
+            widget.update();
+            fullWidget.update();
+            assertArrayEquals(new double[] { lastPeak.toEpochDay() }, singleSeries(chart).getXSeries(), 0);
+            assertArrayEquals(new double[] { 0 }, singleSeries(chart).getYSeries(), 0);
+            assertLocalAxes(chart, lastPeak, lastPeak);
+            assertCroppedSuffix(chart, fullChart);
+            assertZeroPointPainted(chart, lastPeak);
 
             var end = START.plusDays(7);
             data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, end));
             widget.update();
             fullWidget.update();
-            assertArrayEquals(new double[] { end.toEpochDay() }, singleSeries(chart).getXSeries(), 0);
-            assertArrayEquals(new double[] { 0 }, singleSeries(chart).getYSeries(), 0);
-            assertLocalAxes(chart, end, end);
+            assertArrayEquals(new double[] { lastPeak.toEpochDay(), end.toEpochDay() },
+                            singleSeries(chart).getXSeries(), 0);
+            assertArrayEquals(new double[] { 0, 0 }, singleSeries(chart).getYSeries(), 0);
+            assertLocalAxes(chart, lastPeak, end);
             assertCroppedSuffix(chart, fullChart);
-            assertDateLabelPainted(chart, end);
-            assertZeroPointPainted(chart, end);
+
+            end = START.plusDays(8);
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, end));
+            widget.update();
+            fullWidget.update();
+            assertArrayEquals(new double[] { lastPeak.toEpochDay(), end.minusDays(1).toEpochDay(), end.toEpochDay() },
+                            singleSeries(chart).getXSeries(), 0);
+            assertTrue(singleSeries(chart).getYSeries()[2] < 0);
+            assertLocalAxes(chart, lastPeak, end);
+            assertCroppedSuffix(chart, fullChart);
 
             checkbox(widget, Messages.LabelShowDrawdownSincePeak).run();
             assertArrayEquals(singleSeries(fullChart).getXSeries(), singleSeries(chart).getXSeries(), 0);
@@ -319,6 +375,8 @@ public class DrawdownChartHighlightsTest
         while (lastZero > 0 && values[lastZero] != 0)
             lastZero--;
         assertEquals(0, values[lastZero], 0);
+        while (lastZero > 0 && values[lastZero - 1] == 0)
+            lastZero--;
         assertArrayEquals(Arrays.copyOfRange(full.getXSeries(), lastZero, values.length), cropped.getXSeries(), 0);
         assertArrayEquals(Arrays.copyOfRange(values, lastZero, values.length), cropped.getYSeries(), 0);
     }
@@ -350,31 +408,17 @@ public class DrawdownChartHighlightsTest
         }
     }
 
-    private static void assertDateLabelPainted(TimelineChart chart, LocalDate date)
+    private static void assertColorNear(ImageData pixels, int x, int y, RGB expected)
     {
-        var pixels = renderPlot(chart);
-        var axis = chart.getAxisSet().getXAxis(0);
-        var plot = chart.getPlotArea().getControl();
-        var gc = new GC(plot);
-        try
+        for (int row = Math.max(0, y - 2); row <= Math.min(pixels.height - 1, y + 2); row++)
         {
-            var extent = gc.textExtent(Values.Date.format(date));
-            int x = Math.max(0, Math.min(axis.getPixelCoordinate(date.toEpochDay()) + 5, pixels.width - extent.x));
-            int ink = 0;
-            for (int row = 5; row < Math.min(pixels.height, 5 + extent.y); row++)
+            for (int col = Math.max(0, x - 2); col <= Math.min(pixels.width - 1, x + 2); col++)
             {
-                for (int col = x; col < Math.min(pixels.width, x + extent.x); col++)
-                {
-                    if (colorDistance(pixels.palette.getRGB(pixels.getPixel(col, row)), new RGB(0, 0, 0)) < 45)
-                        ink++;
-                }
+                if (colorDistance(pixels.palette.getRGB(pixels.getPixel(col, row)), expected) < 70)
+                    return;
             }
-            assertTrue("Expected a visible date label for " + date, ink > 8);
         }
-        finally
-        {
-            gc.dispose();
-        }
+        assertTrue("Expected curve color " + expected + " near " + x + ", " + y, false);
     }
 
     private static void assertZeroPointPainted(TimelineChart chart, LocalDate date)
