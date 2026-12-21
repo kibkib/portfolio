@@ -13,7 +13,6 @@ import jakarta.inject.Named;
 import org.eclipse.e4.core.di.annotations.Optional;
 import org.eclipse.e4.ui.di.UIEventTopic;
 import org.eclipse.jface.action.Action;
-import org.eclipse.jface.action.ControlContribution;
 import org.eclipse.jface.action.IAction;
 import org.eclipse.jface.action.IMenuListener;
 import org.eclipse.jface.action.IMenuManager;
@@ -32,7 +31,6 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.FileDialog;
-import org.eclipse.swt.widgets.Text;
 
 import name.abuchen.portfolio.events.ChangeEventConstants;
 import name.abuchen.portfolio.events.SecurityCreatedEvent;
@@ -54,6 +52,7 @@ import name.abuchen.portfolio.ui.util.CommandAction;
 import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.TableViewerCSVExporter;
+import name.abuchen.portfolio.ui.util.searchfilter.SecuritySearchField;
 import name.abuchen.portfolio.ui.views.panes.HistoricalPricesDataQualityPane;
 import name.abuchen.portfolio.ui.views.panes.HistoricalPricesPane;
 import name.abuchen.portfolio.ui.views.panes.InformationPanePage;
@@ -428,38 +427,10 @@ public class SecurityListView extends AbstractFinanceView
 
     private void addSearchButton(ToolBarManager toolBar)
     {
-        toolBar.add(new ControlContribution("searchbox") //$NON-NLS-1$
-        {
-            @Override
-            protected Control createControl(Composite parent)
-            {
-                final Text search = new Text(parent, SWT.SEARCH | SWT.ICON_CANCEL);
-                search.setMessage(Messages.LabelSearch);
-                search.setSize(300, SWT.DEFAULT);
-
-                search.addModifyListener(e -> {
-                    String filterText = Pattern.quote(search.getText().trim());
-                    if (filterText.length() == 0)
-                    {
-                        filterPattern = null;
-                        securities.refresh(false);
-                    }
-                    else
-                    {
-                        filterPattern = Pattern.compile(".*" + filterText + ".*", Pattern.CASE_INSENSITIVE | Pattern.DOTALL); //$NON-NLS-1$ //$NON-NLS-2$
-                        securities.refresh(false);
-                    }
-                });
-
-                return search;
-            }
-
-            @Override
-            protected int computeWidth(Control control)
-            {
-                return control.computeSize(100, SWT.DEFAULT, true).x;
-            }
-        });
+        toolBar.add(new SecuritySearchField(pattern -> {
+            filterPattern = pattern;
+            securities.refresh(false);
+        }));
     }
 
     private void addExportButton(ToolBarManager toolBar)
@@ -508,25 +479,7 @@ public class SecurityListView extends AbstractFinanceView
             @Override
             public boolean select(Viewer viewer, Object parentElement, Object element)
             {
-                if (filterPattern == null)
-                    return true;
-
-                Security security = (Security) element;
-
-                String[] properties = new String[] { security.getName(), //
-                                security.getIsin(), //
-                                security.getTickerSymbol(), //
-                                security.getWkn(), //
-                                security.getNote() //
-                };
-
-                for (String property : properties)
-                {
-                    if (property != null && filterPattern.matcher(property).matches())
-                        return true;
-                }
-
-                return false;
+                return SecuritySearchField.matches(filterPattern, (Security) element);
             }
         });
 
