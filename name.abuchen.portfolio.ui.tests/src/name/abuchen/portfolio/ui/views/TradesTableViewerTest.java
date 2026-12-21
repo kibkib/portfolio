@@ -39,6 +39,27 @@ import name.abuchen.portfolio.ui.views.trades.TradeElement;
 public class TradesTableViewerTest
 {
     @Test
+    public void tradeAmountsUseEachTransactionDate() throws Exception
+    {
+        Client client = new Client();
+        Security security = new SecurityBuilder(CurrencyUnit.EUR)
+                        .addPrice("2015-01-02", Values.Quote.factorize(100))
+                        .addPrice("2015-01-09", Values.Quote.factorize(110)).addTo(client);
+        Account account = new AccountBuilder().deposit_("2015-01-01", Values.Amount.factorize(20000)).addTo(client);
+        new PortfolioBuilder(account)
+                        .buy(security, "2015-01-02", Values.Share.factorize(1), 10000)
+                        .buy(security, "2015-01-05", Values.Share.factorize(1), 10000)
+                        .sell(security, "2015-01-09", Values.Share.factorize(2), 22000).addTo(client);
+
+        var trade = new TradeCollector(client, new TestCurrencyConverter(CurrencyUnit.EUR)).collect(security).get(0);
+        var converter = new TestCurrencyConverter(CurrencyUnit.USD);
+        assertThat(TradesTableViewer.transactionValue(trade, converter, true).getAmount(), is(23958L));
+        assertThat(TradesTableViewer.transactionValue(trade, converter, false).getAmount(), is(25989L));
+        assertThat(trade.getEntryValue().getAmount(), is(20000L));
+        assertThat(trade.getExitValue().getAmount(), is(22000L));
+    }
+
+    @Test
     public void tradeReturnIsNotWeightedWhenGroupedByTaxonomy() throws Exception
     {
         Client client = new Client();

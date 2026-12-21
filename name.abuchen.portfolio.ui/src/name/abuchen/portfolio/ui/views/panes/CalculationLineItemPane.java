@@ -22,6 +22,7 @@ import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.TransactionOwner;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.SecurityPosition;
 import name.abuchen.portfolio.snapshot.security.BaseSecurityPerformanceRecord;
@@ -39,11 +40,15 @@ import name.abuchen.portfolio.ui.util.viewers.DateTimeLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.ui.util.viewers.SharesLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
+import name.abuchen.portfolio.ui.util.viewers.TransactionValueCurrencyColumn;
 
 public class CalculationLineItemPane implements InformationPanePage
 {
     @Inject
     private Client client;
+
+    @Inject
+    private ExchangeRateProviderFactory exchangeRateProviderFactory;
 
     @Inject
     private IPreferenceStore preferences;
@@ -225,6 +230,9 @@ public class CalculationLineItemPane implements InformationPanePage
             }
         });
         support.addColumn(column);
+
+        TransactionValueCurrencyColumn.add(support, client, exchangeRateProviderFactory,
+                        e -> ((CalculationLineItem) e).getTransaction().orElse(null), Transaction::getMonetaryAmount);
 
         // purchase quote
         column = new Column(Messages.ColumnQuote, SWT.RIGHT, 80);
