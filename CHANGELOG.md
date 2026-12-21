@@ -25,6 +25,12 @@ Add verified author names and original PR links when importing external patches.
 
 ## kibkib-v0.91.0-r3
 
+### Enhancement
+
+- **[Currency effects in Statement of Assets](distribution/patches/statement-of-assets-currency-effects.md)**. Compare actual returns with performance excluding currency effects using four optional reporting-period columns.
+- **[Search in Statement of Assets](distribution/patches/statement-of-assets-search.md)**. Filter visible securities and accounts while retaining the existing report values.
+- **[Transaction value in report currency](distribution/patches/transaction-value-currency.md)**. Display historical transaction values in the currency selected in Statement of Assets.
+
 ### Bug fix
 
 - **[Drawdown chart highlights](distribution/patches/drawdown-chart-highlights.md)**.
