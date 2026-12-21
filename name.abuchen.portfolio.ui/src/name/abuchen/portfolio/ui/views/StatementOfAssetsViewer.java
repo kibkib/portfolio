@@ -13,6 +13,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -101,6 +102,7 @@ import name.abuchen.portfolio.ui.util.LabelOnly;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.ValueColorScheme;
 import name.abuchen.portfolio.ui.util.action.MenuContribution;
+import name.abuchen.portfolio.ui.util.searchfilter.SecuritySearchField;
 import name.abuchen.portfolio.ui.util.viewers.Column;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport.MarkDirtyClientListener;
@@ -338,6 +340,7 @@ public class StatementOfAssetsViewer
 
     /** Classification ids of folded categories. */
     private final Set<String> collapsedCategories = new HashSet<>();
+    private final SearchFilter searchFilter = new SearchFilter();
 
     @Inject
     public StatementOfAssetsViewer(AbstractFinanceView owner, Client client)
@@ -711,6 +714,7 @@ public class StatementOfAssetsViewer
         assets.getTable().setLinesVisible(true);
 
         assets.setContentProvider(ArrayContentProvider.getInstance());
+        assets.addFilter(searchFilter);
 
         // hide positions in folded categories
         assets.addFilter(new ViewerFilter()
@@ -764,7 +768,7 @@ public class StatementOfAssetsViewer
 
     private boolean isCollapsed(Element element)
     {
-        return element.isCategory()
+        return !searchFilter.isActive() && element.isCategory()
                         && collapsedCategories.contains(element.getCategory().getClassification().getId());
     }
 
@@ -781,6 +785,10 @@ public class StatementOfAssetsViewer
 
     private void setCollapsed(Element category, boolean collapsed)
     {
+        // Search temporarily reveals matching positions without changing folding preferences.
+        if (searchFilter.isActive())
+            return;
+
         var id = category.getCategory().getClassification().getId();
 
         var hasChanged = collapsed ? collapsedCategories.add(id) : collapsedCategories.remove(id);
@@ -1353,6 +1361,42 @@ public class StatementOfAssetsViewer
         finally
         {
             assets.getTable().setRedraw(true);
+        }
+    }
+
+    public void setSearchPattern(Pattern pattern)
+    {
+        searchFilter.setPattern(pattern);
+        assets.refresh();
+    }
+
+    /* package */ static final class SearchFilter extends ViewerFilter
+    {
+        private Pattern pattern;
+
+        void setPattern(Pattern pattern)
+        {
+            this.pattern = pattern;
+        }
+
+        boolean isActive()
+        {
+            return pattern != null;
+        }
+
+        @Override
+        public boolean select(Viewer viewer, Object parentElement, Object value)
+        {
+            var element = (Element) value;
+            if (!isActive() || element.isGroupByTaxonomy())
+                return true;
+            if (element.isCategory())
+                return element.getChildren().anyMatch(child -> select(viewer, parentElement, child));
+            if (element.isSecurity())
+                return SecuritySearchField.matches(pattern, element.getSecurity());
+            if (element.isAccount())
+                return SecuritySearchField.matches(pattern, element.getAccount().getName(), element.getAccount().getNote());
+            return false;
         }
     }
 

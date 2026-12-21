@@ -31,6 +31,7 @@ import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.TableViewerCSVExporter;
 import name.abuchen.portfolio.ui.util.TimeMachineDropDown;
+import name.abuchen.portfolio.ui.util.searchfilter.SecuritySearchField;
 import name.abuchen.portfolio.ui.views.panes.ChartPane;
 import name.abuchen.portfolio.ui.views.panes.HistoricalPricesDataQualityPane;
 import name.abuchen.portfolio.ui.views.panes.HistoricalPricesPane;
@@ -121,6 +122,7 @@ public class StatementOfAssetsView extends AbstractFinanceView
         this.clientFilter = new ClientFilterDropDown(getClient(), getPreferenceStore(),
                         StatementOfAssetsView.class.getSimpleName(), filter -> notifyModelUpdated());
         toolBar.add(clientFilter);
+        toolBar.add(new SecuritySearchField(pattern -> assetViewer.setSearchPattern(pattern)));
 
         Action export = new SimpleAction(null, action -> new TableViewerCSVExporter(assetViewer.getTableViewer())
                         .export(Messages.LabelStatementOfAssets + ".csv")); //$NON-NLS-1$
