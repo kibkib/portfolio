@@ -212,7 +212,7 @@ public class WidgetResetLabelTest
     {
         var client = new Client();
         var account = new AccountBuilder().addTo(client);
-        account.setName("Vybraný účet");
+        account.setName("Selected account");
         var data = data(client);
         var widget = WidgetFactory.TOTAL_SUM.constructWidget();
         var delegate = new TestDelegate(widget, data);
