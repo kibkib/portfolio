@@ -10,6 +10,7 @@ import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.layout.GridDataFactory;
 import org.eclipse.jface.layout.GridLayoutFactory;
 import org.eclipse.swt.SWT;
+import org.eclipse.swt.events.PaintEvent;
 import org.eclipse.swt.graphics.Color;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
@@ -21,6 +22,7 @@ import org.eclipse.swtchart.Range;
 
 import name.abuchen.portfolio.model.Dashboard.Config;
 import name.abuchen.portfolio.model.Dashboard.Widget;
+import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.SimpleAction;
@@ -142,6 +144,16 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
                     adjustPeakRange();
                 else
                     super.adjustRange();
+            }
+
+            @Override
+            protected void paintTimeGrid(PaintEvent event)
+            {
+                if (sincePeak && displayedDates[displayedDates.length - 1].toEpochDay()
+                                - displayedDates[0].toEpochDay() <= 31)
+                    paintShortDateLabels(event);
+                else
+                    super.paintTimeGrid(event);
             }
         };
         chart.getTitle().setVisible(false);
@@ -293,6 +305,33 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         finally
         {
             chart.setRedraw(true);
+        }
+    }
+
+    private void paintShortDateLabels(PaintEvent event)
+    {
+        // The normal monthly grid has no label when all visible dates are
+        // inside a month. Use only real displayed dates in the short view.
+        var axis = chart.getAxisSet().getXAxis(0);
+        event.gc.setForeground(chart.getTitle().getForeground());
+        int previousEnd = -5;
+        int last = displayedDates.length - 1;
+        String endLabel = Values.Date.format(displayedDates[last]);
+        int endWidth = event.gc.textExtent(endLabel).x;
+        int endX = Math.max(0, Math.min(axis.getPixelCoordinate(displayedDates[last].toEpochDay()) + 5,
+                        event.width - endWidth));
+
+        for (int i = 0; i <= last; i++)
+        {
+            String label = Values.Date.format(displayedDates[i]);
+            int width = event.gc.textExtent(label).x;
+            int x = Math.max(0, Math.min(axis.getPixelCoordinate(displayedDates[i].toEpochDay()) + 5,
+                            event.width - width));
+            if (x >= previousEnd + 5 && (i == 0 || i == last || x + width + 5 <= endX))
+            {
+                event.gc.drawText(label, x, 5, true);
+                previousEnd = x + width;
+            }
         }
     }
 
