@@ -42,7 +42,7 @@ public class RiskTest
     }
 
     @Test
-    public void ongoingEpisodeUsesFirstDeepestBottomAndKeepsTiedPeakOpen()
+    public void tiedPeakKeepsDrawdownDurationOpenButCompletesRecovery()
     {
         double[] values = { 0, .2, -.1, -.1, .1, .2 };
         LocalDate[] dates = getDates(values.length);
@@ -53,7 +53,7 @@ public class RiskTest
         assertThat(risk.getLongestRecoveryTime(), is(Interval.of(dates[2], dates[5])));
         assertThat(risk.isMaxDeclineOngoing(), is(true));
         assertThat(risk.isMaxDrawdownOngoing(), is(true));
-        assertThat(risk.isRecoveryOngoing(), is(true));
+        assertThat(risk.isRecoveryOngoing(), is(false));
     }
 
     @Test

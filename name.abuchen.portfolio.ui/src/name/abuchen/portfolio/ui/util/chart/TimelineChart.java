@@ -249,7 +249,7 @@ public class TimelineChart extends Chart // NOSONAR
         return chartTools;
     }
 
-    protected void paintTimeGrid(PaintEvent e)
+    private void paintTimeGrid(PaintEvent e)
     {
         IAxis xAxis = getAxisSet().getXAxis(0);
         Range range = xAxis.getRange();
