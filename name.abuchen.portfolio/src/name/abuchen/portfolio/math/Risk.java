@@ -62,13 +62,13 @@ public final class Risk
             recoveryTime = Interval.of(lastBottomDate, lastPeakDate);
             Interval currentDrawdownDuration = null;
             Interval currentRecoveryTime = null;
+            double recoveryBottom = 0;
             drawdownDataSerie = new double[values.length];
 
             for (int ii = startAt; ii < values.length; ii++)
             {
                 double value = values[ii] + 1;
                 currentDrawdownDuration = Interval.of(lastPeakDate, dates[ii]);
-                currentRecoveryTime = Interval.of(lastBottomDate, dates[ii]);
 
                 boolean newPeak = value > peak;
                 if (newPeak)
@@ -77,9 +77,6 @@ public final class Risk
                     peak = value;
                     lastPeakDate = dates[ii];
                     drawdownDataSerie[ii] = 0;
-
-                    if (currentRecoveryTime.isLongerThan(recoveryTime))
-                        recoveryTime = currentRecoveryTime;
 
                     lastBottomDate = dates[ii];
                     bottom = value;
@@ -101,6 +98,34 @@ public final class Risk
                     }
                 }
 
+                // A recovery belongs to a negative drawdown episode. The
+                // first return to zero completes it; later zero days are not
+                // recovery time, even when the previous high is only matched.
+                double drawdown = drawdownDataSerie[ii];
+                if (drawdown < 0)
+                {
+                    if (drawdown < recoveryBottom)
+                    {
+                        recoveryBottom = drawdown;
+                        currentRecoveryTime = Interval.of(dates[ii], dates[ii]);
+                    }
+                    else
+                    {
+                        currentRecoveryTime = Interval.of(currentRecoveryTime.getStart(), dates[ii]);
+                    }
+                }
+                else if (drawdown == 0)
+                {
+                    if (currentRecoveryTime != null)
+                    {
+                        var completedRecovery = Interval.of(currentRecoveryTime.getStart(), dates[ii]);
+                        if (completedRecovery.isLongerThan(recoveryTime))
+                            recoveryTime = completedRecovery;
+                    }
+                    currentRecoveryTime = null;
+                    recoveryBottom = 0;
+                }
+
                 if (currentDrawdownDuration != null && currentDrawdownDuration.isLongerThan(maxDDDuration))
                 {
                     maxDDDuration = currentDrawdownDuration;
@@ -112,7 +137,7 @@ public final class Risk
             if (currentRecoveryTime != null && currentRecoveryTime.isLongerThan(recoveryTime))
             {
                 recoveryTime = currentRecoveryTime;
-                recoveryOngoing = bottom < peak;
+                recoveryOngoing = true;
             }
         }
 
