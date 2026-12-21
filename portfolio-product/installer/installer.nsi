@@ -25,6 +25,8 @@ Page instfiles
 UninstPage uninstConfirm
 UninstPage instfiles
 
+!include installer-localization.nsh
+
 Function .onInit
   SetShellVarContext current
   SetRegView 64
@@ -76,11 +78,11 @@ checkbusy:
   FileClose $R1
   Goto safe
 busy:
-  MessageBox MB_ICONSTOP "Close ${APPNAME} and check that its installation folder is writable before updating." /SD IDOK
+  MessageBox MB_ICONSTOP "$(CloseBeforeUpdate)" /SD IDOK
   SetErrorLevel 4
   Abort
 unsafe:
-  MessageBox MB_ICONSTOP "Choose a new empty folder or an existing ${APPNAME} installation. Official PP and other nonempty folders are protected." /SD IDOK
+  MessageBox MB_ICONSTOP "$(ChooseSafeDirectory)" /SD IDOK
   SetErrorLevel 2
   Abort
 safe:
@@ -92,7 +94,7 @@ Section "${APPNAME}"
   ExecWait '"$INSTDIR\uninstall.exe" /S _?=$INSTDIR' $R0
   ${If} $R0 != 0
     SetErrorLevel 3
-    Abort "Could not uninstall the previous Custom installation"
+    Abort "$(PreviousUninstallFailed)"
   ${EndIf}
 install:
   SetOutPath "$INSTDIR"
@@ -102,7 +104,7 @@ install:
   WriteUninstaller "$INSTDIR\uninstall.exe"
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
   CreateShortCut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${EXECUTABLENAME}.exe" "" "$INSTDIR\${EXECUTABLENAME}.exe"
-  CreateShortCut "$SMPROGRAMS\${APPNAME}\Uninstall ${APPNAME}.lnk" "$INSTDIR\uninstall.exe"
+  CreateShortCut "$SMPROGRAMS\${APPNAME}\$(UninstallShortcut).lnk" "$INSTDIR\uninstall.exe"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${APPNAME}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${CUSTOM_RELEASE}"
   WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "kibkib; based on Portfolio Performance by Andreas Buchen"
@@ -137,10 +139,10 @@ checkbusy:
   Goto safe
 busy:
   SetErrorLevel 4
-  Abort "Close ${APPNAME} before uninstalling it"
+  Abort "$(CloseBeforeUninstall)"
 unsafe:
   SetErrorLevel 2
-  Abort "This is not an owned Custom installation"
+  Abort "$(InvalidUninstallDirectory)"
 safe:
 FunctionEnd
 
