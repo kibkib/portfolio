@@ -138,9 +138,10 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
             @Override
             public void adjustRange()
             {
-                super.adjustRange();
                 if (sincePeak)
                     adjustPeakRange();
+                else
+                    super.adjustRange();
             }
         };
         chart.getTitle().setVisible(false);
@@ -272,9 +273,27 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
 
     private void adjustPeakRange()
     {
-        var y = chart.getAxisSet().getYAxis(0);
-        var adjusted = y.getRange();
-        y.setRange(new Range(Math.min(adjusted.lower, 0), Math.max(adjusted.upper, 0)));
+        // SWTChart expands a constant range by half the coordinate (or by
+        // one for zero). That is unsuitable for epoch days and drawdown ratios.
+        double first = displayedDates[0].toEpochDay();
+        double last = displayedDates[displayedDates.length - 1].toEpochDay();
+        double dateMargin = Math.max(1, (last - first) * 0.02);
+
+        double minimum = Arrays.stream(displayedValues).min().orElse(0);
+        // Keep the percentage ticks readable even for a flat or tiny drawdown.
+        double depth = Math.max(0.005, -minimum);
+        double valueMargin = depth * 0.1;
+
+        chart.setRedraw(false);
+        try
+        {
+            chart.getAxisSet().getXAxis(0).setRange(new Range(first - dateMargin, last + dateMargin));
+            chart.getAxisSet().getYAxis(0).setRange(new Range(-depth - valueMargin, valueMargin));
+        }
+        finally
+        {
+            chart.setRedraw(true);
+        }
     }
 
     private void updateHighlights()

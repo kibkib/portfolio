@@ -251,6 +251,62 @@ public class DrawdownChartHighlightsTest
     }
 
     @Test
+    public void sincePeakAxesStayLocalForOnePointAndTinyDrawdown()
+    {
+        var client = client(100000, 90000, 110000, 109999, 110001, 110001);
+        var data = dashboardData(client);
+        var widget = new DrawdownChartWidget(WidgetFactory.DRAWDOWN_CHART.constructWidget(), data);
+        var shell = new Shell(Display.getDefault());
+        try
+        {
+            var peak = START.plusDays(2);
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, peak));
+            var chart = createChart(widget, shell);
+            checkbox(widget, Messages.LabelShowDrawdownSincePeak).run();
+            assertArrayEquals(new double[] { peak.toEpochDay() }, singleSeries(chart).getXSeries(), 0);
+            assertArrayEquals(new double[] { 0 }, singleSeries(chart).getYSeries(), 0);
+            assertLocalAxes(chart, peak, peak);
+
+            var end = peak.plusDays(1);
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, end));
+            widget.update();
+            assertArrayEquals(new double[] { peak.toEpochDay(), end.toEpochDay() },
+                            singleSeries(chart).getXSeries(), 0);
+            assertTrue(singleSeries(chart).getYSeries()[1] < 0);
+            assertTrue(singleSeries(chart).getYSeries()[1] > -0.001);
+            assertLocalAxes(chart, peak, end);
+
+            end = START.plusDays(5);
+            data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, end));
+            widget.update();
+            assertArrayEquals(new double[] { end.toEpochDay() }, singleSeries(chart).getXSeries(), 0);
+            assertArrayEquals(new double[] { 0 }, singleSeries(chart).getYSeries(), 0);
+            assertLocalAxes(chart, end, end);
+
+            checkbox(widget, Messages.LabelShowDrawdownSincePeak).run();
+            assertEquals(6, singleSeries(chart).getXSeries().length);
+            assertTrue(chart.getAxisSet().getYAxis(0).getRange().lower < -0.05);
+        }
+        finally
+        {
+            shell.dispose();
+        }
+    }
+
+    private static void assertLocalAxes(TimelineChart chart, LocalDate first, LocalDate last)
+    {
+        var x = chart.getAxisSet().getXAxis(0).getRange();
+        var y = chart.getAxisSet().getYAxis(0).getRange();
+        assertTrue(x.lower < first.toEpochDay());
+        assertTrue(x.upper > last.toEpochDay());
+        assertTrue(x.lower >= first.toEpochDay() - 2);
+        assertTrue(x.upper <= last.toEpochDay() + 2);
+        assertTrue(y.lower <= -0.005);
+        assertTrue(y.lower > -0.01);
+        assertTrue(y.upper > 0 && y.upper < 0.01);
+    }
+
+    @Test
     public void restoredSincePeakChartUsesOriginalValuesKeepsThePeriodAndUpdatesItsAxes() throws IOException
     {
         var display = Display.getDefault();
