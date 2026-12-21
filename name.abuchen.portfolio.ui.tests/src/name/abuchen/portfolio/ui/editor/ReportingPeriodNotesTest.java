@@ -102,7 +102,7 @@ public class ReportingPeriodNotesTest
             var day = LocalDate.of(2026, 12, 10);
             var interval = dynamic.toInterval(day);
             int hash = dynamic.hashCode();
-            original.replaceAll(List.of(year, dynamic), Map.of(dynamic, "Druh\u00e1 strategie & <ok>"));
+            original.replaceAll(List.of(year, dynamic), Map.of(dynamic, "Second strategy \u2013 review & <ok>"));
 
             var widget = new Dashboard.Widget();
             widget.setType("CHART");
@@ -121,11 +121,11 @@ public class ReportingPeriodNotesTest
             var loaded = ClientFactory.load(file.toFile(), null, new NullProgressMonitor());
             var periods = periods(loaded);
             assertEquals(List.of(year, dynamic), periods.stream().toList());
-            assertEquals("Druh\u00e1 strategie & <ok>", periods.getNote(ReportingPeriod.from(code)));
+            assertEquals("Second strategy \u2013 review & <ok>", periods.getNote(ReportingPeriod.from(code)));
             assertEquals(interval, ReportingPeriod.from(code).toInterval(day));
             assertEquals(hash, ReportingPeriod.from(code).hashCode());
             assertFalse(dynamic.toInterval(day.plusDays(1)).equals(interval));
-            assertEquals("Druh\u00e1 strategie & <ok>", periods.getNote(dynamic));
+            assertEquals("Second strategy \u2013 review & <ok>", periods.getNote(dynamic));
             var loadedWidget = loaded.getDashboards().findFirst().orElseThrow().getColumns().getFirst().getWidgets().getFirst();
             assertEquals(code, loadedWidget.getConfiguration().get(Dashboard.Config.REPORTING_PERIOD.name()));
             assertEquals("My title", loadedWidget.getLabel());
@@ -138,7 +138,7 @@ public class ReportingPeriodNotesTest
             ClientFactory.save(loaded, file.toFile());
             var reordered = periods(ClientFactory.load(file.toFile(), null, new NullProgressMonitor()));
             assertEquals(List.of(dynamic, year), reordered.stream().toList());
-            assertEquals("Druh\u00e1 strategie & <ok>", reordered.getNote(dynamic));
+            assertEquals("Second strategy \u2013 review & <ok>", reordered.getNote(dynamic));
             reordered.replaceAll(List.of(year), Map.of(dynamic, "Unused"));
             assertEquals("", reordered.getNote(dynamic));
         }
