@@ -24,6 +24,7 @@ import org.eclipse.swt.widgets.Control;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.Transaction;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.model.TransactionPair;
@@ -44,6 +45,7 @@ import name.abuchen.portfolio.ui.util.viewers.DateTimeLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.ui.util.viewers.SharesLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
+import name.abuchen.portfolio.ui.util.viewers.TransactionValueCurrencyColumn;
 import name.abuchen.portfolio.util.TextUtil;
 
 public class TransactionsTab implements PaymentsTab
@@ -303,6 +305,9 @@ public class TransactionsTab implements PaymentsTab
         });
         ColumnViewerSorter.create(e -> ((TransactionPair<?>) e).getTransaction().getMonetaryAmount()).attachTo(column);
         support.addColumn(column);
+
+        TransactionValueCurrencyColumn.add(support, view, e -> ((TransactionPair<?>) e).getTransaction(),
+                        Transaction::getMonetaryAmount);
 
         column = new Column(Messages.ColumnOffsetAccount, SWT.None, 120);
         column.setLabelProvider(new ColumnLabelProvider()

@@ -56,6 +56,11 @@ public class TradeTotals
         }).collect(MoneyCollectors.sum(converter.getTermCurrency()));
     }
 
+    public List<Trade> getTrades()
+    {
+        return List.copyOf(trades);
+    }
+
     public String getCurrencyCode()
     {
         return converter.getTermCurrency();

@@ -76,6 +76,7 @@ import name.abuchen.portfolio.ui.util.viewers.MoneyColorLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.ui.util.viewers.SharesLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
+import name.abuchen.portfolio.ui.util.viewers.TransactionValueCurrencyColumn;
 import name.abuchen.portfolio.ui.util.viewers.StringEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.TransactionOwnerListEditingSupport;
 import name.abuchen.portfolio.ui.util.viewers.TransactionTypeEditingSupport;
@@ -227,6 +228,9 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
             return Long.compare(transactionAmount1, transactionAmount2);
         }));
         transactionsColumns.addColumn(column);
+
+        TransactionValueCurrencyColumn.add(transactionsColumns, view, e -> (AccountTransaction) e,
+                        TransactionValueCurrencyColumn::signedAccountAmount);
 
         column = new Column("fees", Messages.ColumnFees, SWT.RIGHT, 80); //$NON-NLS-1$
         Function<AccountTransaction, Money> getFees = tx -> {

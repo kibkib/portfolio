@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.ui.util.viewers;
 
+import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -608,6 +609,29 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
         if (contextMenu != null)
             contextMenu.dispose();
+    }
+
+    void refreshOnBaseCurrencyChange(Client client, Column column)
+    {
+        var control = policy.getViewer().getControl();
+        var display = control.getDisplay();
+        PropertyChangeListener listener = event -> display.asyncExec(() -> {
+            if (control.isDisposed())
+                return;
+            for (Item item : policy.getColumns())
+            {
+                if (item.getData(Column.class.getName()) != column)
+                    continue;
+                if (item.getData(ORIGINAL_LABEL_KEY) != null)
+                    item.setData(ORIGINAL_LABEL_KEY, column.getLabel());
+                else
+                    item.setText(column.getLabel());
+                policy.getViewer().refresh();
+                break;
+            }
+        });
+        client.addPropertyChangeListener("baseCurrency", listener); //$NON-NLS-1$
+        control.addDisposeListener(event -> client.removePropertyChangeListener("baseCurrency", listener)); //$NON-NLS-1$
     }
 
     public Stream<Column> getColumns()

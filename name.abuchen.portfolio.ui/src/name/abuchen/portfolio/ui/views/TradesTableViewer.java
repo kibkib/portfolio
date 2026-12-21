@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.ui.views;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -28,6 +29,8 @@ import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Named;
 import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.money.CurrencyConverter;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.money.Values;
@@ -51,6 +54,7 @@ import name.abuchen.portfolio.ui.util.viewers.NumberColorLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.ui.util.viewers.SharesLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
+import name.abuchen.portfolio.ui.util.viewers.TransactionValueCurrencyColumn;
 import name.abuchen.portfolio.ui.util.viewers.ToolTipCustomProviderSupport;
 import name.abuchen.portfolio.ui.views.columns.IsinColumn;
 import name.abuchen.portfolio.ui.views.columns.NameColumn;
@@ -153,6 +157,36 @@ public class TradesTableViewer
             TradeTotals totals = asTotals(element);
             return totals != null ? totalsGetter.apply(totals) : null;
         };
+    }
+
+    static Money transactionValue(Trade trade, CurrencyConverter converter, boolean entry)
+    {
+        // An open trade's exit value is a market valuation, dated today.
+        if (!entry && !trade.isClosed())
+            return converter.convert(LocalDate.now(), trade.getExitValue());
+
+        return Money.of(converter.getTermCurrency(), trade.getTransactions().stream()
+                        .map(TransactionPair::getTransaction)
+                        .filter(t -> entry ? t.getType().isPurchase() == trade.isLong()
+                                        : t.getType().isLiquidation() == trade.isLong())
+                        .mapToLong(t -> t.getMonetaryAmount(converter).getAmount()).sum());
+    }
+
+    private static Money transactionValue(Object element, CurrencyConverter converter, boolean entry)
+    {
+        Trade trade = asTrade(element);
+        if (trade != null)
+            return applyWeight(transactionValue(trade, converter, entry), getTradeWeight(element));
+
+        TradeCategory category = asCategory(element);
+        if (category != null)
+            return Money.of(converter.getTermCurrency(), category.getTradeAssignments().stream()
+                            .mapToLong(a -> applyWeight(transactionValue(a.getTrade(), converter, entry), a.getWeight())
+                                            .getAmount()).sum());
+
+        TradeTotals totals = asTotals(element);
+        return totals != null ? Money.of(converter.getTermCurrency(), totals.getTrades().stream()
+                        .mapToLong(t -> transactionValue(t, converter, entry).getAmount()).sum()) : null;
     }
 
     private String formatMoney(Money money)
@@ -472,6 +506,10 @@ public class TradesTableViewer
         column.setSorter(ColumnViewerSorter.create(toComparable(entryValue)));
         support.addColumn(column);
 
+        TransactionValueCurrencyColumn.add(support, view.getClient(),
+                        view.getFromContext(ExchangeRateProviderFactory.class), "trade-entry-value-currency", //$NON-NLS-1$
+                        Messages.ColumnEntryValue, (converter, e) -> transactionValue(e, converter, true));
+
         column = new Column("entryvalue-mvavg", //$NON-NLS-1$
                         Messages.ColumnEntryValue + " (" + CostMethod.MOVING_AVERAGE.getAbbreviation() + ")", //$NON-NLS-1$ //$NON-NLS-2$
                         SWT.RIGHT, 80);
@@ -563,6 +601,10 @@ public class TradesTableViewer
         }));
         column.setSorter(ColumnViewerSorter.create(toComparable(exitValue)));
         support.addColumn(column);
+
+        TransactionValueCurrencyColumn.add(support, view.getClient(),
+                        view.getFromContext(ExchangeRateProviderFactory.class), "trade-exit-value-currency", //$NON-NLS-1$
+                        Messages.ColumnExitValue, (converter, e) -> transactionValue(e, converter, false));
 
         Function<Trade, Money> averageSellPrice = t -> {
             if (t.getShares() == 0)
