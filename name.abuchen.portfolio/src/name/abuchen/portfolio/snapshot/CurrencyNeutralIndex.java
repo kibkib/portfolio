@@ -68,6 +68,11 @@ public final class CurrencyNeutralIndex
 
     public static double calculate(PerformanceIndex standard)
     {
+        return calculateIndex(standard).getFinalAccumulatedPercentage();
+    }
+
+    public static PerformanceIndex calculateIndex(PerformanceIndex standard)
+    {
         var historical = standard.getCurrencyConverter();
         var interval = standard.getReportInterval().capEnd(LocalDate.now());
         var fixed = new ClosingConverter(historical, interval.getEnd());
@@ -78,7 +83,7 @@ public final class CurrencyNeutralIndex
                             var flows = inbound ? current.inboundTransferals : current.outboundTransferals;
                             flows[day] += amount;
                         }));
-        return index.getFinalAccumulatedPercentage();
+        return index;
     }
 
     public static double calculateIrr(PerformanceIndex standard)

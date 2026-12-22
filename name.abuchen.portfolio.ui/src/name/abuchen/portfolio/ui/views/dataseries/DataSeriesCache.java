@@ -37,6 +37,7 @@ public class DataSeriesCache
     private final Map<CacheKey, PerformanceIndex> cache = Collections.synchronizedMap(new HashMap<>());
 
     private CurrencyConverter converter;
+    private final Map<CacheKey, CurrencyPerformanceSeries> currencyCache = Collections.synchronizedMap(new HashMap<>());
 
     @Inject
     public DataSeriesCache(Client client, ExchangeRateProviderFactory factory)
@@ -51,6 +52,15 @@ public class DataSeriesCache
         this.converter = this.converter.with(client.getBaseCurrency());
 
         this.cache.clear();
+        this.currencyCache.clear();
+    }
+
+    public CurrencyPerformanceSeries lookupCurrency(DataSeries series, Interval interval)
+    {
+        var base = series.getInstance() instanceof DerivedDataSeries derived ? derived.getBaseDataSeries() : series;
+        var key = new CacheKey(base.getUUID(), interval);
+        return currencyCache.computeIfAbsent(key,
+                        ignored -> new CurrencyPerformanceSeries(lookup(base, interval)));
     }
 
     public PerformanceIndex lookup(DataSeries series, Interval reportingPeriod)
