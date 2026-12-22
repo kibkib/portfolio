@@ -54,6 +54,8 @@ public class DataSeriesSet
             // created the derived data series based
             buildStatementOfAssetsDerivedDataSeries(wheel);
         }
+        if (useCase != DataSeries.UseCase.RETURN_VOLATILITY)
+            buildCurrencyDerivedDataSeries(wheel);
     }
 
     public DataSeries.UseCase getUseCase()
@@ -113,7 +115,7 @@ public class DataSeriesSet
                     continue;
                 // skip delta percentage - that is applicable only for
                 // performance data series
-                if (type == ClientDataSeries.DELTA_PERCENTAGE)
+                if (type == ClientDataSeries.DELTA_PERCENTAGE || type.isCurrencyPerformance())
                     continue; // NOSONAR
 
                 // skip interest and interest charge for portfolios and
@@ -135,6 +137,26 @@ public class DataSeriesSet
                     dataSeries.setShowArea(true);
 
                 availableDerivedSeries.add(dataSeries);
+            }
+        }
+    }
+
+    private void buildCurrencyDerivedDataSeries(ColorWheel wheel)
+    {
+        for (var base : availableSeries)
+        {
+            if (!CurrencyPerformanceSeries.supports(base) || (base.getInstance() instanceof ClientDataSeries aspect
+                            && aspect != ClientDataSeries.TOTALS))
+                continue;
+            for (var aspect : ClientDataSeries.values())
+            {
+                if (!aspect.isCurrencyPerformance())
+                    continue;
+                if (aspect.getCurrencyMetric().isPercentage() != (useCase == DataSeries.UseCase.PERFORMANCE))
+                    continue;
+                var label = aspect.getLabel() + ": " + base.getLabel(); //$NON-NLS-1$
+                availableDerivedSeries.add(new DataSeries(DataSeries.Type.DERIVED_DATA_SERIES, base.getGroup(),
+                                new DerivedDataSeries(base, aspect), label, wheel.next()));
             }
         }
     }

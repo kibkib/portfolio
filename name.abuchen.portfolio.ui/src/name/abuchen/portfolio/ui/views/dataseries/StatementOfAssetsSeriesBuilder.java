@@ -22,6 +22,17 @@ public class StatementOfAssetsSeriesBuilder extends AbstractChartSeriesBuilder
         if (!series.isVisible())
             return;
 
+        if (series.getInstance() instanceof DerivedDataSeries derived && derived.getAspect().isCurrencyPerformance())
+        {
+            var aspect = derived.getAspect();
+            var values = getCache().lookupCurrency(series, reportingPeriod)
+                            .series(aspect.getCurrencyMetric());
+            if (series.isLineChart())
+                configure(series, getChart().addDateSeries(series.getUUID(), values.dates(), values.values(), series.getLabel()));
+            else
+                configure(series, getChart().addDateBarSeries(series.getUUID(), values.dates(), values.values(), series.getLabel()));
+            return;
+        }
         PerformanceIndex index = getCache().lookup(series, reportingPeriod);
 
         if (series.getType() == DataSeries.Type.CLIENT || series.getType() == DataSeries.Type.DERIVED_DATA_SERIES)
