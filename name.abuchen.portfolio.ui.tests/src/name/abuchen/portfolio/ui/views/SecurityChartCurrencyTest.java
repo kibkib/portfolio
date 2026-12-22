@@ -13,11 +13,20 @@ import java.text.DecimalFormat;
 import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.ToDoubleFunction;
 
 import org.eclipse.core.runtime.NullProgressMonitor;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swtchart.ISeries;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -44,11 +53,13 @@ import name.abuchen.portfolio.money.impl.InverseExchangeRateTimeSeries;
 import name.abuchen.portfolio.snapshot.filter.ClientSecurityFilter;
 import name.abuchen.portfolio.snapshot.filter.PortfolioClientFilter;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.util.chart.TimelineSeriesModel;
 import name.abuchen.portfolio.ui.util.chart.TimelineSeriesModel.TooltipDetail;
 import name.abuchen.portfolio.ui.views.SecuritiesChart.ChartInterval;
 import name.abuchen.portfolio.ui.views.SecuritiesChart.ConvertedQuoteSeries;
 import name.abuchen.portfolio.ui.views.securitychart.ChartCurrencyConverter;
 import name.abuchen.portfolio.ui.views.securitychart.ChartCurrencyConverter.MissingRate;
+import name.abuchen.portfolio.ui.views.securitychart.PriceTimelineChart;
 
 @SuppressWarnings("nls")
 public class SecurityChartCurrencyTest
@@ -76,6 +87,129 @@ public class SecurityChartCurrencyTest
         assertNull(SecuritiesChart.getPreferredCurrency(new Client()));
         assertTrue(SecuritiesChart.savePreferredCurrency(reopened, null));
         assertNull(SecuritiesChart.getPreferredCurrency(reopened));
+    }
+
+    @Test
+    public void storesAdditionalCurrenciesAndResolvesNativeCurrencyWithoutDuplicates() throws IOException
+    {
+        var client = new Client();
+        SecuritiesChart.savePreferredCurrency(client, "EUR");
+        for (String token : List.of(SecuritiesChart.SECURITY_CURRENCY, "USD", "EUR", "CZK"))
+            SecuritiesChart.toggleAdditionalCurrency(client, token);
+        var file = temp.newFile("additional-chart-currencies.xml");
+        ClientFactory.save(client, file);
+        var reopened = ClientFactory.load(file, null, new NullProgressMonitor());
+        var selected = SecuritiesChart.getAdditionalCurrencies(reopened);
+        assertEquals(new LinkedHashSet<>(List.of(SecuritiesChart.SECURITY_CURRENCY, "USD", "EUR", "CZK")), selected);
+        assertEquals(Set.of("USD", "CZK"), SecuritiesChart.resolveAdditionalCurrencies(selected, "USD", "EUR"));
+        assertEquals(Set.of("EUR", "CZK"), SecuritiesChart.resolveAdditionalCurrencies(selected, "USD", null));
+        assertTrue(SecuritiesChart.resolveAdditionalCurrencies(selected, null, "EUR").isEmpty());
+        SecuritiesChart.toggleAdditionalCurrency(reopened, "CZK");
+        assertFalse(SecuritiesChart.getAdditionalCurrencies(reopened).contains("CZK"));
+        assertEquals("EUR", SecuritiesChart.getPreferredCurrency(reopened));
+    }
+
+    @Test
+    public void rendersAdditionalCurrenciesOnTheMainAxisWithActualQuoteTooltips()
+    {
+        var shell = new Shell(Display.getDefault());
+        try
+        {
+            var client = new Client();
+            client.setBaseCurrency("EUR");
+            client.setProperty("security-chart-details", "SCALING_LINEAR,INVESTMENT,EVENTS,SMA_5DAYS,SHOW_MAIN_HORIZONTAL_LINES");
+            var security = new Security("Stock", "USD");
+            var other = new Security("Other", "USD");
+            client.addSecurity(security);
+            client.addSecurity(other);
+            var eur = exchangeRate(client, "USD", "EUR");
+            var czk = exchangeRate(client, "USD", "CZK");
+            var today = LocalDate.now();
+            int[] daysAgo = { 60, 50, 40, 25, 15, 7, 1 };
+            for (int i = 0; i < daysAgo.length; i++)
+            {
+                var date = today.minusDays(daysAgo[i]);
+                security.addPrice(new SecurityPrice(date, Values.Quote.factorize(100 + i * 10)));
+                other.addPrice(new SecurityPrice(date, Values.Quote.factorize(200 + i * 5)));
+                eur.addPrice(new SecurityPrice(date, Values.Quote.factorize(0.90 + i * 0.01)));
+                czk.addPrice(new SecurityPrice(date, Values.Quote.factorize(20 + i)));
+            }
+            var account = new Account("Account");
+            account.setCurrencyCode("EUR");
+            client.addAccount(account);
+            var portfolio = new Portfolio("Portfolio");
+            portfolio.setReferenceAccount(account);
+            client.addPortfolio(portfolio);
+            portfolio.addTransaction(transaction(security, today.minusDays(25), 1000, PortfolioTransaction.Type.DELIVERY_INBOUND));
+            portfolio.addTransaction(transaction(security, today.minusDays(7), 1200, PortfolioTransaction.Type.DELIVERY_OUTBOUND));
+            SecuritiesChart.savePreferredCurrency(client, "EUR");
+            var chartView = new SecuritiesChart(shell, client, new ExchangeRateProviderFactory(client));
+            chartView.setIntervalOption(SecuritiesChart.IntervalOption.ALL);
+            chartView.updateChart(client, client, new Security[] { security });
+            var chart = (PriceTimelineChart) ((Composite) chartView.getControl()).getChildren()[0];
+            var original = snapshotSeries(chart);
+            int axes = chart.getAxisSet().getYAxes().length;
+            assertTrue(original.size() > 1);
+            for (String token : List.of(SecuritiesChart.SECURITY_CURRENCY, "USD", "EUR", "CZK", "SAR"))
+                SecuritiesChart.toggleAdditionalCurrency(client, token);
+            chartView.updateChart(client, client, new Security[] { security });
+            assertEquals(axes, chart.getAxisSet().getYAxes().length);
+            assertEquals(original.size() + 2, chart.getSeriesSet().getSeries().length);
+            for (var entry : original.entrySet())
+                assertArrayEquals(entry.getValue(), chart.getSeriesSet().getSeries(entry.getKey()).getYSeries(), EPSILON);
+            var main = chart.getSeriesSet().getSeries(Messages.ColumnQuote);
+            var usd = chart.getSeriesSet().getSeries(SecuritiesChart.ADDITIONAL_SERIES_PREFIX + "USD");
+            var crowns = chart.getSeriesSet().getSeries(SecuritiesChart.ADDITIONAL_SERIES_PREFIX + "CZK");
+            assertNull(chart.getSeriesSet().getSeries(SecuritiesChart.ADDITIONAL_SERIES_PREFIX + "EUR"));
+            assertNull(chart.getSeriesSet().getSeries(SecuritiesChart.ADDITIONAL_SERIES_PREFIX + "SAR"));
+            assertTrue(chart.getPlotArea().getControl().getToolTipText().contains("SAR"));
+            assertTrue(main.isVisibleInLegend());
+            assertTrue(usd.isVisibleInLegend());
+            assertEquals(0, usd.getYAxisId());
+            assertEquals(0, crowns.getYAxisId());
+            assertEquals(main.getYSeries()[0], usd.getYSeries()[0], EPSILON);
+            assertEquals(main.getYSeries()[0], crowns.getYSeries()[0], EPSILON);
+            assertEquals(144, usd.getYSeries()[6], EPSILON);
+            assertEquals(187.2, crowns.getYSeries()[6], EPSILON);
+            var model = (TimelineSeriesModel) crowns.getDataModel();
+            assertEquals(4160, model.getTooltipValue(6, crowns.getYSeries()[6]), EPSILON);
+            assertEquals(List.of(new TooltipDetail(Messages.SecuritiesChart_ChangeSinceStart,
+                            Values.Percent2.format(4160d / 2000 - 1))), model.getTooltipDetails(6));
+            var mainModel = (TimelineSeriesModel) main.getDataModel();
+            assertTrue(mainModel.getTooltipDetails(6).stream().anyMatch(d -> d.label().equals(Messages.SecuritiesChart_QuoteInOriginalCurrency)));
+
+            chartView.setIntervalOption(SecuritiesChart.IntervalOption.M1);
+            chartView.updateChart(client, client, new Security[] { security });
+            main = chart.getSeriesSet().getSeries(Messages.ColumnQuote);
+            usd = chart.getSeriesSet().getSeries(SecuritiesChart.ADDITIONAL_SERIES_PREFIX + "USD");
+            assertEquals(main.getYSeries()[0], usd.getYSeries()[0], EPSILON);
+            assertEquals(main.getYSeries()[0] * (160d / 130), usd.getYSeries()[usd.getYSeries().length - 1], EPSILON);
+            SecuritiesChart.savePreferredCurrency(client, "USD");
+            chartView.updateChart(client, client, new Security[] { security });
+            assertNull(chart.getSeriesSet().getSeries(SecuritiesChart.ADDITIONAL_SERIES_PREFIX + "USD"));
+            var euros = chart.getSeriesSet().getSeries(SecuritiesChart.ADDITIONAL_SERIES_PREFIX + "EUR");
+            assertEquals(chart.getSeriesSet().getSeries(Messages.ColumnQuote).getYSeries()[0], euros.getYSeries()[0], EPSILON);
+
+            chartView.updateChart(client, client, new Security[] { security, other });
+            assertFalse(Arrays.stream(chart.getSeriesSet().getSeries()).anyMatch(series -> series.getId().startsWith(SecuritiesChart.ADDITIONAL_SERIES_PREFIX)));
+            var comparison = snapshotSeries(chart);
+            for (String token : List.copyOf(SecuritiesChart.getAdditionalCurrencies(client)))
+                SecuritiesChart.toggleAdditionalCurrency(client, token);
+            chartView.updateChart(client, client, new Security[] { security, other });
+            assertEquals(comparison.keySet(), snapshotSeries(chart).keySet());
+            for (var entry : comparison.entrySet())
+                assertArrayEquals(entry.getValue(), chart.getSeriesSet().getSeries(entry.getKey()).getYSeries(), EPSILON);
+        }
+        finally
+        {
+            shell.dispose();
+        }
+    }
+
+    private static Map<String, double[]> snapshotSeries(PriceTimelineChart chart)
+    {
+        return Arrays.stream(chart.getSeriesSet().getSeries()).collect(Collectors.toMap(ISeries::getId,
+                        series -> series.getYSeries().clone()));
     }
 
     @Test
