@@ -16,7 +16,6 @@ import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Label;
 import org.eclipse.swtchart.ILineSeries;
-import org.eclipse.swtchart.ILineSeries.PlotSymbolType;
 import org.eclipse.swtchart.Range;
 
 import name.abuchen.portfolio.model.Dashboard.Config;
@@ -254,11 +253,6 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         displayedValues = sincePeak ? Arrays.copyOfRange(values, start, values.length) : values;
         lineSeries = chart.addDateSeries(lineID, displayedDates, displayedValues, colorDrawdown, label);
         boolean singlePoint = sincePeak && displayedDates.length == 1;
-        if (singlePoint)
-        {
-            lineSeries.setSymbolType(PlotSymbolType.CIRCLE);
-            lineSeries.setSymbolColor(colorDrawdown);
-        }
         chart.getToolTip().showToolTipOnlyForDatesInDataSeries(singlePoint ? lineID : null);
         updateHighlights();
     }
@@ -308,6 +302,7 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
     private void updateHighlights()
     {
         var periods = get(HighlightConfig.class).isEnabled() ? DrawdownChartPeriods.of(index) : null;
-        painter.update(lineSeries, displayedDates, displayedValues, periods);
+        painter.update(lineSeries, displayedDates, displayedValues, periods,
+                        sincePeak && displayedDates.length == 1 && displayedValues[0] == 0);
     }
 }

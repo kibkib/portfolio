@@ -41,6 +41,7 @@ final class DrawdownChartPainter
     private Span decline;
     private Span drawdown;
     private Span recovery;
+    private boolean singleZero;
     private Map<LocalDate, List<Kind>> boundaries = Map.of();
 
     DrawdownChartPainter(TimelineChart chart)
@@ -64,12 +65,14 @@ final class DrawdownChartPainter
         chart.addPlotPaintListener(event -> paintHighlights(event.gc));
     }
 
-    void update(ILineSeries<?> series, LocalDate[] dates, double[] values, DrawdownChartPeriods periods)
+    void update(ILineSeries<?> series, LocalDate[] dates, double[] values, DrawdownChartPeriods periods,
+                    boolean singleZero)
     {
         this.series = series;
         this.dates = dates;
         this.values = values;
         this.periods = periods;
+        this.singleZero = singleZero;
         decline = span(Kind.DECLINE);
         drawdown = span(Kind.DRAWDOWN);
         recovery = span(Kind.RECOVERY);
@@ -157,7 +160,7 @@ final class DrawdownChartPainter
 
     private void paintHighlights(GC gc)
     {
-        if (boundaries.isEmpty())
+        if (boundaries.isEmpty() && !singleZero)
             return;
 
         var foreground = gc.getForeground();
@@ -168,6 +171,15 @@ final class DrawdownChartPainter
         try
         {
             gc.setAlpha(255);
+            if (singleZero)
+            {
+                // Display the single zero as a line without adding hypothetical dates to the data series.
+                gc.setForeground(series.getLineColor());
+                gc.setLineWidth(series.getLineWidth());
+                gc.setLineStyle(SWT.LINE_SOLID);
+                int y = chart.getAxisSet().getYAxis(0).getPixelCoordinate(0);
+                gc.drawLine(0, y, chart.getPlotArea().getControl().getSize().x - 1, y);
+            }
             paintStroke(gc, decline, Kind.DECLINE);
             paintStroke(gc, recovery, Kind.RECOVERY);
 
