@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.snapshot;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 
 import java.time.LocalDate;
@@ -58,11 +59,13 @@ public class CurrencyNeutralIndexTest
         var actual = PerformanceIndex.forClient(client, converter, interval, new ArrayList<>());
         assertEquals(2100d / 2200 - 1, actual.getFinalAccumulatedPercentage(), 1e-12);
         assertEquals(0, CurrencyNeutralIndex.calculate(actual), 1e-12);
+        assertEquals(0L, CurrencyNeutralIndex.calculateIndex(actual).calculateDelta()[2]);
 
         usd.addTransaction(new AccountTransaction(end.atStartOfDay(), "USD", money("USD", 1).getAmount(),
                         null, AccountTransaction.Type.FEES));
         actual = PerformanceIndex.forClient(client, converter, interval, new ArrayList<>());
         assertEquals(-0.01, CurrencyNeutralIndex.calculate(actual), 1e-12);
+        assertEquals(money("CZK", -21).getAmount(), CurrencyNeutralIndex.calculateIndex(actual).calculateDelta()[2]);
         assertEquals(money("USD", 100), transfer.getTargetTransaction().getMonetaryAmount());
     }
 
@@ -95,6 +98,52 @@ public class CurrencyNeutralIndexTest
         var converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client), "CZK");
         var actual = PerformanceIndex.forClient(client, converter, Interval.of(start, end), new ArrayList<>());
         assertEquals(-10d / 2210, CurrencyNeutralIndex.calculate(actual), 1e-12);
+    }
+
+    @Test
+    public void preservesSelectedPortfolioHistoryAndStandardSecurityTaxTreatment()
+    {
+        var client = new Client();
+        client.setBaseCurrency("EUR");
+        var start = LocalDate.of(2023, 1, 1);
+        var end = start.plusDays(3);
+        var account = new Account("Reference account");
+        account.setCurrencyCode("EUR");
+        client.addAccount(account);
+        var portfolio = new Portfolio();
+        portfolio.setReferenceAccount(account);
+        client.addPortfolio(portfolio);
+        var security = new Security("Sold security", "EUR");
+        security.addPrice(new SecurityPrice(start, Values.Quote.factorize(100)));
+        security.addPrice(new SecurityPrice(end, Values.Quote.factorize(130)));
+        client.addSecurity(security);
+        portfolio.addTransaction(new PortfolioTransaction(start.atStartOfDay(), "EUR", money("EUR", 100).getAmount(),
+                        security, Values.Share.factorize(1), PortfolioTransaction.Type.DELIVERY_INBOUND, 0, 0));
+        portfolio.addTransaction(new PortfolioTransaction(end.atStartOfDay(), "EUR", money("EUR", 130).getAmount(),
+                        security, Values.Share.factorize(1), PortfolioTransaction.Type.DELIVERY_OUTBOUND, 0, 0));
+        var dividend = new AccountTransaction(start.plusDays(1).atStartOfDay(), "EUR", money("EUR", 6).getAmount(),
+                        security, AccountTransaction.Type.DIVIDENDS);
+        dividend.addUnit(new Unit(Unit.Type.TAX, money("EUR", 4)));
+        account.addTransaction(dividend);
+        account.addTransaction(new AccountTransaction(start.plusDays(1).atStartOfDay(), "EUR", money("EUR", 2).getAmount(),
+                        security, AccountTransaction.Type.FEES));
+        account.addTransaction(new AccountTransaction(start.plusDays(1).atStartOfDay(), "EUR", money("EUR", 7).getAmount(),
+                        null, AccountTransaction.Type.INTEREST));
+        var converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client), "EUR");
+        var period = Interval.of(start, end);
+
+        var depot = PerformanceIndex.forPortfolio(client, converter, portfolio, period, new ArrayList<>());
+        var investment = PerformanceIndex.forInvestment(client, converter, security, period, new ArrayList<>());
+        var depotWithCash = PerformanceIndex.forPortfolioPlusAccount(client, converter, portfolio, period, new ArrayList<>());
+        assertEquals(money("EUR", 34).getAmount(), depot.calculateDelta()[3]);
+        assertEquals(money("EUR", 38).getAmount(), investment.calculateDelta()[3]);
+        assertEquals(money("EUR", 41).getAmount(), depotWithCash.calculateDelta()[3]);
+        for (var index : new PerformanceIndex[] { depot, investment, depotWithCash })
+        {
+            var neutral = CurrencyNeutralIndex.calculateIndex(index);
+            assertArrayEquals(index.calculateDelta(), neutral.calculateDelta());
+            assertEquals(index.getFinalAccumulatedPercentage(), neutral.getFinalAccumulatedPercentage(), 0);
+        }
     }
 
     private static Money money(String currency, double amount)

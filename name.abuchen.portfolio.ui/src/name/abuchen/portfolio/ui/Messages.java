@@ -680,6 +680,8 @@ public class Messages extends NLS
     public static String LabelCrosshair;
     public static String LabelCurrencies;
     public static String LabelCurrencyConverter;
+    public static String LabelCurrencyEffectAbsolute;
+    public static String LabelCurrencyEffectPoints;
     public static String LabelCurrentConfiguration;
     public static String LabelCurrentDate;
     public static String LabelCurrentDrawdown;
