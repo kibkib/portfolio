@@ -43,6 +43,8 @@ import name.abuchen.portfolio.ui.views.dashboard.heatmap.YearlyPerformanceHeatma
 import name.abuchen.portfolio.ui.views.dashboard.lists.EventListWidget;
 import name.abuchen.portfolio.ui.views.dashboard.lists.FollowUpWidget;
 import name.abuchen.portfolio.ui.views.dashboard.lists.LimitExceededWidget;
+import name.abuchen.portfolio.ui.views.dataseries.CurrencyPerformanceSeries;
+import name.abuchen.portfolio.ui.views.dataseries.CurrencyPerformanceSeries.Metric;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
 import name.abuchen.portfolio.util.Interval;
 import name.abuchen.portfolio.ui.views.payments.PaymentsViewModel;
@@ -71,6 +73,18 @@ public enum WidgetFactory
                                         PerformanceIndex index = data.calculate(ds, period);
                                         return index.getFinalAccumulatedPercentage();
                                     }).build()),
+
+    CURRENCY_NEUTRAL_TTWROR(Messages.ColumnCurrencyNeutralTTWROR, Messages.ClientEditorLabelPerformance,
+                    (widget, data) -> currencyPercentage(widget, data, Metric.TTWROR, Values.Percent2)),
+
+    CURRENCY_EFFECT_POINTS(Messages.LabelCurrencyEffectPoints, Messages.ClientEditorLabelPerformance,
+                    (widget, data) -> currencyPercentage(widget, data, Metric.POINTS_EFFECT, Values.PercentagePoints2)),
+
+    CURRENCY_NEUTRAL_ABSOLUTE(Messages.ColumnCurrencyNeutralAbsolute, Messages.ClientEditorLabelPerformance,
+                    (widget, data) -> currencyAmount(widget, data, Metric.ABSOLUTE)),
+
+    CURRENCY_EFFECT_ABSOLUTE(Messages.LabelCurrencyEffectAbsolute, Messages.ClientEditorLabelPerformance,
+                    (widget, data) -> currencyAmount(widget, data, Metric.ABSOLUTE_EFFECT)),
 
     TTWROR_ANNUALIZED(Messages.LabelTTWROR_Annualized, Messages.ClientEditorLabelPerformance, //
                     (widget, data) -> IndicatorWidget.<Double>create(widget, data) //
@@ -603,6 +617,24 @@ public enum WidgetFactory
                     BiFunction<Dashboard.Widget, DashboardData, WidgetDelegate<?>> createFunction)
     {
         this(label, group, null, null, createFunction);
+    }
+
+    private static IndicatorWidget<Double> currencyPercentage(Widget widget, DashboardData data, Metric metric,
+                    Values<Double> formatter)
+    {
+        return IndicatorWidget.<Double>create(widget, data).with(formatter)
+                        .with(CurrencyPerformanceSeries::supports).withBenchmarkDataSeries(false)
+                        .with((series, period) -> data.getDataSeriesCache().lookupCurrency(series, period).percentage(metric))
+                        .build();
+    }
+
+    private static IndicatorWidget<Money> currencyAmount(Widget widget, DashboardData data, Metric metric)
+    {
+        return IndicatorWidget.<Money>create(widget, data).with(Values.Money)
+                        .with(CurrencyPerformanceSeries::supports).withBenchmarkDataSeries(false)
+                        .with((series, period) -> data.getDataSeriesCache().lookupCurrency(series, period)
+                                        .amount(metric))
+                        .build();
     }
 
     public String getLabel()
