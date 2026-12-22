@@ -444,6 +444,15 @@ public abstract class Values<E>
         }
     };
 
+    public static final Values<Double> PercentagePoints2 = new Values<Double>("0.00", 0) //$NON-NLS-1$
+    {
+        @Override
+        public String format(Double fraction)
+        {
+            return String.format("%,.2f", fraction * 100); //$NON-NLS-1$
+        }
+    };
+
     public static final Values<Double> AnnualizedPercent2 = new Values<Double>("0.00% 'p.a.'", 0) //$NON-NLS-1$
     {
         @Override

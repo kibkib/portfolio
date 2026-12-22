@@ -54,12 +54,17 @@ public final class CurrencyNeutralIndex
 
     public static double calculate(PerformanceIndex standard)
     {
+        return calculateIndex(standard).getFinalAccumulatedPercentage();
+    }
+
+    public static PerformanceIndex calculateIndex(PerformanceIndex standard)
+    {
         var historical = standard.getCurrencyConverter();
         var interval = standard.getReportInterval().capEnd(LocalDate.now());
         var fixed = new ClosingConverter(historical, interval.getEnd());
         var index = new ClientIndex(standard.getClient(), fixed, interval);
         index.calculate(new ArrayList<>(), current -> reconcile(current, historical));
-        return index.getFinalAccumulatedPercentage();
+        return index;
     }
 
     private static void reconcile(ClientIndex index, CurrencyConverter historical)
