@@ -14,6 +14,7 @@ patch links for larger context and usage instructions.
 | Performance → Trades | [Grouping level in Trades](../patches/taxonomy-grouping-level.md#screenshots) | Level 2 of the Asset Allocation taxonomy. |
 | Statement of Assets | [Percentage totals](../patches/statement-of-assets-percentage-totals.md#screenshots) | Capital Gains and Absolute Performance percentages in classification groups and report totals. |
 | Security charts | [Security chart currency](../patches/security-chart-currency.md#screenshots) | The chart currency menu and the same Amazon quote in EUR and USD. |
+| Security charts | [Additional currencies](../patches/security-chart-currency.md#screenshots) | Amazon in its original USD currency, with a normalized EUR curve and the additional-currency menu open. |
 | Security charts | [Latest quote line](../patches/latest-quote-line.md#screenshots) | The dashed last-quote reference and its Markings menu option. |
 | Reporting period dialogs | [Reporting period notes](../patches/reporting-period-notes.md#screenshots) | The optional Note field and the Edit note action for an existing period. |
 | Statement of Assets | [Currency effects](../patches/statement-of-assets-currency-effects.md#screenshots) | The four optional performance columns, their period menu and the highlighted USD holding. |
