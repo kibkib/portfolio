@@ -310,7 +310,7 @@ public class DrawdownChartHighlightsTest
             assertArrayEquals(new double[] { 0 }, singleSeries(chart).getYSeries(), 0);
             assertLocalAxes(chart, peak, peak);
             assertCroppedSuffix(chart, fullChart);
-            assertZeroPointPainted(chart, peak);
+            assertZeroLinePainted(chart);
 
             for (int days : new int[] { 1, 3 })
             {
@@ -333,7 +333,7 @@ public class DrawdownChartHighlightsTest
             assertArrayEquals(new double[] { 0 }, singleSeries(chart).getYSeries(), 0);
             assertLocalAxes(chart, lastPeak, lastPeak);
             assertCroppedSuffix(chart, fullChart);
-            assertZeroPointPainted(chart, lastPeak);
+            assertZeroLinePainted(chart);
 
             var end = START.plusDays(7);
             data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(START, end));
@@ -421,15 +421,14 @@ public class DrawdownChartHighlightsTest
         assertTrue("Expected curve color " + expected + " near " + x + ", " + y, false);
     }
 
-    private static void assertZeroPointPainted(TimelineChart chart, LocalDate date)
+    private static void assertZeroLinePainted(TimelineChart chart)
     {
         var pixels = renderPlot(chart);
-        var x = chart.getAxisSet().getXAxis(0);
         var y = chart.getAxisSet().getYAxis(0);
         assertTrue(Arrays.stream(y.getTick().getTickLabelValues()).anyMatch(value -> value == 0));
-        int horizontal = x.getPixelCoordinate(date.toEpochDay());
         int vertical = y.getPixelCoordinate(0);
-        assertMarkerColor(pixels.palette.getRGB(pixels.getPixel(horizontal, vertical)), new RGB(255, 0, 0));
+        for (int fraction : new int[] { 1, 2, 3 })
+            assertColorNear(pixels, pixels.width * fraction / 4, vertical, new RGB(255, 0, 0));
     }
 
     private static void assertLocalAxes(TimelineChart chart, LocalDate first, LocalDate last)
