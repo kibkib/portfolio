@@ -258,7 +258,7 @@ public class TimelineChartToolTip extends AbstractChartToolTip
 
             right = new Label(data, SWT.RIGHT);
             Format valueFormat = overrideValueFormat.getOrDefault(series.getId(), defaultValueFormat);
-            right.setText(valueFormat.format(value.value()));
+            right.setText(valueFormat.format(tooltipValue(value)));
             GridDataFactory.fillDefaults().align(SWT.END, SWT.FILL).applyTo(right);
 
             Label valueLabel = right;
@@ -316,6 +316,7 @@ public class TimelineChartToolTip extends AbstractChartToolTip
             ISeries<?> series = values.get(ii).series();
 
             if (!series.getId().equals(rows.get(ii).seriesId()) || !colorOf(series).equals(rows.get(ii).color())
+                            || !overrideValueFormat.getOrDefault(series.getId(), defaultValueFormat).equals(rows.get(ii).format())
                             || detailsOf(values.get(ii)).size() != rows.get(ii).details().size())
                 return false;
         }
@@ -326,7 +327,7 @@ public class TimelineChartToolTip extends AbstractChartToolTip
         {
             var row = rows.get(ii);
             var value = values.get(ii);
-            row.value().setText(row.format().format(value.value()));
+            row.value().setText(row.format().format(tooltipValue(value)));
             var details = detailsOf(value);
             for (int dd = 0; dd < details.size(); dd++)
             {
@@ -374,6 +375,12 @@ public class TimelineChartToolTip extends AbstractChartToolTip
     {
         return series instanceof ILineSeries<?> lineSeries ? lineSeries.getLineColor()
                         : ((IBarSeries<?>) series).getBarColor();
+    }
+
+    private double tooltipValue(SeriesValue value)
+    {
+        return value.series().getDataModel() instanceof TimelineSeriesModel model
+                        ? model.getTooltipValue(value.pointIndex(), value.value()) : value.value();
     }
 
     private List<TimelineSeriesModel.TooltipDetail> detailsOf(SeriesValue value)
