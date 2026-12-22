@@ -25,6 +25,11 @@ public class TimelineSeriesModel extends DoubleArraySeriesModel
         return xdata;
     }
 
+    public double getTooltipValue(int pointIndex, double plottedValue)
+    {
+        return plottedValue;
+    }
+
     public List<TooltipDetail> getTooltipDetails(int pointIndex)
     {
         return List.of();

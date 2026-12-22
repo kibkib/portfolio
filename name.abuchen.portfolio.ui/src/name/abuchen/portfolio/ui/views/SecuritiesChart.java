@@ -87,6 +87,7 @@ import name.abuchen.portfolio.ui.util.chart.ChartLineWidth;
 import name.abuchen.portfolio.ui.util.chart.TimelineChartToolTip;
 import name.abuchen.portfolio.ui.util.chart.TimelineSeriesModel;
 import name.abuchen.portfolio.ui.util.format.AxisTickPercentNumberFormat;
+import name.abuchen.portfolio.ui.views.dataseries.ColorWheel;
 import name.abuchen.portfolio.ui.views.securitychart.ChartCurrencyConverter;
 import name.abuchen.portfolio.ui.views.securitychart.PriceTimelineChart;
 import name.abuchen.portfolio.ui.views.securitychart.SharesHeldChartSeries;
@@ -406,6 +407,9 @@ public class SecuritiesChart
     private static final String PREF_KEY = "security-chart-details"; //$NON-NLS-1$
 
     private static final String CURRENCY_PREF_KEY = "security-chart-currency"; //$NON-NLS-1$
+    private static final String ADDITIONAL_CURRENCIES_PREF_KEY = "security-chart-additional-currencies"; //$NON-NLS-1$
+    static final String SECURITY_CURRENCY = "security"; //$NON-NLS-1$
+    static final String ADDITIONAL_SERIES_PREFIX = "additional-currency-"; //$NON-NLS-1$
 
     private static final int MAX_SECURITIES_BENCHMARK = 10;
 
@@ -775,6 +779,45 @@ public class SecuritiesChart
         }
     }
 
+    static final class CurrencyComparisonSeries extends TimelineSeriesModel
+    {
+        private final double[] quotes;
+        private final TimelineSeriesModel originalModel;
+
+        CurrencyComparisonSeries(LocalDate[] dates, double[] plottedValues, double[] quotes,
+                        TimelineSeriesModel originalModel)
+        {
+            super(dates, plottedValues);
+            this.quotes = quotes;
+            this.originalModel = originalModel;
+        }
+
+        @Override
+        public double getTooltipValue(int pointIndex, double plottedValue)
+        {
+            return quotes[pointIndex];
+        }
+
+        @Override
+        public List<TooltipDetail> getTooltipDetails(int pointIndex)
+        {
+            var details = new ArrayList<TooltipDetail>();
+            if (originalModel != null)
+                details.addAll(originalModel.getTooltipDetails(pointIndex));
+            details.add(new TooltipDetail(Messages.SecuritiesChart_ChangeSinceStart,
+                            Values.Percent2.format(relativeChange(quotes[pointIndex], quotes[0]))));
+            return details;
+        }
+    }
+
+    static double[] normalizeQuotes(double mainReference, double[] additionalQuotes)
+    {
+        double reference = additionalQuotes[0];
+        if (reference == 0 || mainReference == 0)
+            return new double[0];
+        return Arrays.stream(additionalQuotes).map(value -> mainReference * (value / reference)).toArray();
+    }
+
     private static String getQuoteCurrency(Security security)
     {
         return security.isExchangeRate() ? security.getTargetCurrencyCode() : security.getCurrencyCode();
@@ -977,6 +1020,49 @@ public class SecuritiesChart
         return true;
     }
 
+    static Set<String> getAdditionalCurrencies(Client client)
+    {
+        var selected = new LinkedHashSet<String>();
+        String property = ReadOnlyClient.unwrap(client).getProperty(ADDITIONAL_CURRENCIES_PREF_KEY);
+        if (property != null)
+        {
+            for (String token : property.split(",")) //$NON-NLS-1$
+                if (SECURITY_CURRENCY.equals(token) || CurrencyUnit.getInstance(token) != null)
+                    selected.add(token);
+        }
+        return selected;
+    }
+
+    static void toggleAdditionalCurrency(Client client, String currency)
+    {
+        var preferences = ReadOnlyClient.unwrap(client);
+        var selected = getAdditionalCurrencies(preferences);
+        if (!selected.remove(currency))
+            selected.add(currency);
+        if (selected.isEmpty())
+            preferences.removeProperty(ADDITIONAL_CURRENCIES_PREF_KEY);
+        else
+            preferences.setProperty(ADDITIONAL_CURRENCIES_PREF_KEY, String.join(",", selected)); //$NON-NLS-1$
+    }
+
+    static Set<String> resolveAdditionalCurrencies(Set<String> selected, String securityCurrency, String mainCurrency)
+    {
+        var result = new LinkedHashSet<String>();
+        if (securityCurrency != null)
+        {
+            for (String currency : selected)
+                result.add(SECURITY_CURRENCY.equals(currency) ? securityCurrency : currency);
+            result.remove(mainCurrency == null ? securityCurrency : mainCurrency);
+        }
+        return result;
+    }
+
+    private void selectAdditionalCurrency(String currency)
+    {
+        toggleAdditionalCurrency(client, currency);
+        updateChart();
+    }
+
     private void selectChartCurrency(String currency)
     {
         if (savePreferredCurrency(client, currency))
@@ -997,6 +1083,20 @@ public class SecuritiesChart
             CurrencyMenu.addCurrencies(menu, ReadOnlyClient.unwrap(client), currency,
                             unit -> selectChartCurrency(unit.getCurrencyCode()));
             manager.add(menu);
+            if (securities.length == 1 && getQuoteCurrency(securities[0]) != null)
+            {
+                var additional = new MenuManager(Messages.SecuritiesChart_AdditionalCurrencies);
+                var selected = getAdditionalCurrencies(client);
+                var ownCurrency = new SimpleAction(Messages.SecuritiesChart_SecurityCurrency, IAction.AS_CHECK_BOX,
+                                action -> selectAdditionalCurrency(SECURITY_CURRENCY));
+                ownCurrency.setChecked(selected.contains(SECURITY_CURRENCY));
+                additional.add(ownCurrency);
+                additional.add(new Separator());
+                CurrencyMenu.addCurrencies(additional, ReadOnlyClient.unwrap(client), selected,
+                                unit -> selectAdditionalCurrency(unit.getCurrencyCode()));
+                menu.add(new Separator());
+                menu.add(additional);
+            }
         }
 
         MenuManager subMenuChartScaling = new MenuManager(Messages.LabelChartDetailChartScaling, null);
@@ -1199,6 +1299,7 @@ public class SecuritiesChart
                             ? quoteFormat(Values.Quote.pattern(), valueCurrency)
                             : new DecimalFormat(Values.Percent2.pattern());
             chart.getToolTip().setDefaultValueFormat(valueFormat);
+            chart.getToolTip().overrideValueFormat(Messages.ColumnQuote, valueFormat);
             chart.getToolTip().showToolTipOnlyForDatesInDataSeries(
                             isSingleSecurityMode ? Messages.ColumnQuote : null);
             if (!oldFormat.equals(valueFormat) || !Objects.equals(previousCurrency, chartCurrency))
@@ -1428,6 +1529,10 @@ public class SecuritiesChart
                 configureSeriesPainter(lineSeries, priceModel, color, ChartLineWidth.get(), LineStyle.SOLID,
                                 enableArea, !isSingleSecurityMode);
 
+                if (isSingleSecurityMode && quoteCurrency != null)
+                    addAdditionalCurrencySeries(quoteCurrency, prices.subList(range.start, range.start + range.size),
+                                    dates, values, lineSeries, priceModel);
+
                 chart.setFirstQuote(isSingleSecurityMode && firstQuote != 0 ? firstQuote : null);
                 chart.adjustRange();
 
@@ -1501,6 +1606,56 @@ public class SecuritiesChart
             chart.suspendUpdate(false);
             chart.setRedraw(true);
             chart.redraw();
+        }
+    }
+
+    private void addAdditionalCurrencySeries(String sourceCurrency, List<SecurityPrice> prices, LocalDate[] dates,
+                    double[] mainQuotes, ILineSeries<Integer> mainSeries, TimelineSeriesModel mainModel)
+    {
+        var currencies = resolveAdditionalCurrencies(getAdditionalCurrencies(client), sourceCurrency, chartCurrency);
+        if (currencies.isEmpty())
+            return;
+
+        var wheel = new ColorWheel(currencies.size() + 1);
+        wheel.next(); // Reserve the first color for the main quote curve.
+        boolean added = false;
+        for (String currency : currencies)
+        {
+            var color = Colors.getColor(wheel.next());
+            try
+            {
+                var converter = new ChartCurrencyConverter(factory, currency);
+                double[] quotes = prices.stream().mapToDouble(point -> converter.convertQuote(point.getDate(),
+                                sourceCurrency, point.getValue())).toArray();
+                double[] plotted = normalizeQuotes(mainQuotes[0], quotes);
+                if (plotted.length == 0 || Arrays.stream(plotted).anyMatch(value -> !Double.isFinite(value)))
+                {
+                    conversionWarnings.add(MessageFormat.format(Messages.LabelWithQualifier, currency,
+                                    Messages.SecuritiesChart_InvalidNormalization));
+                    continue;
+                }
+                String id = ADDITIONAL_SERIES_PREFIX + currency;
+                @SuppressWarnings("unchecked")
+                ILineSeries<Integer> series = (ILineSeries<Integer>) chart.getSeriesSet().createSeries(SeriesType.LINE, id);
+                series.setDescription(MessageFormat.format(Messages.LabelWithQualifier, Messages.ColumnQuote, currency));
+                series.setSymbolType(PlotSymbolType.NONE);
+                configureSeriesPainter(series, new CurrencyComparisonSeries(dates, plotted, quotes, null), color,
+                                ChartLineWidth.get(), LineStyle.SOLID, false, true);
+                chart.getToolTip().overrideValueFormat(id, quoteFormat(Values.Quote.pattern(), currency));
+                added = true;
+            }
+            catch (ChartCurrencyConverter.MissingRate e)
+            {
+                warn(currency, e);
+            }
+        }
+        if (added)
+        {
+            String mainCurrency = chartCurrency == null ? sourceCurrency : chartCurrency;
+            mainSeries.setDescription(MessageFormat.format(Messages.LabelWithQualifier, Messages.ColumnQuote, mainCurrency));
+            mainSeries.setVisibleInLegend(true);
+            mainSeries.setDataModel(new CurrencyComparisonSeries(dates, mainQuotes, mainQuotes, mainModel));
+            chart.getToolTip().overrideValueFormat(Messages.ColumnQuote, quoteFormat(Values.Quote.pattern(), mainCurrency));
         }
     }
 
