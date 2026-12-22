@@ -18,6 +18,7 @@ import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.ClientFilterMenu;
 import name.abuchen.portfolio.ui.util.LogoManager;
+import name.abuchen.portfolio.ui.views.dataseries.CurrencyPerformanceSeries.Metric;
 
 /**
  * A data series available to add to charts.
@@ -57,13 +58,34 @@ public final class DataSeries implements Adaptable
         TAXES(Messages.ColumnTaxes), //
         TAXES_ACCUMULATED(Messages.LabelAccumulatedTaxes), //
 
-        DELTA_PERCENTAGE(Messages.LabelAggregationDaily);
+        DELTA_PERCENTAGE(Messages.LabelAggregationDaily),
+        FX_NEUTRAL_TTWROR(Messages.ColumnCurrencyNeutralTTWROR, Metric.TTWROR),
+        FX_EFFECT_POINTS(Messages.LabelCurrencyEffectPoints, Metric.POINTS_EFFECT),
+        FX_NEUTRAL_ABSOLUTE_SELECTED(Messages.ColumnCurrencyNeutralAbsolute, Metric.ABSOLUTE),
+        FX_EFFECT_ABSOLUTE_SELECTED(Messages.LabelCurrencyEffectAbsolute, Metric.ABSOLUTE_EFFECT);
 
-        private String label;
+        private final String label;
+        private final Metric metric;
 
         private ClientDataSeries(String label)
         {
+            this(label, null);
+        }
+
+        private ClientDataSeries(String label, Metric metric)
+        {
+            this.metric = metric;
             this.label = label;
+        }
+
+        public boolean isCurrencyPerformance()
+        {
+            return metric != null;
+        }
+
+        public Metric getCurrencyMetric()
+        {
+            return metric;
         }
 
         public String getLabel()

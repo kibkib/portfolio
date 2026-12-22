@@ -1,6 +1,8 @@
 package name.abuchen.portfolio.ui.views.dataseries;
 
 import java.time.LocalDate;
+import java.text.DecimalFormat;
+import java.util.Arrays;
 
 import org.eclipse.swt.graphics.Color;
 
@@ -24,6 +26,18 @@ public class PerformanceChartSeriesBuilder extends AbstractChartSeriesBuilder
         if (!series.isVisible())
             return;
 
+        if (series.getInstance() instanceof DerivedDataSeries derived && derived.getAspect().isCurrencyPerformance())
+        {
+            var values = getCurrencySeries(series, reportingPeriod, aggregationPeriod);
+            configure(series, getChart().addDateSeries(series.getUUID(), values.dates(), values.values(), series.getLabel()));
+            if (derived.getAspect().getCurrencyMetric() == CurrencyPerformanceSeries.Metric.POINTS_EFFECT)
+            {
+                var format = new DecimalFormat("0.00"); //$NON-NLS-1$
+                format.setMultiplier(100);
+                getChart().getToolTip().overrideValueFormat(series.getUUID(), format);
+            }
+            return;
+        }
         PerformanceIndex index = getCache().lookup(series, reportingPeriod);
 
         if (series.getType() == DataSeries.Type.CLIENT)
@@ -40,6 +54,20 @@ public class PerformanceChartSeriesBuilder extends AbstractChartSeriesBuilder
             configure(series, lineSeries);
         }
 
+    }
+
+    public CurrencyPerformanceSeries.Series getCurrencySeries(DataSeries series, Interval interval,
+                    Aggregation.Period aggregation)
+    {
+        var derived = (DerivedDataSeries) series.getInstance();
+        var values = getCache().lookupCurrency(series, interval).series(derived.getAspect().getCurrencyMetric());
+        if (aggregation == null)
+            return values;
+        var dates = Aggregation.aggregate(getCache().lookup(derived.getBaseDataSeries(), interval), aggregation).getDates();
+        double[] sampled = new double[dates.length];
+        for (int day = 0; day < dates.length; day++)
+            sampled[day] = values.values()[Arrays.binarySearch(values.dates(), dates[day])];
+        return new CurrencyPerformanceSeries.Series(dates, sampled);
     }
 
     private void addClient(DataSeries series, PerformanceIndex clientIndex, Aggregation.Period aggregationPeriod)
