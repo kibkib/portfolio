@@ -17,6 +17,9 @@ patch links for larger context and usage instructions.
 | Security charts | [Latest quote line](../patches/latest-quote-line.md#screenshots) | The dashed last-quote reference and its Markings menu option. |
 | Reporting period dialogs | [Reporting period notes](../patches/reporting-period-notes.md#screenshots) | The optional Note field and the Edit note action for an existing period. |
 | Statement of Assets | [Currency effects](../patches/statement-of-assets-currency-effects.md#screenshots) | The four optional performance columns, their period menu and the highlighted USD holding. |
+| Dashboard | [Currency performance widgets](../patches/currency-performance-widgets.md#screenshots) | The four optional performance indicators and their menu entries. |
+| Statement of Assets – History | [Currency performance chart series](../patches/currency-performance-charts.md#screenshots) | Neutral absolute performance and absolute currency effect in the data-series picker. |
+| Performance Chart | [Currency performance chart series](../patches/currency-performance-charts.md#screenshots) | Neutral TTWROR and currency effect in percentage points in the data-series picker. |
 | Statement of Assets | [Search](../patches/statement-of-assets-search.md#screenshots) | A live search for iShares positions within their existing categories. |
 | Security transactions | [Transaction value in report currency](../patches/transaction-value-currency.md#screenshots) | The optional Amount (EUR) column beside the original USD transaction amount. |
 
