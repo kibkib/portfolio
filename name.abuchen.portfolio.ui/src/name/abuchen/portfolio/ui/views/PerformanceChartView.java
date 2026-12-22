@@ -2,6 +2,10 @@ package name.abuchen.portfolio.ui.views;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
+
+import org.apache.commons.csv.CSVPrinter;
 import java.text.DecimalFormat;
 import java.text.MessageFormat;
 import java.time.LocalDate;
@@ -41,6 +45,7 @@ import name.abuchen.portfolio.ui.util.chart.TimelineChart;
 import name.abuchen.portfolio.ui.util.chart.TimelineChartCSVExporter;
 import name.abuchen.portfolio.ui.util.format.AxisTickPercentNumberFormat;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
+import name.abuchen.portfolio.ui.views.dataseries.DerivedDataSeries;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeriesCache;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeriesChartLegend;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeriesConfigurator;
@@ -295,6 +300,19 @@ public class PerformanceChartView extends AbstractHistoricView
                     @Override
                     protected void writeToFile(File file) throws IOException
                     {
+                        if (series.getInstance() instanceof DerivedDataSeries derived && derived.getAspect().isCurrencyPerformance())
+                        {
+                            var values = seriesBuilder.getCurrencySeries(series,
+                                            getReportingPeriod().toInterval(LocalDate.now()), aggregationPeriod);
+                            var format = new DecimalFormat("0.##########"); //$NON-NLS-1$
+                            try (var printer = new CSVPrinter(Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8), STRATEGY))
+                            {
+                                printer.printRecord(Messages.ColumnDate, series.getLabel());
+                                for (int i = 0; i < values.dates().length; i++)
+                                    printer.printRecord(values.dates()[i], format.format(values.values()[i]));
+                            }
+                            return;
+                        }
                         PerformanceIndex index = seriesBuilder.getCache().lookup(series,
                                         getReportingPeriod().toInterval(LocalDate.now()));
                         if (aggregationPeriod != null)
