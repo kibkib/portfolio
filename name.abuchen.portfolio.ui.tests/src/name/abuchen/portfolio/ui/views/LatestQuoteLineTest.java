@@ -8,6 +8,9 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.function.ToDoubleFunction;
 
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Shell;
 import org.junit.Test;
 
 import name.abuchen.portfolio.model.Client;
@@ -16,9 +19,12 @@ import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.util.chart.TimelineSeriesModel;
 import name.abuchen.portfolio.ui.views.SecuritiesChart.ChartInterval;
 import name.abuchen.portfolio.ui.views.SecuritiesChart.ChartRange;
 import name.abuchen.portfolio.ui.views.securitychart.ChartCurrencyConverter;
+import name.abuchen.portfolio.ui.views.securitychart.PriceTimelineChart;
 
 @SuppressWarnings("nls")
 public class LatestQuoteLineTest
@@ -26,6 +32,47 @@ public class LatestQuoteLineTest
     private static final LocalDate START = LocalDate.of(2026, 11, 1);
     private static final LocalDate END = START.plusDays(2);
     private static final LocalDate LATEST = END.plusDays(5);
+
+    @Test
+    public void supplementaryCurveUsesTheLiveValuationQuoteWithoutAddingAReferenceLine()
+    {
+        var shell = new Shell(Display.getDefault());
+        try
+        {
+            var client = new Client();
+            client.setBaseCurrency("EUR");
+            client.setProperty("security-chart-details", "SCALING_LINEAR,SHOW_LATEST_QUOTE,SHOW_MAIN_HORIZONTAL_LINES");
+            var exchange = new Security("USD/EUR", "USD");
+            exchange.setTargetCurrencyCode("EUR");
+            exchange.addPrice(price(START, 0.9));
+            exchange.addPrice(price(END, 0.8));
+            client.addSecurity(exchange);
+            var security = new Security("Security", "USD");
+            security.addPrice(price(START, 120));
+            security.addPrice(price(END, 129.16));
+            security.setLatest(latest(END, 129.25));
+            client.addSecurity(security);
+            SecuritiesChart.savePreferredCurrency(client, "EUR");
+            SecuritiesChart.toggleAdditionalCurrency(client, SecuritiesChart.SECURITY_CURRENCY);
+            var view = new SecuritiesChart(shell, client, new ExchangeRateProviderFactory(client));
+            view.setIntervalOption(SecuritiesChart.IntervalOption.ALL);
+            view.updateChart(client, client, new Security[] { security });
+            var chart = (PriceTimelineChart) ((Composite) view.getControl()).getChildren()[0];
+            assertEquals(3, chart.getSeriesSet().getSeries().length);
+            var primary = chart.getSeriesSet().getSeries(Messages.ColumnQuote);
+            var supplementary = chart.getSeriesSet().getSeries(SecuritiesChart.ADDITIONAL_SERIES_PREFIX + "USD");
+            var latestLine = chart.getSeriesSet().getSeries("security-chart:latest-quote");
+            assertEquals(103.4, primary.getYSeries()[1], 1e-10);
+            assertEquals(108 * (129.25 / 120), supplementary.getYSeries()[1], 1e-10);
+            assertEquals(129.25, ((TimelineSeriesModel) supplementary.getDataModel())
+                            .getTooltipValue(1, supplementary.getYSeries()[1]), 1e-10);
+            assertArrayEquals(new double[] { 103.4, 103.4 }, latestLine.getYSeries(), 1e-10);
+        }
+        finally
+        {
+            shell.dispose();
+        }
+    }
 
     @Test
     public void usesTheLatestQuoteOutsideTheVisiblePeriod()
