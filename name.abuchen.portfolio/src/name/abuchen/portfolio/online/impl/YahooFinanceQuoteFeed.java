@@ -273,6 +273,7 @@ public class YahooFinanceQuoteFeed implements QuoteFeed
     private QuoteFeedData extractQuotes(String responseBody, String securityCurrency)
     {
         List<LatestSecurityPrice> answer = new ArrayList<>();
+        String exchangeName = null;
 
         try
         {
@@ -299,6 +300,8 @@ public class YahooFinanceQuoteFeed implements QuoteFeed
                 JSONObject meta = (JSONObject) result0.get("meta"); //$NON-NLS-1$
                 exchangeZoneId = extractTimezone((String) meta.get("exchangeTimezoneName"), ZoneOffset.UTC); //$NON-NLS-1$
                 quoteCurrency = (String) meta.get("currency"); //$NON-NLS-1$
+                if (meta.get("exchangeName") instanceof String name) //$NON-NLS-1$
+                    exchangeName = name;
             }
 
             JSONArray timestamp = (JSONArray) result0.get("timestamp"); //$NON-NLS-1$
@@ -417,6 +420,7 @@ public class YahooFinanceQuoteFeed implements QuoteFeed
 
         QuoteFeedData data = new QuoteFeedData();
         data.getLatestPrices().addAll(answer);
+        data.setExchangeName(exchangeName);
         data.addResponse("n/a", responseBody); //$NON-NLS-1$
         return data;
     }

@@ -38,6 +38,18 @@ public class QuoteFeedData
     private final List<Exception> errors = new ArrayList<>();
     private final List<RawResponse> responses = new ArrayList<>();
 
+    private String exchangeName;
+
+    public String getExchangeName()
+    {
+        return exchangeName;
+    }
+
+    public void setExchangeName(String exchangeName)
+    {
+        this.exchangeName = exchangeName;
+    }
+
     public static QuoteFeedData withError(Exception error)
     {
         QuoteFeedData data = new QuoteFeedData();
