@@ -247,6 +247,16 @@ public class PortfolioPerformanceSearchProvider implements SecuritySearchProvide
 
     public List<ResultItem> search(Parameter parameter, String query) throws IOException
     {
+        return search(parameter, query, false);
+    }
+
+    public List<ResultItem> searchStrict(Parameter parameter, String query) throws IOException
+    {
+        return search(parameter, query, true);
+    }
+
+    private List<ResultItem> search(Parameter parameter, String query, boolean strict) throws IOException
+    {
         try
         {
             @SuppressWarnings("nls")
@@ -267,9 +277,13 @@ public class PortfolioPerformanceSearchProvider implements SecuritySearchProvide
         }
         catch (WebAccessException ex)
         {
+            if (strict)
+                throw new IOException(ex);
             PortfolioLog.error(ex);
         }
 
+        if (strict)
+            throw new IOException("Invalid PP search response"); //$NON-NLS-1$
         return Collections.emptyList();
     }
 }

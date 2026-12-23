@@ -128,6 +128,7 @@
         <children xsi:type="menu:Menu" xmi:id="_WatchlistMenuSeparator" elementId="name.abuchen.portfolio.ui.menu.online.updatequotes.watchlist" label="%command.updateQuotesWatchlist.name">
           <children xsi:type="menu:DynamicMenuContribution" xmi:id="_WatchlistMenuContribution" elementId="name.abuchen.portfolio.ui.menu.online.watchlist.contribution" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.WatchlistPriceUpdateMenuContribution"/>
         </children>
+        <children xsi:type="menu:HandledMenuItem" xmi:id="_AssignTradingCalendarMenuItem" elementId="name.abuchen.portfolio.ui.menu.online.assignTradingCalendar" label="%command.assignTradingCalendar.name" command="_AssignTradingCalendarCommand"/>
         <children xsi:type="menu:MenuSeparator" xmi:id="_OvJsIL3OEeqoTtTaIzseTQ" elementId="name.abuchen.portfolio.bootstrap.menuseparator.6"/>
         <children xsi:type="menu:HandledMenuItem" xmi:id="_PV6KIL3OEeqoTtTaIzseTQ" elementId="name.abuchen.portfolio.ui.menu.online.uploadToDivvyDiary" label="%menu.online.divvydiary.label" iconURI="platform:/plugin/name.abuchen.portfolio.ui/icons/logos/divvydiary.svg" command="_ZWCyUL3OEeqoTtTaIzseTQ">
           <visibleWhen xsi:type="ui:ImperativeExpression" xmi:id="_cLemQAxoEe6sSLPjYVyvlw" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.preferences.DivvyDiaryAPIKeyConfiguredExpression"/>
@@ -196,6 +197,7 @@
   <handlers xmi:id="_XTBCSVImportHandler" elementId="name.abuchen.portfolio.ui.handler.import.xtb" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.ImportXTBHandler" command="_XTBCSVImportCommand"/>
   <handlers xmi:id="_Gig3QBiPEeOR1rNFCzC82A" elementId="name.abuchen.portfolio.ui.handler.consistencychecks" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.tools.RunConsistencyChecksHandler" command="_D9tYMBiPEeOR1rNFCzC82A"/>
   <handlers xmi:id="_BackfillExDatesHandler" elementId="name.abuchen.portfolio.ui.handler.backfillExDates" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.tools.BackfillExDatesHandler" command="_BackfillExDatesCommand"/>
+  <handlers xmi:id="_AssignTradingCalendarHandler" elementId="name.abuchen.portfolio.ui.handler.assignTradingCalendar" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.AssignTradingCalendarHandler" command="_AssignTradingCalendarCommand"/>
   <handlers xmi:id="_0fz04BiQEeOR1rNFCzC82A" elementId="name.abuchen.portfolio.ui.handler.updatequotes" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.UpdateQuotesHandler" command="_tukxoBiQEeOR1rNFCzC82A"/>
   <handlers xmi:id="_88LHwBiREeOR1rNFCzC82A" elementId="name.abuchen.portfolio.ui.handler.updateproduct" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.UpdateHandler" command="_59FgcBiREeOR1rNFCzC82A"/>
   <handlers xmi:id="_X6EagB3VEeOYjJVcrtNJyA" elementId="name.abuchen.portfolio.ui.handler.about" contributionURI="bundleclass://name.abuchen.portfolio.ui/name.abuchen.portfolio.ui.handlers.AboutHandler" command="_Vr7H8B3VEeOYjJVcrtNJyA"/>
@@ -345,6 +347,7 @@
   <commands xmi:id="_Ca3mkGJCEe-2EbXDPkYHbQ" elementId="name.abuchen.portfolio.ui.command.focussearch" commandName="focussearch"/>
   <commands xmi:id="_0BsloM8uEe-ZgKOG6pCmYQ" elementId="name.abuchen.portfolio.ui.command.import.pdf.create-diff" commandName="importCommand.pdf.create-diff"/>
   <commands xmi:id="_gfBZEEzWEfCcpO9Ays2KhA" elementId="name.abuchen.portfolio.ui.command.tools.migratePortfolioReportHandler" commandName="migratePortfolioReportHandler"/>
+  <commands xmi:id="_AssignTradingCalendarCommand" elementId="name.abuchen.portfolio.ui.command.assignTradingCalendar" commandName="%command.assignTradingCalendar.name"/>
   <commands xmi:id="_BackfillExDatesCommand" elementId="name.abuchen.portfolio.ui.command.tools.backfillExDates" commandName="%command.backfillExDates.name"/>
   <commands xmi:id="_zRHcgIDTEfCu2LYuODFptg" elementId="name.abuchen.portfolio.ui.command.importTaxonomies" commandName="importTaxonomies"/>
   <commands xmi:id="_nkxqAID7EfCu2LYuODFptg" elementId="name.abuchen.portfolio.ui.command.exportTaxonomies" commandName="exportTaxonomies"/>
