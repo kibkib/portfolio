@@ -26,7 +26,7 @@ public class UpdateQuotesHandler
 {
     public enum FilterType
     {
-        SECURITY, ACTIVE, WATCHLIST, HOLDINGS
+        SECURITY, ACTIVE, WATCHLIST, HOLDINGS, FILL_MISSING, FILL_MISSING_SECURITY
     }
 
     @CanExecute
@@ -37,11 +37,14 @@ public class UpdateQuotesHandler
         if (clientInput.isEmpty())
             return false;
 
-        if (UIConstants.ElementId.MENU_ITEM_UPDATE_QUOTES_SELECTED_SECURITIES.equals(menuItem.getElementId()))
+        boolean fillMissingSelected = UIConstants.ElementId.MENU_ITEM_FILL_MISSING_QUOTES_SELECTED_SECURITIES
+                        .equals(menuItem.getElementId());
+        if (fillMissingSelected || UIConstants.ElementId.MENU_ITEM_UPDATE_QUOTES_SELECTED_SECURITIES.equals(menuItem.getElementId()))
         {
             var selection = selectionService.getSelection(clientInput.get().getClient());
 
-            menuItem.setLabel(MessageFormat.format(Messages.MenuUpdatePricesForSelectedInstruments,
+            menuItem.setLabel(MessageFormat.format(fillMissingSelected ? Messages.MenuFillMissingQuotesForSelectedInstruments
+                            : Messages.MenuUpdatePricesForSelectedInstruments,
                             selection.isPresent() ? selection.get().getSecurities().size() : 0));
 
             // disable the menu if there is currently no selection
@@ -60,7 +63,16 @@ public class UpdateQuotesHandler
         MenuHelper.getActiveClientInput(part, false).ifPresent(clientInput -> {
             var client = clientInput.getClient();
 
-            if (FilterType.SECURITY.name().equalsIgnoreCase(filter))
+            if (FilterType.FILL_MISSING.name().equalsIgnoreCase(filter))
+            {
+                UpdatePricesJob.fillMissingHistoricalQuotes(client, s -> true).schedule();
+            }
+            else if (FilterType.FILL_MISSING_SECURITY.name().equalsIgnoreCase(filter))
+            {
+                selectionService.getSelection(client).ifPresent(s -> UpdatePricesJob
+                                .fillMissingHistoricalQuotes(client, s.getSecurities()::contains).schedule());
+            }
+            else if (FilterType.SECURITY.name().equalsIgnoreCase(filter))
             {
                 selectionService.getSelection(client).ifPresent(s -> {
                     new UpdatePricesJob(client, s.getSecurities()).schedule();

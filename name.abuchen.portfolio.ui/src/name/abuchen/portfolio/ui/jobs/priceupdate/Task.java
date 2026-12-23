@@ -19,15 +19,24 @@ abstract class Task
 {
     static class HistoricalTask extends Task
     {
+        private final boolean fillMissing;
+
         public HistoricalTask(String groupingCriterion, QuoteFeed feed, FeedUpdateStatus status, Security security)
         {
+            this(groupingCriterion, feed, status, security, false);
+        }
+
+        public HistoricalTask(String groupingCriterion, QuoteFeed feed, FeedUpdateStatus status, Security security,
+                        boolean fillMissing)
+        {
             super(groupingCriterion, feed, status, security);
+            this.fillMissing = fillMissing;
         }
 
         @Override
         public UpdateStatus update() throws QuoteFeedException
         {
-            var data = feed.getHistoricalQuotes(security, false);
+            var data = feed.getHistoricalQuotes(fillMissing ? security.deepCopyWithoutHistoricalPrices() : security, false);
             boolean isDirty = applyHistoricalQuotes(data);
 
             if (!data.getErrors().isEmpty())
@@ -48,6 +57,9 @@ abstract class Task
 
         private boolean applyHistoricalQuotes(QuoteFeedData data)
         {
+            if (fillMissing)
+                return security.addMissingPrices(data.getPrices());
+
             HistoricalUpdatePolicy updatePolicy = feed.getHistoricalUpdatePolicy(security);
 
             if (updatePolicy == HistoricalUpdatePolicy.REPLACE)

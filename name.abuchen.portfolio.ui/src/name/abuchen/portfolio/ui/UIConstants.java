@@ -121,6 +121,7 @@ public interface UIConstants
      */
     interface ElementId // NOSONAR
     {
+        String MENU_ITEM_FILL_MISSING_QUOTES_SELECTED_SECURITIES = "name.abuchen.portfolio.ui.menu.online.fillmissingquotes.selectedsecurities"; //$NON-NLS-1$
         String MENU_ITEM_UPDATE_QUOTES_SELECTED_SECURITIES = "name.abuchen.portfolio.ui.menu.online.updatequotes.selectedsecurities"; //$NON-NLS-1$
     }
 

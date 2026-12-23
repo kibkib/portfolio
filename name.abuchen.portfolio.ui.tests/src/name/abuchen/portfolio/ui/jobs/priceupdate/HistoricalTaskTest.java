@@ -3,9 +3,12 @@ package name.abuchen.portfolio.ui.jobs.priceupdate;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertNotSame;
 
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 
 import org.junit.Test;
 
@@ -70,6 +73,51 @@ public class HistoricalTaskTest
         {
             return identity;
         }
+    }
+
+    @Test
+    public void fillMissingRequestsUnrestrictedHistoryAndNeverOverwritesExistingDates() throws Exception
+    {
+        var start = LocalDate.of(2024, 1, 1);
+        var security = new Security("Stock", "EUR");
+        security.setTickerSymbol("ABC");
+        security.setPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.HISTORICAL_DATA_IDENTITY, "old");
+        var zero = new SecurityPrice(start.plusDays(2), 0);
+        var last = new SecurityPrice(start.plusDays(4), 123);
+        security.addPrice(zero);
+        security.addPrice(last);
+        var latest = new LatestSecurityPrice(start.plusDays(5), 234);
+        security.setLatest(latest);
+        var data = new QuoteFeedData();
+        data.addPrice(new LatestSecurityPrice(start, 100));
+        data.addPrice(new LatestSecurityPrice(start.plusDays(2), 101));
+        data.addPrice(new LatestSecurityPrice(start.plusDays(3), 102));
+        data.addPrice(new LatestSecurityPrice(start.plusDays(4), 999));
+        data.addPrice(new LatestSecurityPrice(start.plusDays(5), 230));
+        var feed = new TestQuoteFeed("test", data, QuoteFeed.HistoricalUpdatePolicy.REPLACE_IF_SOURCE_CHANGED,
+                        Optional.of("new"))
+        {
+            @Override
+            public QuoteFeedData getHistoricalQuotes(Security fetchSecurity, boolean collectRawResponse)
+            {
+                assertNotSame(security, fetchSecurity);
+                assertTrue(fetchSecurity.getPrices().isEmpty());
+                assertThat(fetchSecurity.getTickerSymbol(), is("ABC"));
+                assertThat(security.getPrices(), is(List.of(zero, last)));
+                assertSame(latest, security.getLatest());
+                return data;
+            }
+        };
+        var task = new Task.HistoricalTask("group", feed, new FeedUpdateStatus(UpdateStatus.WAITING), security, true);
+        assertThat(task.update(), is(UpdateStatus.MODIFIED));
+        assertThat(security.getPrices().stream().map(SecurityPrice::getValue).toList(), is(List.of(100L, 0L, 102L, 123L, 230L)));
+        assertSame(zero, security.getPrices().get(1));
+        assertSame(last, security.getPrices().get(3));
+        assertSame(latest, security.getLatest());
+        assertThat(security.getPropertyValue(SecurityProperty.Type.FEED, QuoteFeed.HISTORICAL_DATA_IDENTITY).orElseThrow(), is("old"));
+        var repeat = new Task.HistoricalTask("group", new TestQuoteFeed("test", data, QuoteFeed.HistoricalUpdatePolicy.REPLACE,
+                        Optional.empty()), new FeedUpdateStatus(UpdateStatus.WAITING), security, true);
+        assertThat(repeat.update(), is(UpdateStatus.UNMODIFIED));
     }
 
     @Test
