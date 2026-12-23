@@ -14,7 +14,12 @@ import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.ResourceBundle;
 
+import org.eclipse.e4.core.contexts.ContextInjectionFactory;
+import org.eclipse.e4.core.contexts.EclipseContextFactory;
+import org.eclipse.e4.core.contexts.IEclipseContext;
+import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.viewers.ColumnLabelProvider;
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.ArgumentCaptor;
@@ -22,8 +27,10 @@ import org.mockito.ArgumentCaptor;
 import name.abuchen.portfolio.junit.TestUtilities;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
+import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.snapshot.SecurityPosition;
 import name.abuchen.portfolio.snapshot.security.CalculationLineItem;
@@ -36,11 +43,16 @@ import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
 public class CalculationItemsLabelTest
 {
     private ColumnLabelProvider provider;
+    private IEclipseContext context;
 
     @Before
     public void setUp() throws Exception
     {
-        var pane = new CalculationLineItemPane();
+        context = EclipseContextFactory.create();
+        context.set(Client.class, new Client());
+        context.set(ExchangeRateProviderFactory.class, mock(ExchangeRateProviderFactory.class));
+        context.set(IPreferenceStore.class, mock(IPreferenceStore.class));
+        var pane = ContextInjectionFactory.make(CalculationLineItemPane.class, context);
         var columns = mock(ShowHideColumnHelper.class);
         Method method = CalculationLineItemPane.class.getDeclaredMethod("createTransactionColumns",
                         ShowHideColumnHelper.class);
@@ -50,6 +62,13 @@ public class CalculationItemsLabelTest
         verify(columns, atLeastOnce()).addColumn(captured.capture());
         var type = captured.getAllValues().get(1);
         provider = (ColumnLabelProvider) type.getLabelProvider().get();
+    }
+
+    @After
+    public void tearDown()
+    {
+        if (context != null)
+            context.dispose();
     }
 
     @Test
