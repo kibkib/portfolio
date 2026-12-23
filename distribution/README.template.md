@@ -11,7 +11,10 @@ on official Portfolio Performance **{{upstream}}**.
 - Review a security’s performance and the trades that started in the same reporting period.
 - See how far a security’s quote has moved since your latest purchase.
 - Mark the latest available quote across the selected period in a security chart. The final chart point uses the same quote as the Quote column for that date.
-- Compare security prices in a common currency and see the original quote in the chart tooltip.
+- Compare a security in multiple currencies on one chart, with normalized additional curves and actual quotes in the tooltip.
+- Compare performance with and without currency effects in the Statement of Assets, dashboard widgets and charts.
+- Find securities in the Statement of Assets and display transaction amounts in the selected report currency.
+- Fill missing historical quotes and assign exchange-specific trading calendars using the Online menu.
 - Restore a dashboard widget’s default title. Chart widget titles show a separate period when it differs from the dashboard period.
 - Choose how many decimal places monetary reports display.
 

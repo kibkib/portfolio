@@ -25,17 +25,30 @@ Add verified author names and original PR links when importing external patches.
 
 ## kibkib-v0.91.0-r3
 
+### New feature
+
+- **[Fill missing historical quotes](distribution/patches/fill-missing-historical-quotes.md)**. Retrieve provider history for all or selected securities and add only missing dates.
+- **[Assign trading calendars by exchange](distribution/patches/assign-trading-calendar.md)**. Assign existing exchange calendars in bulk with a result summary and an optional read-only Calendar column.
+
 ### Enhancement
 
 - **[Currency effects in Statement of Assets](distribution/patches/statement-of-assets-currency-effects.md)**. Compare actual returns with performance excluding currency effects using four optional reporting-period columns.
+- **[Shared currency performance series](distribution/patches/currency-performance-series.md)**. Use the same selected-series calculation for currency-neutral performance and currency effects, including cash and internal currency transfers as applicable.
+- **[Currency performance dashboard widgets](distribution/patches/currency-performance-widgets.md)** and **[chart series](distribution/patches/currency-performance-charts.md)**. Display the four performance and currency-effect metrics for standard selected data series.
 - **[Search in Statement of Assets](distribution/patches/statement-of-assets-search.md)**. Filter visible securities and accounts while retaining the existing report values.
 - **[Transaction value in report currency](distribution/patches/transaction-value-currency.md)**. Display historical transaction values in the currency selected in Statement of Assets.
+- **[Security chart currency](distribution/patches/security-chart-currency.md)**. Compare a security in multiple currencies with normalized additional curves and actual quote values in tooltips.
+- **[Latest quote line](distribution/patches/latest-quote-line.md)**. Preserve the reference line for the main chart currency alongside additional curves.
 
 ### Bug fix
 
-- **[Drawdown chart highlights](distribution/patches/drawdown-chart-highlights.md)**.
-  Focus the chart from the last zero drawdown through the end of the selected
-  reporting period, including historical periods.
+- **[Drawdown chart highlights](distribution/patches/drawdown-chart-highlights.md)**. Focus the chart from the beginning of the last continuous zero-drawdown segment through the selected period end and render a single terminal zero as a line.
+- **Custom application model**. Refresh the stored menu model when the Custom release changes while preserving the previous layout through the standard PP migration. The main window title shows the exact Custom release.
+
+### Localization
+
+- **[Reporting period notes](distribution/patches/reporting-period-notes.md)** and **[Reset dashboard widget label](distribution/patches/widget-reset-label.md)**. Retain the approved changes and the corrected English source language conventions in the cumulative revision.
+- Localize the installer through the standard NSIS language mechanism.
 
 ## kibkib-v0.91.0-r2
 

@@ -11,7 +11,10 @@ on official Portfolio Performance **0.91.0**.
 - Review a security’s performance and the trades that started in the same reporting period.
 - See how far a security’s quote has moved since your latest purchase.
 - Mark the latest available quote across the selected period in a security chart. The final chart point uses the same quote as the Quote column for that date.
-- Compare security prices in a common currency and see the original quote in the chart tooltip.
+- Compare a security in multiple currencies on one chart, with normalized additional curves and actual quotes in the tooltip.
+- Compare performance with and without currency effects in the Statement of Assets, dashboard widgets and charts.
+- Find securities in the Statement of Assets and display transaction amounts in the selected report currency.
+- Fill missing historical quotes and assign exchange-specific trading calendars using the Online menu.
 - Restore a dashboard widget’s default title. Chart widget titles show a separate period when it differs from the dashboard period.
 - Choose how many decimal places monetary reports display.
 
@@ -38,7 +41,7 @@ records the most recent functional change to each patch.
 | [Taxonomy grouping level](distribution/patches/taxonomy-grouping-level.md) | Enhancement | Choose how much classification detail to show in **Statement of Assets** and **Performance → Trades**. Each report remembers your choice for each taxonomy. | [0.90.0-r13](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r13) | [0.90.0-r13](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r13) |
 | [Percentage totals in Statement of Assets](distribution/patches/statement-of-assets-percentage-totals.md) | Enhancement | See **Capital Gains %** and **Absolute Performance %** for each classification group and for the entire Statement of Assets. | [0.90.0-r13](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r13) | [0.90.0-r13](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r13) |
 | [Security chart currency](distribution/patches/security-chart-currency.md) | Enhancement | Choose the chart currency, compare one security in several currencies or several securities in a common currency, and see actual quotes in the tooltip. | [0.90.0-r14](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r14) | [0.91.0-r3](https://github.com/kibkib/portfolio/tree/kibkib-v0.91.0-r3) |
-| [Latest quote line](distribution/patches/latest-quote-line.md) | Enhancement | Use the same latest quote as the Quote column and show it as an optional reference line in a security chart. | [0.90.0-r15](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r15) | [0.90.0-r15](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r15) |
+| [Latest quote line](distribution/patches/latest-quote-line.md) | Enhancement | Use the same latest quote as the Quote column and show it as an optional reference line in a security chart. | [0.90.0-r15](https://github.com/kibkib/portfolio/tree/kibkib-v0.90.0-r15) | [0.91.0-r3](https://github.com/kibkib/portfolio/tree/kibkib-v0.91.0-r3) |
 | [Reporting period notes](distribution/patches/reporting-period-notes.md) | Enhancement | Add a short note to a saved reporting period to distinguish it in menus and reports. | [0.91.0-r1](https://github.com/kibkib/portfolio/tree/kibkib-v0.91.0-r1) | [0.91.0-r1](https://github.com/kibkib/portfolio/tree/kibkib-v0.91.0-r1) |
 | [Drawdown overview](distribution/patches/drawdown-overview-widget.md) | New feature | Compare drawdowns, the performance peak and net change in one dashboard widget, with optional decline, drawdown and recovery durations. | [0.91.0-r2](https://github.com/kibkib/portfolio/tree/kibkib-v0.91.0-r2) | [0.91.0-r2](https://github.com/kibkib/portfolio/tree/kibkib-v0.91.0-r2) |
 | [Drawdown chart highlights](distribution/patches/drawdown-chart-highlights.md) | Enhancement | Highlight decline, drawdown and recovery periods and optionally focus the chart on the last performance peak. | [0.91.0-r2](https://github.com/kibkib/portfolio/tree/kibkib-v0.91.0-r2) | [0.91.0-r3](https://github.com/kibkib/portfolio/tree/kibkib-v0.91.0-r3) |

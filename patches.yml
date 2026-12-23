@@ -299,7 +299,7 @@
         "type": "Enhancement",
         "benefit": "Use the same latest quote as the Quote column and show it as an optional reference line in a security chart.",
         "introduced_in": "kibkib-v0.90.0-r15",
-        "last_updated_in": "kibkib-v0.90.0-r15",
+        "last_updated_in": "kibkib-v0.91.0-r3",
         "original_author": "kibkib, with AI assistance",
         "supplied_by": "kibkib"
       }
@@ -689,7 +689,7 @@
       "conflicts_with": [],
       "upstream_pr": null,
       "test_plan": "distribution/patches/fill-missing-historical-quotes.md",
-      "notes": "Independent patch; manual candidate verification pending.",
+      "notes": "Independent patch; manually verified in 0.91.0-r3-dev25; reviewed example screenshots in public documentation.",
       "source_patch_sha256": "0175eabf3da815e2679adf9cebf3a757b54149d551390cd70aa3ed902fe98331",
       "documentation": {
         "title": "Fill missing historical quotes",
@@ -717,7 +717,7 @@
       "conflicts_with": [],
       "upstream_pr": null,
       "test_plan": "distribution/patches/assign-trading-calendar.md",
-      "notes": "Manually verified in 0.91.0-r3-dev25; explicit user approval transferred to the test-only Checkstyle import correction, with identical production code.",
+      "notes": "Manually verified in 0.91.0-r3-dev25; explicit user approval transferred to the test-only Checkstyle import correction, with identical production code. Reviewed example screenshots in public documentation.",
       "source_patch_sha256": "4004ac54004f6577fae24e46df167f15430baf3ba90976b7bf23bea54a3ea83a",
       "documentation": {
         "title": "Assign trading calendars by exchange",
