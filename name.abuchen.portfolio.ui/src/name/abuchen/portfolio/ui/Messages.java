@@ -1580,6 +1580,17 @@ public class Messages extends NLS
     public static String TooltipTurnoverRate;
     public static String TooltipVolatility;
     public static String TooltipVolatilityAnnualized;
+
+    public static String TradingCalendarAssignmentAmbiguous;
+    public static String TradingCalendarAssignmentApiError;
+    public static String TradingCalendarAssignmentConfigurationChanged;
+    public static String TradingCalendarAssignmentMissingSymbol;
+    public static String TradingCalendarAssignmentNoMatch;
+    public static String TradingCalendarAssignmentSummary;
+    public static String TradingCalendarAssignmentTitle;
+    public static String TradingCalendarAssignmentUnchanged;
+    public static String TradingCalendarAssignmentUnknownExchange;
+    public static String TradingCalendarAssignmentUnsupportedProvider;
     public static String TransactionFilter;
     public static String TransactionFilterBuy;
     public static String TransactionFilterBuyAndSell;
