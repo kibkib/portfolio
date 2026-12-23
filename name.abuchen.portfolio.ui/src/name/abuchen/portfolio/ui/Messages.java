@@ -551,6 +551,7 @@ public class Messages extends NLS
     public static String JobLabelAutoSave;
     public static String JobLabelSyncSecuritiesOnline;
     public static String JobLabelUpdateCPI;
+    public static String JobLabelFillMissingHistoricalQuotes;
     public static String JobLabelUpdateQuotes;
     public static String JobLabelUpdateStackedLineChart;
     public static String JobLabelUpdating;
@@ -1155,6 +1156,7 @@ public class Messages extends NLS
     public static String MenuTaxonomySortTreeBy;
     public static String MenuTaxonomyWeightFix;
     public static String MenuTransactionDelete;
+    public static String MenuFillMissingQuotesForSelectedInstruments;
     public static String MenuUpdatePricesForSelectedInstruments;
     public static String MenuUseDashboardDefaultReportingPeriod;
     public static String MessageDialogProviderAnswerKeep;
