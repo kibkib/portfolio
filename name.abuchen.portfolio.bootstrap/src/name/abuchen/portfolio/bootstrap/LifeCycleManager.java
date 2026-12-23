@@ -50,6 +50,8 @@ import org.osgi.service.prefs.BackingStoreException;
 public class LifeCycleManager
 {
     private static final String MODEL_VERSION = "model.version"; //$NON-NLS-1$
+    private static final String MODEL_CUSTOM_RELEASE = "model.customRelease"; //$NON-NLS-1$
+    private static final String CUSTOM_RELEASE_PROPERTY = "name.kibkib.portfolio.release"; //$NON-NLS-1$
 
     @Inject
     @Preference(nodePath = "name.abuchen.portfolio.bootstrap")
@@ -94,11 +96,14 @@ public class LifeCycleManager
         Version modelVersion = Version.parseVersion(preferences.get(MODEL_VERSION, null));
         Version programVersion = FrameworkUtil.getBundle(this.getClass()).getVersion();
 
-        if (!modelVersion.equals(programVersion))
+        String modelRelease = preferences.get(MODEL_CUSTOM_RELEASE, ""); //$NON-NLS-1$
+        String programRelease = System.getProperty(CUSTOM_RELEASE_PROPERTY, ""); //$NON-NLS-1$
+
+        if (!modelVersion.equals(programVersion) || !modelRelease.equals(programRelease))
         {
             logger.info(MessageFormat.format(
-                            "Detected model change from version {0} to version {1}; clearing persisted state", //$NON-NLS-1$
-                            modelVersion, programVersion));
+                            "Detected model change from version {0} ({1}) to version {2} ({3}); clearing persisted state", //$NON-NLS-1$
+                            modelVersion, modelRelease, programVersion, programRelease));
             System.setProperty(IWorkbench.CLEAR_PERSISTED_STATE, Boolean.TRUE.toString());
         }
     }
@@ -221,11 +226,15 @@ public class LifeCycleManager
         String modelVersion = preferences.get(MODEL_VERSION, Version.emptyVersion.toString());
         String programVersion = FrameworkUtil.getBundle(this.getClass()).getVersion().toString();
 
-        if (!modelVersion.equals(programVersion))
+        String modelRelease = preferences.get(MODEL_CUSTOM_RELEASE, ""); //$NON-NLS-1$
+        String programRelease = System.getProperty(CUSTOM_RELEASE_PROPERTY, ""); //$NON-NLS-1$
+
+        if (!modelVersion.equals(programVersion) || !modelRelease.equals(programRelease))
         {
             try
             {
                 preferences.put(MODEL_VERSION, programVersion);
+                preferences.put(MODEL_CUSTOM_RELEASE, programRelease);
                 preferences.flush();
             }
             catch (BackingStoreException e)
