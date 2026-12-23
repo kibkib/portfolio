@@ -453,6 +453,11 @@ public final class Security implements Attributable, InvestmentVehicle
      */
     public boolean addPrice(SecurityPrice price, boolean overwriteExisting)
     {
+        return addPrice(price, overwriteExisting, true);
+    }
+
+    private boolean addPrice(SecurityPrice price, boolean overwriteExisting, boolean replaceZero)
+    {
         Objects.requireNonNull(price);
 
         int index = Collections.binarySearch(prices, price);
@@ -468,7 +473,7 @@ public final class Security implements Attributable, InvestmentVehicle
 
             // different prices are replaced only, if the source is manual, csv
             // or html import, the value is 0.0
-            if (!replaced.equals(price) && (overwriteExisting || replaced.getValue() == 0.0))
+            if (!replaced.equals(price) && (overwriteExisting || (replaceZero && replaced.getValue() == 0.0)))
             {
                 // only replace if necessary -> UI might keep reference!
                 prices.set(index, price);
@@ -509,6 +514,19 @@ public final class Security implements Attributable, InvestmentVehicle
             }
         }
         return isUpdated;
+    }
+
+    /** Adds missing historical dates without replacing any existing price. */
+    public boolean addMissingPrices(List<SecurityPrice> newPrices)
+    {
+        LocalDate now = LocalDate.now();
+        boolean updated = false;
+        for (SecurityPrice price : newPrices)
+        {
+            if (!price.getDate().isAfter(now))
+                updated |= addPrice(price, false, false);
+        }
+        return updated;
     }
 
     /**
@@ -921,6 +939,17 @@ public final class Security implements Attributable, InvestmentVehicle
 
     public Security deepCopy()
     {
+        return deepCopy(true);
+    }
+
+    /** Detached copy of the feed configuration as for a security without historical prices. */
+    public Security deepCopyWithoutHistoricalPrices()
+    {
+        return deepCopy(false);
+    }
+
+    private Security deepCopy(boolean includeHistoricalPrices)
+    {
         Security answer = new Security();
 
         answer.onlineId = onlineId;
@@ -939,8 +968,9 @@ public final class Security implements Attributable, InvestmentVehicle
         answer.feedURL = feedURL;
 
         // cannot use Stream#toList b/c it returns an unmodifiable list
-        answer.prices = new ArrayList<>(
-                        prices.stream().map(p -> new SecurityPrice(p.getDate(), p.getValue())).toList());
+        if (includeHistoricalPrices)
+            answer.prices = new ArrayList<>(
+                            prices.stream().map(p -> new SecurityPrice(p.getDate(), p.getValue())).toList());
 
         answer.latestFeed = latestFeed;
         answer.latestFeedURL = latestFeedURL;

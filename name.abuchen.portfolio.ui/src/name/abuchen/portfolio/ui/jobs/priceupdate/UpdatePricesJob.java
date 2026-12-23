@@ -54,6 +54,7 @@ public class UpdatePricesJob extends AbstractClientJob
 
     private final Set<Target> target;
     private final Predicate<Security> filter;
+    private final boolean fillMissingHistorical;
 
     private boolean suppressAuthenticationDialog = false;
 
@@ -76,10 +77,21 @@ public class UpdatePricesJob extends AbstractClientJob
 
     public UpdatePricesJob(Client client, Predicate<Security> filter, Set<Target> target)
     {
-        super(client, Messages.JobLabelUpdateQuotes);
+        this(client, filter, target, false);
+    }
+
+    public static UpdatePricesJob fillMissingHistoricalQuotes(Client client, Predicate<Security> filter)
+    {
+        return new UpdatePricesJob(client, filter, EnumSet.of(Target.HISTORIC), true);
+    }
+
+    private UpdatePricesJob(Client client, Predicate<Security> filter, Set<Target> target, boolean fillMissingHistorical)
+    {
+        super(client, fillMissingHistorical ? Messages.JobLabelFillMissingHistoricalQuotes : Messages.JobLabelUpdateQuotes);
 
         this.target = target;
         this.filter = filter;
+        this.fillMissingHistorical = fillMissingHistorical;
     }
 
     public void suppressAuthenticationDialog(boolean suppressAuthenticationDialog)
@@ -241,7 +253,7 @@ public class UpdatePricesJob extends AbstractClientJob
             else
             {
                 var groupingCriterion = feed.getGroupingCriterion(security);
-                tasks.add(new HistoricalTask(groupingCriterion, feed, status, security));
+                tasks.add(new HistoricalTask(groupingCriterion, feed, status, security, fillMissingHistorical));
             }
         }
 
