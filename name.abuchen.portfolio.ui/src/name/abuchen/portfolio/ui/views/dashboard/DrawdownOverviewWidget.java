@@ -4,6 +4,7 @@ import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -28,6 +29,7 @@ import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.ValueColorScheme;
 import name.abuchen.portfolio.ui.util.swt.ColoredLabel;
+import name.abuchen.portfolio.ui.views.dataseries.CurrencyPerformanceSeries.Metric;
 import name.abuchen.portfolio.util.Interval;
 import name.abuchen.portfolio.util.TextUtil;
 
@@ -117,6 +119,7 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         addConfig(new DataSeriesConfig(this, false));
         addConfig(new ReportingPeriodConfig(this));
         addConfig(new DurationConfig(this));
+        addConfig(new DrawdownCurrencyConfig(this));
     }
 
     @Override
@@ -203,11 +206,38 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         return () -> {
             var series = get(DataSeriesConfig.class).getDataSeries();
             var period = get(ReportingPeriodConfig.class).getReportingPeriod().toInterval(LocalDate.now());
-            return calculate(getDashboardData().calculate(series, period));
+            var data = getDashboardData();
+            var actual = data.calculate(series, period);
+            var currency = get(DrawdownCurrencyConfig.class);
+            if (!currency.isEnabled())
+                return calculate(actual);
+
+            if (actual.getFirstDataPoint().isEmpty())
+                return null;
+
+            // Match Net Performance excl. FX for each loss interval, including its closing rates.
+            return calculate(currency.calculateIndex(series, period), actual,
+                            interval -> interval.getDays() == 0 ? Money.of(actual.getCurrency(), 0)
+                                            : data.getDataSeriesCache().lookupCurrency(series, interval).amount(Metric.ABSOLUTE));
         };
     }
 
     static Overview calculate(PerformanceIndex index)
+    {
+        var dates = index.getDates();
+        if (dates.length == 0 || index.getFirstDataPoint().isEmpty())
+            return null;
+
+        long[] delta = index.calculateDelta();
+        return calculate(index, index, interval -> {
+            // Subtract the opening cumulative gain to match a standalone period of (start, end].
+            int start = Arrays.binarySearch(dates, interval.getStart());
+            int end = Arrays.binarySearch(dates, interval.getEnd());
+            return Money.of(index.getCurrency(), delta[end] - delta[start]);
+        });
+    }
+
+    private static Overview calculate(PerformanceIndex index, PerformanceIndex actual, Function<Interval, Money> netChange)
     {
         var dates = index.getDates();
         var firstDataPoint = index.getFirstDataPoint();
@@ -241,23 +271,16 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
             currentDrawdown = -(peakValue - (1 + finalValue)) / peakValue;
         }
 
-        // subtract the delta at the opening boundary to exclude earlier gains
-        // and transfers, just as a standalone period of (start, end] does
-        long[] delta = index.calculateDelta();
-        String currency = index.getCurrency();
-        int maximumStart = Arrays.binarySearch(dates, maximumInterval.getStart());
-        int maximumEnd = Arrays.binarySearch(dates, maximumInterval.getEnd());
         var durations = firstDataPoint.orElseThrow().isBefore(dates[lastDay])
                         ? List.of(new Duration(drawdown.getMaxDeclineDuration(), drawdown.isMaxDeclineOngoing()),
                                         new Duration(drawdown.getMaxDrawdownDuration(), drawdown.isMaxDrawdownOngoing()),
                                         new Duration(drawdown.getLongestRecoveryTime(), drawdown.isRecoveryOngoing()))
                         : List.<Duration>of();
+        int valuationDay = Arrays.binarySearch(actual.getDates(), dates[peakDay]);
         return new Overview(
-                        new PeriodResult(maximumInterval, drawdown.getMaxDrawdown(),
-                                        Money.of(currency, delta[maximumEnd] - delta[maximumStart])),
-                        new PeriodResult(currentInterval, currentDrawdown,
-                                        Money.of(currency, delta[lastDay] - delta[peakDay])), durations,
-                        Money.of(currency, index.getTotals()[peakDay]));
+                        new PeriodResult(maximumInterval, drawdown.getMaxDrawdown(), netChange.apply(maximumInterval)),
+                        new PeriodResult(currentInterval, currentDrawdown, netChange.apply(currentInterval)), durations,
+                        Money.of(actual.getCurrency(), actual.getTotals()[valuationDay]));
     }
 
     static double displayedDrawdown(double value)
@@ -344,7 +367,8 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
 
         var range = DrawdownTooltip.range(result.interval());
         column.setTooltip(range + "\n" + detail(heading, percentage) + "\n" //$NON-NLS-1$ //$NON-NLS-2$
-                        + detail(Messages.LabelDelta, amount));
+                        + detail(get(DrawdownCurrencyConfig.class).isEnabled()
+                                        ? Messages.LabelCurrencyNeutralNetPerformance : Messages.LabelDelta, amount));
     }
 
     private static void setNeutral(ColoredLabel label, String text)
