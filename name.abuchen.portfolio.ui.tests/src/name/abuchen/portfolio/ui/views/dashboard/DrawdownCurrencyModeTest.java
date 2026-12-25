@@ -160,8 +160,10 @@ public class DrawdownCurrencyModeTest
     @Test
     public void togglesChartCurveHighlightsAndLastPeakWhileRespectingWidgetTitles()
     {
-        var fixture = fixture("CZK", new int[] { 20, 20, 40, 25, 30 }, 100, 150, 90, 120, 110);
+        // An initial drawdown separates the later zero runs from the opening date.
+        var fixture = fixture("CZK", new int[] { 20, 20, 12, 40, 25, 30 }, 100, 80, 150, 90, 120, 110);
         var data = dashboardData(fixture.client());
+        data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(period(0, 5)));
         Display.getDefault();
         var delegate = (DrawdownChartWidget) WidgetFactory.DRAWDOWN_CHART.constructNewWidget(data);
         var other = WidgetFactory.DRAWDOWN_CHART.constructNewWidget(data);
@@ -178,7 +180,7 @@ public class DrawdownCurrencyModeTest
             var chart = Arrays.stream(control.getChildren()).filter(TimelineChart.class::isInstance)
                             .map(TimelineChart.class::cast).findFirst().orElseThrow();
             delegate.update();
-            assertThat(chart.getSeriesSet().getSeries()[0].getXSeries()[0], is((double) START.plusDays(2).toEpochDay()));
+            assertThat(chart.getSeriesSet().getSeries()[0].getXSeries()[0], is((double) START.plusDays(3).toEpochDay()));
 
             var menu = new MenuManager();
             config.menuAboutToShow(menu);
@@ -191,11 +193,11 @@ public class DrawdownCurrencyModeTest
             assertThat(delegate.getWidget().getLabel(), is(delegate.getDefaultLabel()));
             assertTrue(delegate.getWidget().getLabel().contains(Messages.LabelDrawdownExcludingFx));
             var line = chart.getSeriesSet().getSeries()[0];
-            assertThat(line.getXSeries()[0], is((double) START.plusDays(1).toEpochDay()));
+            assertThat(line.getXSeries()[0], is((double) START.plusDays(2).toEpochDay()));
             assertThat(line.getYSeries()[1], closeTo(-0.4, TOLERANCE));
             var highlights = DrawdownChartPeriods.of(delegate.getUpdateTask().get());
-            assertThat(highlights.range(DrawdownChartPeriods.Kind.CURRENT).orElseThrow(), is(period(1, 4)));
-            assertTrue(highlights.boundaries().containsKey(START.plusDays(1)));
+            assertThat(highlights.range(DrawdownChartPeriods.Kind.CURRENT).orElseThrow(), is(period(2, 5)));
+            assertTrue(highlights.boundaries().containsKey(START.plusDays(2)));
 
             delegate.getWidget().setLabel("My chart");
             toggle.run();
