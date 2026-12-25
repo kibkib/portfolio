@@ -81,6 +81,7 @@ public class DrawdownOverviewWidgetTest
         var index = fixture.index(period(0, 5));
 
         var overview = DrawdownOverviewWidget.calculate(index);
+        assertThat(overview.valueAtPeak(), is(Money.of(CurrencyUnit.EUR, 16000)));
         var maximum = overview.maximum();
         assertThat(maximum.interval(), is(period(1, 2)));
         assertThat(maximum.interval(), is(index.getDrawdown().getIntervalOfMaxDrawdown()));
@@ -103,6 +104,17 @@ public class DrawdownOverviewWidgetTest
         assertThat(overview.current().interval(), is(period(1, 3)));
         assertThat(overview.current().drawdown(), is(0.0));
         assertThat(overview.current().netChange().getAmount(), is(0L));
+    }
+
+    @Test
+    public void valuesTheDisplayedPeakWhenALaterTieHasHigherAssets()
+    {
+        var fixture = portfolio(100, 200, 200, 150);
+        fixture.transfer(2, 50, AccountTransaction.Type.DEPOSIT);
+        var overview = DrawdownOverviewWidget.calculate(fixture.index(period(0, 3)));
+
+        assertThat(overview.current().interval(), is(period(1, 3)));
+        assertThat(overview.valueAtPeak(), is(Money.of(CurrencyUnit.EUR, 20000)));
     }
 
     @Test
@@ -296,6 +308,8 @@ public class DrawdownOverviewWidgetTest
             assertThat(values.size(), is(9));
             assertValueBounds(control, values, durationsVisible);
             assertTrue(values.get(1).getToolTipText().contains(Values.Percent2.format(-1d / 3)));
+            assertTrue(values.get(0).getToolTipText()
+                            .contains(Values.Money.format(Money.of(CurrencyUnit.EUR, 15000), CurrencyUnit.EUR)));
 
             var config = delegate.get(DrawdownOverviewWidget.DurationConfig.class);
             config.setVisible(!durationsVisible);
