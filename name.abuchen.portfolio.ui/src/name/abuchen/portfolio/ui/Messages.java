@@ -737,6 +737,8 @@ public class Messages extends NLS
     public static String LabelDoNotImport;
     public static String LabelDrawdown;
     public static String LabelDrawdownDays;
+    public static String LabelDrawdownExcludeFx;
+    public static String LabelDrawdownExcludingFx;
     public static String LabelDrawdownOverview;
     public static String LabelDrawdownRangeWithDays;
     public static String LabelDuplicateSecurity;

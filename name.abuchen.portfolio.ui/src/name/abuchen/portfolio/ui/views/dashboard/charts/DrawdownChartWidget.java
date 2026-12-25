@@ -31,15 +31,15 @@ import name.abuchen.portfolio.ui.views.dashboard.DashboardData;
 import name.abuchen.portfolio.ui.views.dashboard.DashboardResources;
 import name.abuchen.portfolio.ui.views.dashboard.DataSeriesConfig;
 import name.abuchen.portfolio.ui.views.dashboard.DrawdownChartPeriods;
+import name.abuchen.portfolio.ui.views.dashboard.DrawdownCurrencyConfig;
 import name.abuchen.portfolio.ui.views.dashboard.ReportingPeriodConfig;
 import name.abuchen.portfolio.ui.views.dashboard.WidgetConfig;
 import name.abuchen.portfolio.ui.views.dashboard.WidgetDelegate;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
-import name.abuchen.portfolio.ui.views.dataseries.DataSeriesCache;
 import name.abuchen.portfolio.util.Interval;
 import name.abuchen.portfolio.util.TextUtil;
 
-public class DrawdownChartWidget extends WidgetDelegate<Object>
+public class DrawdownChartWidget extends WidgetDelegate<PerformanceIndex>
 {
     private final class HighlightConfig implements WidgetConfig
     {
@@ -120,6 +120,7 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
         addConfig(new ChartHeightConfig(this));
         addConfig(new HighlightConfig());
         addConfig(new SincePeakConfig());
+        addConfig(new DrawdownCurrencyConfig(this));
     }
 
     @Override
@@ -174,24 +175,15 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
     }
 
     @Override
-    public Supplier<Object> getUpdateTask()
+    public Supplier<PerformanceIndex> getUpdateTask()
     {
-        // just fill the cache - the chart series builder will look it up and
-        // pass it directly to the chart
-
-        DataSeriesCache cache = getDashboardData().getDataSeriesCache();
-
-        DataSeries serie = get(DataSeriesConfig.class).getDataSeries();
+        DataSeries series = get(DataSeriesConfig.class).getDataSeries();
         Interval interval = get(ReportingPeriodConfig.class).getReportingPeriod().toInterval(LocalDate.now());
-
-        return () -> {
-            cache.lookup(serie, interval);
-            return null;
-        };
+        return () -> get(DrawdownCurrencyConfig.class).calculateIndex(series, interval);
     }
 
     @Override
-    public void update(Object object)
+    public void update(PerformanceIndex performance)
     {
         title.setText(TextUtil.tooltip(getWidget().getLabel()));
 
@@ -206,11 +198,7 @@ public class DrawdownChartWidget extends WidgetDelegate<Object>
             chart.getAxisSet().getYAxis(0).getTick().setFormat(new AxisTickPercentNumberFormat("0.#%")); //$NON-NLS-1$
             chart.getAxisSet().getYAxis(0).getTick().setVisible(get(ChartShowYAxisConfig.class).getIsShowYAxis());
 
-            Interval reportingPeriod = get(ReportingPeriodConfig.class).getReportingPeriod()
-                            .toInterval(LocalDate.now());
-
-            index = getDashboardData().getDataSeriesCache()
-                            .lookup(get(DataSeriesConfig.class).getDataSeries(), reportingPeriod);
+            index = performance;
 
             replaceSeries();
             chart.adjustRange();
