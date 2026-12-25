@@ -23,6 +23,18 @@ Add verified author names and original PR links when importing external patches.
 - Documentation-only maintenance after r4 does not rebuild or requalify
   the application and does not change existing release tags or artifacts.
 
+## kibkib-v0.91.0-r4
+
+### Enhancement
+
+- **[Currency-neutral drawdowns](distribution/patches/currency-neutral-drawdown-overview.md)**.
+  Enable **Exclude FX** independently in the Drawdown overview and Drawdown chart.
+- **[Drawdown overview](distribution/patches/drawdown-overview-widget.md)**.
+  See the closing asset value on the displayed performance peak date next to the elapsed days and in the tooltip.
+- **[Currency performance charts](distribution/patches/currency-performance-charts.md)**
+  and **[dashboard widgets](distribution/patches/currency-performance-widgets.md)**.
+  Use the label **Net Performance excl. FX** for the neutral net performance series and indicator.
+
 ## kibkib-v0.91.0-r3
 
 ### Enhancement
