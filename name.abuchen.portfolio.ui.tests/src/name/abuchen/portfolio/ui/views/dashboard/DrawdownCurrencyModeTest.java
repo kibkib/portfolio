@@ -19,6 +19,7 @@ import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.preference.PreferenceStore;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -53,6 +54,12 @@ public class DrawdownCurrencyModeTest
 
     @Rule
     public TemporaryFolder folder = new TemporaryFolder();
+
+    @Before
+    public void initializeDisplay()
+    {
+        Display.getDefault();
+    }
 
     @Test
     public void actualAndNeutralPeaksDifferAndNeutralDrawdownMatchesTheChart()
@@ -164,7 +171,6 @@ public class DrawdownCurrencyModeTest
         var fixture = fixture("CZK", new int[] { 20, 20, 12, 40, 25, 30 }, 100, 80, 150, 90, 120, 110);
         var data = dashboardData(fixture.client());
         data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(period(0, 5)));
-        Display.getDefault();
         var delegate = (DrawdownChartWidget) WidgetFactory.DRAWDOWN_CHART.constructNewWidget(data);
         var other = WidgetFactory.DRAWDOWN_CHART.constructNewWidget(data);
         var config = delegate.get(DrawdownCurrencyConfig.class);
