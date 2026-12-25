@@ -1526,6 +1526,7 @@ public class Messages extends NLS
     public static String TooltipCurrentDrawdown;
     public static String TooltipDateOfExchangeRate;
     public static String TooltipDrawdownOverviewOngoing;
+    public static String TooltipDrawdownValueAtPeak;
     public static String TooltipFIRENumber;
     public static String TooltipHintPressAlt;
     public static String TooltipMaxDrawdown;

@@ -41,7 +41,7 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
     {
     }
 
-    record Overview(PeriodResult maximum, PeriodResult current, List<Duration> durations)
+    record Overview(PeriodResult maximum, PeriodResult current, List<Duration> durations, Money valueAtPeak)
     {
     }
 
@@ -256,7 +256,8 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
                         new PeriodResult(maximumInterval, drawdown.getMaxDrawdown(),
                                         Money.of(currency, delta[maximumEnd] - delta[maximumStart])),
                         new PeriodResult(currentInterval, currentDrawdown,
-                                        Money.of(currency, delta[lastDay] - delta[peakDay])), durations);
+                                        Money.of(currency, delta[lastDay] - delta[peakDay])), durations,
+                        Money.of(currency, index.getTotals()[peakDay]));
     }
 
     static double displayedDrawdown(double value)
@@ -294,9 +295,11 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         var currentInterval = overview.current().interval();
         var days = MessageFormat.format(Messages.LabelXDays, currentInterval.getDays());
         setNeutral(peak.primary(), Values.Date.format(currentInterval.getStart()));
-        setNeutral(peak.secondary(), days);
+        String peakValue = Values.Money.format(overview.valueAtPeak(), getClient().getBaseCurrency());
+        setNeutral(peak.secondary(), days + ", " + peakValue); //$NON-NLS-1$
         peak.setTooltip(detail(Messages.LabelPerformancePeak, longDate.format(currentInterval.getStart()))
-                        + "\n" + detail(Messages.LabelCurrentDrawdownDuration, days)); //$NON-NLS-1$
+                        + "\n" + detail(Messages.LabelCurrentDrawdownDuration, days) //$NON-NLS-1$
+                        + "\n" + detail(Messages.TooltipDrawdownValueAtPeak, peakValue)); //$NON-NLS-1$
 
         updateDrawdown(maximum, overview.maximum(), Messages.LabelMaxDrawdown);
         updateDrawdown(current, overview.current(), Messages.LabelCurrentDrawdown);
