@@ -39,7 +39,7 @@ import name.abuchen.portfolio.ui.views.trades.TradeElement;
 public class TradesTableViewerTest
 {
     @Test
-    public void tradeAmountsUseEachTransactionDate() throws Exception
+    public void optionalColumnsUseTheSelectedTradeInItsSecurityCurrency() throws Exception
     {
         Client client = new Client();
         Security security = new SecurityBuilder(CurrencyUnit.EUR)
@@ -51,12 +51,17 @@ public class TradesTableViewerTest
                         .buy(security, "2015-01-05", Values.Share.factorize(1), 10000)
                         .sell(security, "2015-01-09", Values.Share.factorize(2), 22000).addTo(client);
 
-        var trade = new TradeCollector(client, new TestCurrencyConverter(CurrencyUnit.EUR)).collect(security).get(0);
-        var converter = new TestCurrencyConverter(CurrencyUnit.USD);
-        assertThat(TradesTableViewer.transactionValue(trade, converter, true).getAmount(), is(23958L));
-        assertThat(TradesTableViewer.transactionValue(trade, converter, false).getAmount(), is(25989L));
-        assertThat(trade.getEntryValue().getAmount(), is(20000L));
-        assertThat(trade.getExitValue().getAmount(), is(22000L));
+        var trade = new TradeCollector(client, new TestCurrencyConverter(CurrencyUnit.USD)).collect(security).get(0);
+        var entry = TradesTableViewer.inSecurityCurrency((t, e) -> t.getEntryValue(), TradeCategory::getTotalEntryValue);
+        var exit = TradesTableViewer.inSecurityCurrency((t, e) -> t.getExitValue(), TradeCategory::getTotalExitValue);
+        var returns = TradesTableViewer.inSecurityCurrency((t, e) -> t.getReturn(), TradeCategory::getAverageReturn);
+
+        var groupedTrade = new TradeElement(trade, 0, 0.5);
+        assertThat(entry.apply(trade).getAmount(), is(20000L));
+        assertThat(exit.apply(trade).getAmount(), is(22000L));
+        assertThat(returns.apply(groupedTrade), closeTo(0.1, 0.0000001));
+        assertThat(trade.getEntryValue().getAmount(), is(23958L));
+        assertThat(trade.getExitValue().getAmount(), is(25989L));
     }
 
     @Test

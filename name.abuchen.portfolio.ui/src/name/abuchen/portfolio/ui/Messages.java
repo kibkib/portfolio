@@ -208,11 +208,13 @@ public class Messages extends NLS
     public static String ColumnEndDate;
     public static String ColumnEntity;
     public static String ColumnEntryValue;
+    public static String ColumnEntryValueSecurityCurrency;
     public static String ColumnErrorMessages;
     public static String ColumnEventType;
     public static String ColumnExchangeRate;
     public static String ColumnExDate;
     public static String ColumnExitValue;
+    public static String ColumnExitValueSecurityCurrency;
     public static String ColumnExpectedBalance;
     public static String ColumnExpectedReturn;
     public static String ColumnExpectedReturn_Description;
@@ -240,6 +242,7 @@ public class Messages extends NLS
     public static String ColumnInterest;
     public static String ColumnInterval;
     public static String ColumnIRR;
+    public static String ColumnIRRExcludingFx;
     public static String ColumnIRR_MenuLabel;
     public static String ColumnIRRPerformance;
     public static String ColumnIRRPerformanceOption;
@@ -337,6 +340,7 @@ public class Messages extends NLS
     public static String ColumnReferenceAccount;
     public static String ColumnRetired;
     public static String ColumnReturn;
+    public static String ColumnReturnExcludingFx;
     public static String ColumnSecurity;
     public static String ColumnSecurityExchange;
     public static String ColumnSecurityType;
