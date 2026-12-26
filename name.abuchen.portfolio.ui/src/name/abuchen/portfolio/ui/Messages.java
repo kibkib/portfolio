@@ -152,6 +152,7 @@ public class Messages extends NLS
     public static String ColumnCurrencyEffectPoints;
     public static String ColumnCurrencyGains;
     public static String ColumnCurrencyNeutralAbsolute;
+    public static String ColumnCurrencyNeutralIRR;
     public static String ColumnCurrencyNeutralTTWROR;
     public static String ColumnCurrencyProvider;
     public static String ColumnCurrentQuote;
