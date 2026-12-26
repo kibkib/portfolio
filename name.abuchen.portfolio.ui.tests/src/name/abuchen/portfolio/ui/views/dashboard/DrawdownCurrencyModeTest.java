@@ -40,6 +40,7 @@ import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.ReportingPeriod;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.util.chart.TimelineChart;
+import name.abuchen.portfolio.ui.util.swt.ColoredLabel;
 import name.abuchen.portfolio.ui.views.dashboard.charts.DrawdownChartWidget;
 import name.abuchen.portfolio.ui.views.dataseries.CurrencyPerformanceSeries.Metric;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
@@ -79,6 +80,13 @@ public class DrawdownCurrencyModeTest
         assertThat(neutral.valueAtPeak(), is(amount("CZK", 3000)));
         assertThat(neutral.maximum().netChange(), is(amount("CZK", -2400)));
         assertThat(neutral.current().netChange(), is(amount("CZK", -1200)));
+        var currentInterval = neutral.current().interval();
+        var standaloneDelta = data.calculate(series, currentInterval).calculateDelta();
+        var actualNetChange = Money.of("CZK", standaloneDelta[standaloneDelta.length - 1]);
+        assertThat(neutral.currentCurrencyEffect(), is(amount("CZK", 1500)));
+        assertThat(neutral.current().netChange().add(neutral.currentCurrencyEffect()), is(actualNetChange));
+        assertThat(actualNetChange, is(amount("CZK", 300)));
+        assertCurrentTooltip(widget, data, neutral);
         assertStandaloneAmounts(data, series, neutral);
 
         var values = data.getDataSeriesCache().lookupCurrency(series, period).series(Metric.TTWROR).values();
@@ -110,7 +118,7 @@ public class DrawdownCurrencyModeTest
 
         data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(period(0, 3)));
         var duringDrawdown = widget.getUpdateTask().get();
-        assertThat(duringDrawdown, is(DrawdownOverviewWidget.calculate(data.calculate(series, period(0, 3)))));
+        assertMatchesStandardWithoutCurrencyEffect(duringDrawdown, DrawdownOverviewWidget.calculate(data.calculate(series, period(0, 3))));
         assertThat(duringDrawdown.maximum().interval(), is(period(1, 2)));
         assertThat(duringDrawdown.maximum().netChange(), is(amount("USD", -60)));
         assertThat(duringDrawdown.current().netChange(), is(amount("USD", 0)));
@@ -118,7 +126,7 @@ public class DrawdownCurrencyModeTest
 
         data.setDefaultReportingPeriod(new ReportingPeriod.FromXtoY(period(0, 4)));
         var recovered = widget.getUpdateTask().get();
-        assertThat(recovered, is(DrawdownOverviewWidget.calculate(data.calculate(series, period(0, 4)))));
+        assertMatchesStandardWithoutCurrencyEffect(recovered, DrawdownOverviewWidget.calculate(data.calculate(series, period(0, 4))));
         assertThat(recovered.current().interval(), is(period(4, 4)));
         assertThat(recovered.current().drawdown(), is(0.0));
         assertThat(recovered.current().netChange(), is(amount("USD", 0)));
@@ -219,6 +227,49 @@ public class DrawdownCurrencyModeTest
                             .filter(action -> Messages.MenuResetLabel.equals(action.getText())).findFirst().orElseThrow().run();
             assertThat(delegate.getWidget().getLabel(), is(delegate.getDefaultLabel()));
             assertTrue(delegate.getWidget().getLabel().contains(Messages.LabelDrawdownExcludingFx));
+        }
+        finally
+        {
+            shell.dispose();
+        }
+    }
+
+    private static void assertMatchesStandardWithoutCurrencyEffect(DrawdownOverviewWidget.Overview neutral,
+                    DrawdownOverviewWidget.Overview standard)
+    {
+        assertThat(neutral.maximum(), is(standard.maximum()));
+        assertThat(neutral.current(), is(standard.current()));
+        assertThat(neutral.durations(), is(standard.durations()));
+        assertThat(neutral.valueAtPeak(), is(standard.valueAtPeak()));
+        assertThat(neutral.currentCurrencyEffect(), is(amount("USD", 0)));
+    }
+
+    private static void assertCurrentTooltip(DrawdownOverviewWidget widget, DashboardData data,
+                    DrawdownOverviewWidget.Overview overview)
+    {
+        var shell = new Shell(Display.getDefault());
+        try
+        {
+            var control = widget.createControl(shell, new DashboardResources(shell));
+            widget.update(overview);
+            var values = Arrays.stream(control.getChildren()).filter(ColoredLabel.class::isInstance)
+                            .map(ColoredLabel.class::cast).toList();
+            var tooltip = values.get(2).getToolTipText();
+            assertTrue(tooltip.contains(Messages.LabelCurrencyNeutralNetPerformance));
+            assertTrue(tooltip.contains(Messages.LabelCurrencyEffectAbsolute));
+            assertTrue(tooltip.contains(Messages.TooltipDrawdownNetPerformanceIncludingFx));
+            for (int value : new int[] { -1200, 1500, 300 })
+                assertTrue(tooltip.contains(Values.Money.format(amount("CZK", value), "CZK")));
+            assertFalse(values.get(1).getToolTipText().contains(Messages.LabelCurrencyEffectAbsolute));
+
+            var original = new DrawdownOverviewWidget(WidgetFactory.DRAWDOWN_OVERVIEW.constructWidget(), data);
+            var originalControl = original.createControl(shell, new DashboardResources(shell));
+            original.update(original.getUpdateTask().get());
+            var originalCurrent = Arrays.stream(originalControl.getChildren()).filter(ColoredLabel.class::isInstance)
+                            .map(ColoredLabel.class::cast).skip(2).findFirst().orElseThrow().getToolTipText();
+            assertTrue(originalCurrent.contains(Messages.LabelDelta));
+            assertFalse(originalCurrent.contains(Messages.LabelCurrencyEffectAbsolute));
+            assertFalse(originalCurrent.contains(Messages.TooltipDrawdownNetPerformanceIncludingFx));
         }
         finally
         {

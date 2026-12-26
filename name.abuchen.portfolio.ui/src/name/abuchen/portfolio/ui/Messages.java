@@ -1592,6 +1592,7 @@ public class Messages extends NLS
     public static String TooltipAverageHoldingPeriod;
     public static String TooltipCurrentDrawdown;
     public static String TooltipDateOfExchangeRate;
+    public static String TooltipDrawdownNetPerformanceIncludingFx;
     public static String TooltipDrawdownOverviewOngoing;
     public static String TooltipDrawdownValueAtPeak;
     public static String TooltipFIRENumber;
