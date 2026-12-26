@@ -100,6 +100,12 @@ public enum WidgetFactory
                                     .with((ds, period) -> data.calculate(ds, period).getPerformanceIRR()) //
                                     .build()),
 
+    CURRENCY_NEUTRAL_IRR(Messages.ColumnCurrencyNeutralIRR, Messages.ClientEditorLabelPerformance,
+                    (widget, data) -> IndicatorWidget.<Double>create(widget, data)
+                                    .with(Values.AnnualizedPercent2)
+                                    .with((series, period) -> data.getDataSeriesCache().lookupCurrencyIrr(series, period))
+                                    .build()),
+
     ABSOLUTE_CHANGE(Messages.LabelAbsoluteChange, Messages.LabelStatementOfAssets, //
                     (widget, data) -> IndicatorWidget.<Money>create(widget, data) //
                                     .with(Values.Money) //
