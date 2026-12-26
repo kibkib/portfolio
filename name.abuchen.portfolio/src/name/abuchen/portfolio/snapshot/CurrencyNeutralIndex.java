@@ -20,6 +20,7 @@ import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.ExchangeRate;
 import name.abuchen.portfolio.snapshot.filter.NativeCurrencyPerformance;
 import name.abuchen.portfolio.util.Dates;
+import name.abuchen.portfolio.util.Interval;
 
 /** Reuses the index's daily return formula with closing rates and reconciled flows. */
 public final class CurrencyNeutralIndex
