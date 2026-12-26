@@ -3,6 +3,7 @@ package name.abuchen.portfolio.snapshot.trades;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
 
 import name.abuchen.portfolio.model.Classification;
@@ -59,6 +60,11 @@ public class TradeTotals
     public List<Trade> getTrades()
     {
         return List.copyOf(trades);
+    }
+
+    public Optional<TradeCategory> inSecurityCurrency()
+    {
+        return aggregate.inSecurityCurrency();
     }
 
     public String getCurrencyCode()

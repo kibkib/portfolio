@@ -7,6 +7,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import name.abuchen.portfolio.math.IRR;
@@ -17,6 +18,7 @@ import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.MoneyCollectors;
 import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.util.LazyValue;
 import name.abuchen.portfolio.util.TextUtil;
 
 public class TradeCategory
@@ -129,7 +131,9 @@ public class TradeCategory
     private final Classification taxonomyClassification;
     private final CurrencyConverter converter;
     private final String currencyKey;
+    private final boolean useTransactionExchangeRates;
     private final List<WeightedTrade> weightedTrades = new ArrayList<>();
+    private LazyValue<Optional<TradeCategory>> inSecurityCurrency = new LazyValue<>(this::calculateInSecurityCurrency);
 
     // lazy calculations
     private Money totalEntryValue;
@@ -148,6 +152,12 @@ public class TradeCategory
 
     /* package */ TradeCategory(Classification classification, CurrencyConverter converter)
     {
+        this(classification, converter, false);
+    }
+
+    private TradeCategory(Classification classification, CurrencyConverter converter, boolean useTransactionExchangeRates)
+    {
+        this.useTransactionExchangeRates = useTransactionExchangeRates;
         this.classification = classification;
         this.taxonomyClassification = classification;
         this.converter = converter;
@@ -169,6 +179,7 @@ public class TradeCategory
      */
     /* package */ TradeCategory(Classification classification, CurrencyConverter converter, String currencyCode)
     {
+        this.useTransactionExchangeRates = false;
         this.converter = converter.with(currencyCode);
         this.currencyKey = this.converter.getTermCurrency();
         this.taxonomyClassification = classification;
@@ -197,6 +208,28 @@ public class TradeCategory
     {
         this.weightedTrades.add(new WeightedTrade(trade, weight));
         this.calculated = false;
+        this.inSecurityCurrency = new LazyValue<>(this::calculateInSecurityCurrency);
+    }
+
+    /** Returns the existing aggregation in the common security currency, when there is one. */
+    public Optional<TradeCategory> inSecurityCurrency()
+    {
+        return inSecurityCurrency.get();
+    }
+
+    private Optional<TradeCategory> calculateInSecurityCurrency()
+    {
+        if (weightedTrades.isEmpty())
+            return Optional.empty();
+
+        String currency = weightedTrades.get(0).trade.getSecurity().getCurrencyCode();
+        if (currency == null || weightedTrades.stream()
+                        .anyMatch(item -> !currency.equals(item.trade.getSecurity().getCurrencyCode())))
+            return Optional.empty();
+
+        var nativeCategory = new TradeCategory(classification, converter.with(currency), true);
+        weightedTrades.forEach(item -> nativeCategory.addTrade(item.trade.inSecurityCurrency().orElseThrow(), item.weight));
+        return Optional.of(nativeCategory);
     }
 
     public List<Trade> getTrades()
@@ -329,10 +362,12 @@ public class TradeCategory
             // Collect cash flows from all transactions in this trade
             for (TransactionPair<PortfolioTransaction> txPair : trade.getTransactions())
             {
-                LocalDate date = txPair.getTransaction().getDateTime().toLocalDate();
-                double amount = txPair.getTransaction().getMonetaryAmount()
-                                .with(converter.at(txPair.getTransaction().getDateTime())).getAmount()
-                                / Values.Amount.divider();
+                var transaction = txPair.getTransaction();
+                LocalDate date = transaction.getDateTime().toLocalDate();
+                // Use the same settlement conversion as the individual native-currency trade.
+                Money netAmount = useTransactionExchangeRates ? transaction.getMonetaryAmount(converter)
+                                : transaction.getMonetaryAmount().with(converter.at(transaction.getDateTime()));
+                double amount = netAmount.getAmount() / Values.Amount.divider();
 
                 // Apply weight to the cash flow
                 amount *= weight;

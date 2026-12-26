@@ -1,6 +1,5 @@
 package name.abuchen.portfolio.ui.views;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -29,8 +28,6 @@ import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Named;
 import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.model.TransactionPair;
-import name.abuchen.portfolio.money.CurrencyConverter;
-import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.money.Values;
@@ -54,7 +51,6 @@ import name.abuchen.portfolio.ui.util.viewers.NumberColorLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.ui.util.viewers.SharesLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
-import name.abuchen.portfolio.ui.util.viewers.TransactionValueCurrencyColumn;
 import name.abuchen.portfolio.ui.util.viewers.ToolTipCustomProviderSupport;
 import name.abuchen.portfolio.ui.views.columns.IsinColumn;
 import name.abuchen.portfolio.ui.views.columns.NameColumn;
@@ -159,34 +155,47 @@ public class TradesTableViewer
         };
     }
 
-    static Money transactionValue(Trade trade, CurrencyConverter converter, boolean entry)
+    static <T> Function<Object, T> inSecurityCurrency(BiFunction<Trade, Object, T> tradeValue,
+                    Function<TradeCategory, T> categoryValue)
     {
-        // An open trade's exit value is a market valuation, dated today.
-        if (!entry && !trade.isClosed())
-            return converter.convert(LocalDate.now(), trade.getExitValue());
-
-        return Money.of(converter.getTermCurrency(), trade.getTransactions().stream()
-                        .map(TransactionPair::getTransaction)
-                        .filter(t -> entry ? t.getType().isPurchase() == trade.isLong()
-                                        : t.getType().isLiquidation() == trade.isLong())
-                        .mapToLong(t -> t.getMonetaryAmount(converter).getAmount()).sum());
+        return tradeAggregateValue(
+                        (trade, element) -> trade.inSecurityCurrency().map(nativeTrade -> tradeValue.apply(nativeTrade, element))
+                                        .orElse(null),
+                        category -> category.inSecurityCurrency().map(categoryValue).orElse(null),
+                        totals -> totals.inSecurityCurrency().map(categoryValue).orElse(null));
     }
 
-    private static Money transactionValue(Object element, CurrencyConverter converter, boolean entry)
+    private void addSecurityCurrencyMoneyColumn(String id, String label, String group, Function<Trade, Money> tradeValue,
+                    Function<TradeCategory, Money> categoryValue)
     {
-        Trade trade = asTrade(element);
-        if (trade != null)
-            return applyWeight(transactionValue(trade, converter, entry), getTradeWeight(element));
+        var value = inSecurityCurrency((trade, element) -> applyWeight(tradeValue.apply(trade), getTradeWeight(element)),
+                        categoryValue);
+        var column = new Column(id, label, SWT.RIGHT, 100);
+        column.setGroupLabel(group);
+        column.setLabelProvider(withBoldFont(new ColumnLabelProvider()
+        {
+            @Override
+            public String getText(Object element)
+            {
+                Money amount = value.apply(element);
+                return amount != null ? Values.Money.format(amount) : null;
+            }
+        }));
+        column.setSorter(ColumnViewerSorter.create(toComparable(value)));
+        column.setVisible(false);
+        support.addColumn(column);
+    }
 
-        TradeCategory category = asCategory(element);
-        if (category != null)
-            return Money.of(converter.getTermCurrency(), category.getTradeAssignments().stream()
-                            .mapToLong(a -> applyWeight(transactionValue(a.getTrade(), converter, entry), a.getWeight())
-                                            .getAmount()).sum());
-
-        TradeTotals totals = asTotals(element);
-        return totals != null ? Money.of(converter.getTermCurrency(), totals.getTrades().stream()
-                        .mapToLong(t -> transactionValue(t, converter, entry).getAmount()).sum()) : null;
+    private void addSecurityCurrencyReturnColumn(String id, String label, String group, Function<Trade, Double> tradeValue,
+                    Function<TradeCategory, Double> categoryValue)
+    {
+        var value = inSecurityCurrency((trade, element) -> tradeValue.apply(trade), categoryValue);
+        var column = new Column(id, label, SWT.RIGHT, 100);
+        column.setGroupLabel(group);
+        column.setLabelProvider(withBoldFont(new NumberColorLabelProvider<>(Values.Percent2, value)));
+        column.setSorter(ColumnViewerSorter.create(toComparable(value)));
+        column.setVisible(false);
+        support.addColumn(column);
     }
 
     private String formatMoney(Money money)
@@ -506,9 +515,8 @@ public class TradesTableViewer
         column.setSorter(ColumnViewerSorter.create(toComparable(entryValue)));
         support.addColumn(column);
 
-        TransactionValueCurrencyColumn.add(support, view.getClient(),
-                        view.getFromContext(ExchangeRateProviderFactory.class), "trade-entry-value-currency", //$NON-NLS-1$
-                        Messages.ColumnEntryValue, (converter, e) -> transactionValue(e, converter, true));
+        addSecurityCurrencyMoneyColumn("trade-entry-value-currency", Messages.ColumnEntryValueSecurityCurrency, //$NON-NLS-1$
+                        Messages.ColumnEntryValue, Trade::getEntryValue, TradeCategory::getTotalEntryValue);
 
         column = new Column("entryvalue-mvavg", //$NON-NLS-1$
                         Messages.ColumnEntryValue + " (" + CostMethod.MOVING_AVERAGE.getAbbreviation() + ")", //$NON-NLS-1$ //$NON-NLS-2$
@@ -602,9 +610,8 @@ public class TradesTableViewer
         column.setSorter(ColumnViewerSorter.create(toComparable(exitValue)));
         support.addColumn(column);
 
-        TransactionValueCurrencyColumn.add(support, view.getClient(),
-                        view.getFromContext(ExchangeRateProviderFactory.class), "trade-exit-value-currency", //$NON-NLS-1$
-                        Messages.ColumnExitValue, (converter, e) -> transactionValue(e, converter, false));
+        addSecurityCurrencyMoneyColumn("trade-exit-value-currency", Messages.ColumnExitValueSecurityCurrency, //$NON-NLS-1$
+                        Messages.ColumnExitValue, Trade::getExitValue, TradeCategory::getTotalExitValue);
 
         Function<Trade, Money> averageSellPrice = t -> {
             if (t.getShares() == 0)
@@ -711,6 +718,9 @@ public class TradesTableViewer
         column.setSorter(ColumnViewerSorter.create(toComparable(irrValue)));
         support.addColumn(column);
 
+        addSecurityCurrencyReturnColumn("trade-irr-excl-fx", Messages.ColumnIRRExcludingFx, Messages.ColumnIRR, //$NON-NLS-1$
+                        Trade::getIRR, TradeCategory::getAverageIRR);
+
         column = new Column("return", Messages.ColumnReturn, SWT.RIGHT, 80); //$NON-NLS-1$
         column.setGroupLabel(Messages.ColumnReturn);
         column.setMenuLabel(Messages.ColumnReturn + " (" + CostMethod.FIFO.getLabel() + ")"); //$NON-NLS-1$ //$NON-NLS-2$
@@ -719,6 +729,10 @@ public class TradesTableViewer
         column.setSorter(ColumnViewerSorter.create(toComparable(returnValue)));
         column.setVisible(false);
         support.addColumn(column);
+
+        addSecurityCurrencyReturnColumn("trade-return-excl-fx", Messages.ColumnReturnExcludingFx, Messages.ColumnReturn, //$NON-NLS-1$
+                        Trade::getReturn, category -> category.getTotalEntryValue().isZero() ? null
+                                        : category.getAverageReturn());
 
         column = new Column("return-mavg", //$NON-NLS-1$
                         Messages.ColumnReturn + " (" + CostMethod.MOVING_AVERAGE.getAbbreviation() + ")", //$NON-NLS-1$ //$NON-NLS-2$

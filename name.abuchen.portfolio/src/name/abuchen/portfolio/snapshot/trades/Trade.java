@@ -69,6 +69,7 @@ public class Trade implements Adaptable
     private long holdingPeriod;
     private double irr;
 
+    private LazyValue<Trade> inSecurityCurrency;
     private LazyValue<Money> entryValueMovingAverage;
     private LazyValue<Money> entryValueMovingAverageWithoutTaxesAndFees;
 
@@ -154,11 +155,33 @@ public class Trade implements Adaptable
         this.setStart(transactions.get(0).getTransaction().getDateTime());
 
         calculateIRR(converter);
+        this.inSecurityCurrency = new LazyValue<>(() -> calculateInSecurityCurrency(client, converter, snapshotCache));
 
         this.entryValueMovingAverage = new LazyValue<>(
                         () -> getMovingAverageCost(client, converter, snapshotCache, TaxesAndFees.INCLUDED));
         this.entryValueMovingAverageWithoutTaxesAndFees = new LazyValue<>(
                         () -> getMovingAverageCost(client, converter, snapshotCache, TaxesAndFees.NOT_INCLUDED));
+    }
+
+    private Trade calculateInSecurityCurrency(Client client, CurrencyConverter converter, SnapshotCache snapshotCache)
+    {
+        String currency = security.getCurrencyCode();
+        if (currency.equals(entryValue.getCurrencyCode()))
+            return this;
+
+        // Reuse the collector's allocated transactions, including its split trades and charges.
+        var nativeTrade = new Trade(security, portfolio, shares);
+        nativeTrade.end = end;
+        nativeTrade.realClosingTransaction = realClosingTransaction;
+        nativeTrade.transactions = new ArrayList<>(transactions);
+        nativeTrade.calculate(client, converter.with(currency), snapshotCache);
+        return nativeTrade;
+    }
+
+    /** Returns the same trade valued in its security's own currency. */
+    public Optional<Trade> inSecurityCurrency()
+    {
+        return security.getCurrencyCode() != null ? Optional.of(inSecurityCurrency.get()) : Optional.empty();
     }
 
     private void calculateIRR(CurrencyConverter converter)
