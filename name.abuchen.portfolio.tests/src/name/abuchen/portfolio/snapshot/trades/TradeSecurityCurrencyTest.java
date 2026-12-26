@@ -96,6 +96,7 @@ public class TradeSecurityCurrencyTest
                         .buy(eurSecurity, "2015-01-02", Values.Share.factorize(1), 8000)
                         .sell(eurSecurity, "2015-01-09", Values.Share.factorize(1), 8600).addTo(client);
         addExchangeRates(client, EUR, USD, 1.2, 1.3, 1.1);
+        addExchangeRates(client, EUR, CZK, 24, 23, 26);
         portfolio.getTransactions().stream().filter(t -> t.getSecurity() == usdSecurity).forEach(t -> {
             boolean buy = t.getType() == PortfolioTransaction.Type.BUY;
             t.addUnit(new Unit(Unit.Type.GROSS_VALUE, Money.of(EUR, buy ? 8000 : 9600),
@@ -126,6 +127,28 @@ public class TradeSecurityCurrencyTest
         category.addTrade(otherTrade, 1.0);
         assertThat(category.inSecurityCurrency().isEmpty(), is(true));
         assertThat(category.getTotalEntryValue().getCurrencyCode(), is(EUR));
+
+        // The entire USD trade is translated at the final USD/EUR rate of 1/1.1.
+        var buyDate = LocalDate.parse("2015-01-02");
+        var sellDate = LocalDate.parse("2015-01-09");
+        var expectedMixedIrr = IRR.calculate(List.of(buyDate, sellDate), List.of(-173.18, 192.82));
+        var expectedWeightedIrr = IRR.calculate(List.of(buyDate, sellDate), List.of(-126.59, 139.41));
+        var mixedCategory = category.withoutFxEffect().orElseThrow();
+        assertThat(mixedCategory.getAverageReturn(), closeTo(1282d / 12659, TOLERANCE));
+        assertThat(mixedCategory.getAverageIRR(), closeTo(expectedWeightedIrr, TOLERANCE));
+
+        for (String reportCurrency : List.of(CZK, EUR, USD))
+        {
+            client.setBaseCurrency(reportCurrency);
+            var reportConverter = converter.with(reportCurrency);
+            var reportCollector = new TradeCollector(client, reportConverter);
+            var rows = List.of(reportCollector.collect(usdSecurity).get(0), reportCollector.collect(eurSecurity).get(0));
+            var reportTotals = new TradeTotals(new TradesGroupedByTaxonomy(null, rows, reportConverter));
+            assertThat(reportTotals.inSecurityCurrency().isEmpty(), is(true));
+            var fxNeutral = reportTotals.withoutFxEffect().orElseThrow();
+            assertThat(fxNeutral.getAverageReturn(), closeTo(1964d / 17318, TOLERANCE));
+            assertThat(fxNeutral.getAverageIRR(), closeTo(expectedMixedIrr, TOLERANCE));
+        }
     }
 
     private static void addExchangeRates(Client client, String source, String target, double... rates)
