@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.ui.views.dataseries;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -19,6 +20,7 @@ import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.snapshot.PerformanceIndex;
+import name.abuchen.portfolio.snapshot.filter.NativeCurrencyPerformance;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyPortfolio;
 import name.abuchen.portfolio.snapshot.filter.WithoutTaxesFilter;
@@ -61,6 +63,16 @@ public class DataSeriesCache
         var key = new CacheKey(base.getUUID(), interval);
         return currencyCache.computeIfAbsent(key,
                         ignored -> new CurrencyPerformanceSeries(lookup(base, interval)));
+    }
+
+    public double lookupCurrencyIrr(DataSeries series, Interval period)
+    {
+        if (series.getType() != DataSeries.Type.SECURITY)
+            return lookupCurrency(series, period).irr();
+
+        var record = NativeCurrencyPerformance.calculate(client, (Security) series.getInstance(), converter,
+                        period.capEnd(LocalDate.now()));
+        return record != null ? record.getIrr() : 0d;
     }
 
     public PerformanceIndex lookup(DataSeries series, Interval reportingPeriod)

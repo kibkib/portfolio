@@ -26,6 +26,7 @@ public final class CurrencyPerformanceSeries
 
     private final PerformanceIndex standard;
     private PerformanceIndex neutral;
+    private Double neutralIrr;
     private long[] actualAmounts;
     private long[] neutralAmounts;
 
@@ -56,6 +57,13 @@ public final class CurrencyPerformanceSeries
     {
         double value = neutral().getFinalAccumulatedPercentage();
         return metric == Metric.POINTS_EFFECT ? standard.getFinalAccumulatedPercentage() - value : value;
+    }
+
+    public synchronized double irr()
+    {
+        if (neutralIrr == null)
+            neutralIrr = CurrencyNeutralIndex.calculateIrr(standard);
+        return neutralIrr;
     }
 
     public synchronized Money amount(Metric metric)
