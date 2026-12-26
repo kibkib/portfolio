@@ -30,6 +30,7 @@ import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.ValueColorScheme;
 import name.abuchen.portfolio.ui.util.swt.ColoredLabel;
 import name.abuchen.portfolio.ui.views.dataseries.CurrencyPerformanceSeries.Metric;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
 import name.abuchen.portfolio.util.Interval;
 import name.abuchen.portfolio.util.TextUtil;
 
@@ -43,7 +44,8 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
     {
     }
 
-    record Overview(PeriodResult maximum, PeriodResult current, List<Duration> durations, Money valueAtPeak)
+    record Overview(PeriodResult maximum, PeriodResult current, List<Duration> durations, Money valueAtPeak,
+                    Money currentCurrencyEffect)
     {
     }
 
@@ -215,11 +217,19 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
             if (actual.getFirstDataPoint().isEmpty())
                 return null;
 
-            // Match Net Performance excl. FX for each loss interval, including its closing rates.
+            // Both measures use the same period-scoped index, including its closing rates.
             return calculate(currency.calculateIndex(series, period), actual,
-                            interval -> interval.getDays() == 0 ? Money.of(actual.getCurrency(), 0)
-                                            : data.getDataSeriesCache().lookupCurrency(series, interval).amount(Metric.ABSOLUTE));
+                            interval -> netChange(interval, Metric.ABSOLUTE, series, actual.getCurrency()),
+                            interval -> netChange(interval, Metric.ABSOLUTE_EFFECT, series, actual.getCurrency()));
         };
+    }
+
+    private Money netChange(Interval interval, Metric metric, DataSeries series, String currency)
+    {
+        if (interval.getDays() == 0)
+            return Money.of(currency, 0);
+
+        return getDashboardData().getDataSeriesCache().lookupCurrency(series, interval).amount(metric);
     }
 
     static Overview calculate(PerformanceIndex index)
@@ -234,10 +244,11 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
             int start = Arrays.binarySearch(dates, interval.getStart());
             int end = Arrays.binarySearch(dates, interval.getEnd());
             return Money.of(index.getCurrency(), delta[end] - delta[start]);
-        });
+        }, null);
     }
 
-    private static Overview calculate(PerformanceIndex index, PerformanceIndex actual, Function<Interval, Money> netChange)
+    private static Overview calculate(PerformanceIndex index, PerformanceIndex actual, Function<Interval, Money> netChange,
+                    Function<Interval, Money> currencyEffect)
     {
         var dates = index.getDates();
         var firstDataPoint = index.getFirstDataPoint();
@@ -280,7 +291,8 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         return new Overview(
                         new PeriodResult(maximumInterval, drawdown.getMaxDrawdown(), netChange.apply(maximumInterval)),
                         new PeriodResult(currentInterval, currentDrawdown, netChange.apply(currentInterval)), durations,
-                        Money.of(actual.getCurrency(), actual.getTotals()[valuationDay]));
+                        Money.of(actual.getCurrency(), actual.getTotals()[valuationDay]),
+                        currencyEffect != null ? currencyEffect.apply(currentInterval) : null);
     }
 
     static double displayedDrawdown(double value)
@@ -324,8 +336,8 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
                         + "\n" + detail(Messages.LabelCurrentDrawdownDuration, days) //$NON-NLS-1$
                         + "\n" + detail(Messages.TooltipDrawdownValueAtPeak, peakValue)); //$NON-NLS-1$
 
-        updateDrawdown(maximum, overview.maximum(), Messages.LabelMaxDrawdown);
-        updateDrawdown(current, overview.current(), Messages.LabelCurrentDrawdown);
+        updateDrawdown(maximum, overview.maximum(), Messages.LabelMaxDrawdown, null);
+        updateDrawdown(current, overview.current(), Messages.LabelCurrentDrawdown, overview.currentCurrencyEffect());
     }
 
     private void updateDurations(List<Duration> durations)
@@ -350,7 +362,7 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         }
     }
 
-    private void updateDrawdown(Column column, PeriodResult result, String heading)
+    private void updateDrawdown(Column column, PeriodResult result, String heading, Money currencyEffect)
     {
         var scheme = ValueColorScheme.current();
         double loss = displayedDrawdown(result.drawdown());
@@ -366,9 +378,17 @@ public class DrawdownOverviewWidget extends WidgetDelegate<DrawdownOverviewWidge
         column.secondary().setTextColor(money.isNegative() ? scheme.negativeForeground() : scheme.positiveForeground());
 
         var range = DrawdownTooltip.range(result.interval());
-        column.setTooltip(range + "\n" + detail(heading, percentage) + "\n" //$NON-NLS-1$ //$NON-NLS-2$
-                        + detail(get(DrawdownCurrencyConfig.class).isEnabled()
-                                        ? Messages.LabelCurrencyNeutralNetPerformance : Messages.LabelDelta, amount));
+        boolean neutral = get(DrawdownCurrencyConfig.class).isEnabled();
+        String tooltip = range + "\n" + detail(heading, percentage) + "\n" //$NON-NLS-1$ //$NON-NLS-2$
+                        + detail(neutral ? Messages.LabelCurrencyNeutralNetPerformance : Messages.LabelDelta, amount);
+        if (neutral && currencyEffect != null)
+        {
+            String currency = getClient().getBaseCurrency();
+            tooltip += "\n" + detail(Messages.LabelCurrencyEffectAbsolute, Values.Money.format(currencyEffect, currency)); //$NON-NLS-1$
+            tooltip += "\n" + detail(Messages.TooltipDrawdownNetPerformanceIncludingFx, //$NON-NLS-1$
+                            Values.Money.format(money.add(currencyEffect), currency));
+        }
+        column.setTooltip(tooltip);
     }
 
     private static void setNeutral(ColoredLabel label, String text)
