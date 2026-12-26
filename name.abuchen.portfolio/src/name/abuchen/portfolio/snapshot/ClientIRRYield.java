@@ -4,6 +4,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 
 import name.abuchen.portfolio.math.IRR;
 import name.abuchen.portfolio.model.Account;
@@ -21,6 +23,12 @@ public class ClientIRRYield
 {
     public static ClientIRRYield create(Client client, ClientSnapshot snapshotStart, ClientSnapshot snapshotEnd)
     {
+        return create(client, snapshotStart, snapshotEnd, Map.of());
+    }
+
+    /* package */ static ClientIRRYield create(Client client, ClientSnapshot snapshotStart, ClientSnapshot snapshotEnd,
+                    Map<LocalDate, Long> netFlowAdjustments)
+    {
         Interval interval = Interval.of(snapshotStart.getTime(), snapshotEnd.getTime());
 
         List<Transaction> transactions = new ArrayList<>();
@@ -31,6 +39,25 @@ public class ClientIRRYield
         List<LocalDate> dates = new ArrayList<>();
         List<Double> values = new ArrayList<>();
         collectDatesAndValues(interval, snapshotStart, snapshotEnd, transactions, dates, values);
+
+        if (!netFlowAdjustments.isEmpty())
+        {
+            // Reconcile on the original dates without changing the order of the cash flows.
+            Map<LocalDate, Double> flows = new TreeMap<>();
+            for (int i = 0; i < dates.size(); i++)
+                flows.merge(dates.get(i), values.get(i), Double::sum);
+
+            netFlowAdjustments.forEach((date, amount) -> flows.merge(date, amount / Values.Amount.divider(), Double::sum));
+            dates.clear();
+            values.clear();
+            flows.forEach((date, amount) -> {
+                if (amount != 0)
+                {
+                    dates.add(date);
+                    values.add(amount);
+                }
+            });
+        }
 
         double irr = 0d;
 

@@ -161,6 +161,7 @@ public class StatementOfAssetsViewer
         private final Interval globalInterval;
         private final Map<Interval, Map<Security, java.util.Optional<LazySecurityPerformanceRecord>>> nativePerformance = new HashMap<>();
         private final Map<PerformanceIndex, Double> neutralIndexes = new HashMap<>();
+        private final Map<PerformanceIndex, Double> neutralIrr = new HashMap<>();
         private Set<CacheKey> calculated = new HashSet<>();
         private final Map<PercentageKey, OptionalDouble> percentageTotals = new HashMap<>();
 
@@ -198,6 +199,13 @@ public class StatementOfAssetsViewer
                                 .getValue(element, currency, interval);
                 return actual == null ? null : actual.subtract(neutral);
             }
+
+            if (metric == CurrencyMetric.IRR)
+                return new ElementValueProvider(record -> {
+                    var nativeRecord = nativeRecord(record.getSecurity(), interval);
+                    return nativeRecord == null ? null : nativeRecord.getIrr();
+                }, null, index -> neutralIrr.computeIfAbsent(index, CurrencyNeutralIndex::calculateIrr))
+                                .getValue(element, currency, interval);
 
             var neutral = (Double) new ElementValueProvider(record -> {
                 var nativeRecord = nativeRecord(record.getSecurity(), interval);
@@ -1115,13 +1123,14 @@ public class StatementOfAssetsViewer
 
     /* package */ enum CurrencyMetric
     {
-        ABSOLUTE, TTWROR, ABSOLUTE_EFFECT, POINTS_EFFECT
+        ABSOLUTE, TTWROR, IRR, ABSOLUTE_EFFECT, POINTS_EFFECT
     }
 
     private void addCurrencyColumns(List<ReportingPeriod> options)
     {
         addCurrencyColumn("neutralAbsolute", Messages.ColumnCurrencyNeutralAbsolute, CurrencyMetric.ABSOLUTE, options); //$NON-NLS-1$
         addCurrencyColumn("neutralTtwror", Messages.ColumnCurrencyNeutralTTWROR, CurrencyMetric.TTWROR, options); //$NON-NLS-1$
+        addCurrencyColumn("neutralIrr", Messages.ColumnCurrencyNeutralIRR, CurrencyMetric.IRR, options); //$NON-NLS-1$
         addCurrencyColumn("currencyEffectAbsolute", Messages.ColumnCurrencyEffectAbsolute, CurrencyMetric.ABSOLUTE_EFFECT, options); //$NON-NLS-1$
         addCurrencyColumn("currencyEffectPoints", Messages.ColumnCurrencyEffectPoints, CurrencyMetric.POINTS_EFFECT, options); //$NON-NLS-1$
     }

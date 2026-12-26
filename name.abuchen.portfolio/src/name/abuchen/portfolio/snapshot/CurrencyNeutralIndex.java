@@ -5,11 +5,18 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
+import java.util.stream.Stream;
 
+import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AccountTransferEntry;
 import name.abuchen.portfolio.model.BuySellEntry;
+import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.PortfolioTransaction;
+import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.CurrencyConverter;
+import name.abuchen.portfolio.money.CurrencyUnit;
 import name.abuchen.portfolio.money.ExchangeRate;
 import name.abuchen.portfolio.snapshot.filter.NativeCurrencyPerformance;
 import name.abuchen.portfolio.util.Dates;
@@ -19,6 +26,12 @@ public final class CurrencyNeutralIndex
 {
     private CurrencyNeutralIndex()
     {
+    }
+
+    @FunctionalInterface
+    private interface FlowAdjustment
+    {
+        void apply(LocalDate date, long amount, boolean inbound);
     }
 
     private static final class ClosingConverter implements CurrencyConverter
@@ -58,22 +71,52 @@ public final class CurrencyNeutralIndex
         var interval = standard.getReportInterval().capEnd(LocalDate.now());
         var fixed = new ClosingConverter(historical, interval.getEnd());
         var index = new ClientIndex(standard.getClient(), fixed, interval);
-        index.calculate(new ArrayList<>(), current -> reconcile(current, historical));
+        index.calculate(new ArrayList<>(), current -> reconcile(current.getClient(), interval, fixed, historical,
+                        (date, amount, inbound) -> {
+                            int day = Dates.daysBetween(interval.getStart(), date);
+                            var flows = inbound ? current.inboundTransferals : current.outboundTransferals;
+                            flows[day] += amount;
+                        }));
         return index.getFinalAccumulatedPercentage();
     }
 
-    private static void reconcile(ClientIndex index, CurrencyConverter historical)
+    public static double calculateIrr(PerformanceIndex standard)
     {
-        var interval = index.getReportInterval();
-        var fixed = index.getCurrencyConverter();
+        var interval = standard.getReportInterval().capEnd(LocalDate.now());
+        if (interval.getDays() <= 0)
+            return 0d;
+        if (standard instanceof SecurityIndex benchmark)
+            return benchmark.getCurrencyNeutralIrr();
+
+        var client = standard.getClient();
+        var historical = standard.getCurrencyConverter();
+        // Keep the conversion basis independent of the displayed report currency.
+        var accountCurrencies = client.getAccounts().stream().map(Account::getCurrencyCode);
+        var securityCurrencies = client.getPortfolios().stream().flatMap(portfolio -> portfolio.getTransactions().stream())
+                        .filter(transaction -> !transaction.getDateTime().toLocalDate().isAfter(interval.getEnd()))
+                        .map(PortfolioTransaction::getSecurity).map(Security::getCurrencyCode);
+        String referenceCurrency = Stream.concat(accountCurrencies, securityCurrencies).filter(Objects::nonNull)
+                        .min(String::compareTo).orElse(CurrencyUnit.EUR);
+        var fixed = new ClosingConverter(historical.with(referenceCurrency), interval.getEnd());
+        var adjustments = new HashMap<LocalDate, Long>();
+        reconcile(client, interval, fixed, historical,
+                        (date, amount, inbound) -> adjustments.merge(date, inbound ? -amount : amount, Long::sum));
+        adjustments.values().removeIf(amount -> amount == 0);
+
+        return ClientIRRYield.create(client, ClientSnapshot.create(client, fixed, interval.getStart()),
+                        ClientSnapshot.create(client, fixed, interval.getEnd()), adjustments).getIrr();
+    }
+
+    private static void reconcile(Client client, Interval interval, CurrencyConverter fixed, CurrencyConverter historical,
+                    FlowAdjustment adjustment)
+    {
         var accountTransactions = new HashSet<AccountTransaction>();
-        index.getClient().getAccounts().forEach(account -> account.getTransactions().stream()
+        client.getAccounts().forEach(account -> account.getTransactions().stream()
                         .filter(t -> interval.contains(t.getDateTime())).forEach(accountTransactions::add));
 
         for (var account : accountTransactions)
         {
             var date = account.getDateTime().toLocalDate();
-            int day = Dates.daysBetween(interval.getStart(), date);
             if (account.getType() == AccountTransaction.Type.TRANSFER_IN
                             && account.getCrossEntry() instanceof AccountTransferEntry transfer
                             && accountTransactions.contains(transfer.getSourceTransaction()))
@@ -84,7 +127,7 @@ public final class CurrencyNeutralIndex
                     // Reconcile principal only; charges remain in the net account movements.
                     long paid = fixed.convert(date, source.getGrossValue()).getAmount();
                     long received = fixed.convert(date, account.getGrossValue()).getAmount();
-                    index.outboundTransferals[day] += paid - received;
+                    adjustment.apply(date, paid - received, false);
                 }
             }
             else if (account.getSecurity() != null)
@@ -101,11 +144,11 @@ public final class CurrencyNeutralIndex
                 long actual = fixed.convert(date, account.getMonetaryAmount()).getAmount();
                 long normalized = fixed.convert(date, NativeCurrencyPerformance.nativeIncome(account, nativeConverter))
                                 .getAmount();
-                index.outboundTransferals[day] += direction * (normalized - actual);
+                adjustment.apply(date, direction * (normalized - actual), false);
             }
         }
 
-        for (var portfolio : index.getClient().getPortfolios())
+        for (var portfolio : client.getPortfolios())
         {
             for (var transaction : portfolio.getTransactions())
             {
@@ -113,17 +156,13 @@ public final class CurrencyNeutralIndex
                 if (!interval.contains(date))
                     continue;
                 var nativeConverter = historical.with(transaction.getSecurity().getCurrencyCode());
-                int day = Dates.daysBetween(interval.getStart(), date);
                 switch (transaction.getType())
                 {
                     case DELIVERY_INBOUND, DELIVERY_OUTBOUND:
                         var normalized = NativeCurrencyPerformance.nativeTrade(transaction, nativeConverter);
-                        long adjustment = fixed.convert(date, normalized.getMonetaryAmount()).getAmount()
+                        long difference = fixed.convert(date, normalized.getMonetaryAmount()).getAmount()
                                         - fixed.convert(date, transaction.getMonetaryAmount()).getAmount();
-                        if (transaction.getType().isPurchase())
-                            index.inboundTransferals[day] += adjustment;
-                        else
-                            index.outboundTransferals[day] += adjustment;
+                        adjustment.apply(date, difference, transaction.getType().isPurchase());
                         break;
                     case BUY, SELL:
                         if (transaction.getCrossEntry() instanceof BuySellEntry entry
@@ -132,8 +171,8 @@ public final class CurrencyNeutralIndex
                             long principal = fixed.convert(date, NativeCurrencyPerformance.nativeGross(transaction,
                                             nativeConverter)).getAmount();
                             long settled = fixed.convert(date, transaction.getGrossValue()).getAmount();
-                            index.outboundTransferals[day] += transaction.getType().isPurchase() ? settled - principal
-                                            : principal - settled;
+                            adjustment.apply(date, transaction.getType().isPurchase() ? settled - principal
+                                            : principal - settled, false);
                         }
                         break;
                     default:

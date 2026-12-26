@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 
 import org.junit.Test;
 
@@ -58,6 +59,7 @@ public class CurrencyNeutralIndexTest
         var actual = PerformanceIndex.forClient(client, converter, interval, new ArrayList<>());
         assertEquals(2100d / 2200 - 1, actual.getFinalAccumulatedPercentage(), 1e-12);
         assertEquals(0, CurrencyNeutralIndex.calculate(actual), 1e-12);
+        assertEquals(0, CurrencyNeutralIndex.calculateIrr(actual), 1e-12);
 
         usd.addTransaction(new AccountTransaction(end.atStartOfDay(), "USD", money("USD", 1).getAmount(),
                         null, AccountTransaction.Type.FEES));
@@ -95,6 +97,70 @@ public class CurrencyNeutralIndexTest
         var converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client), "CZK");
         var actual = PerformanceIndex.forClient(client, converter, Interval.of(start, end), new ArrayList<>());
         assertEquals(-10d / 2210, CurrencyNeutralIndex.calculate(actual), 1e-12);
+    }
+
+    @Test
+    public void agreesWithStandardIrrWithoutFxAndKeepsActualCashDates()
+    {
+        var client = new Client();
+        var account = new Account("Cash");
+        account.setCurrencyCode("EUR");
+        client.addAccount(account);
+        var start = LocalDate.of(2023, 1, 1);
+        var end = start.plusYears(1);
+        for (var entry : List.of(
+                        new AccountTransaction(start.atStartOfDay(), "EUR", 10000, null, AccountTransaction.Type.DEPOSIT),
+                        new AccountTransaction(start.plusMonths(3).atStartOfDay(), "EUR", 3000, null,
+                                        AccountTransaction.Type.DEPOSIT),
+                        new AccountTransaction(start.plusMonths(6).atStartOfDay(), "EUR", 2000, null,
+                                        AccountTransaction.Type.REMOVAL),
+                        new AccountTransaction(end.atStartOfDay(), "EUR", 2000, null, AccountTransaction.Type.INTEREST),
+                        new AccountTransaction(end.atStartOfDay(), "EUR", 300, null, AccountTransaction.Type.TAXES),
+                        new AccountTransaction(end.atStartOfDay(), "EUR", 200, null, AccountTransaction.Type.FEES)))
+            account.addTransaction(entry);
+
+        var converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client), "EUR");
+        var index = PerformanceIndex.forClient(client, converter, Interval.of(start, end), new ArrayList<>());
+        assertEquals(index.getPerformanceIRR(), CurrencyNeutralIndex.calculateIrr(index), 1e-12);
+    }
+
+    @Test
+    public void combinesFixedClosingValuesAndCashFlowsFromMultipleCurrencies()
+    {
+        var client = new Client();
+        var start = LocalDate.of(2023, 1, 1);
+        var firstFlow = start.plusDays(1);
+        var end = firstFlow.plusYears(1);
+        var rate = new Security("USD/EUR", "USD");
+        rate.setTargetCurrencyCode("EUR");
+        rate.addPrice(new SecurityPrice(firstFlow, Values.Quote.factorize(0.9)));
+        rate.addPrice(new SecurityPrice(end, Values.Quote.factorize(0.8)));
+        client.addSecurity(rate);
+
+        var account = new Account("EUR");
+        account.setCurrencyCode("EUR");
+        client.addAccount(account);
+        var portfolio = new Portfolio();
+        portfolio.setReferenceAccount(account);
+        client.addPortfolio(portfolio);
+        for (String currency : List.of("USD", "EUR"))
+        {
+            var security = new Security(currency + " stock", currency);
+            security.addPrice(new SecurityPrice(firstFlow, Values.Quote.factorize(100)));
+            security.addPrice(new SecurityPrice(end, Values.Quote.factorize(currency.equals("USD") ? 150 : 100)));
+            client.addSecurity(security);
+            portfolio.addTransaction(new PortfolioTransaction(firstFlow.atStartOfDay(), currency,
+                            money(currency, 100).getAmount(), security, Values.Share.factorize(1),
+                            PortfolioTransaction.Type.DELIVERY_INBOUND, 0, 0));
+        }
+
+        for (String currency : List.of("EUR", "USD", "CZK"))
+        {
+            client.setBaseCurrency(currency);
+            var converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client), currency);
+            var index = PerformanceIndex.forClient(client, converter, Interval.of(start, end), new ArrayList<>());
+            assertEquals(220d / 180 - 1, CurrencyNeutralIndex.calculateIrr(index), 1e-10);
+        }
     }
 
     private static Money money(String currency, double amount)

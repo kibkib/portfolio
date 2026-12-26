@@ -146,12 +146,24 @@ import name.abuchen.portfolio.util.Interval;
     @Override
     public double getPerformanceIRR()
     {
+        return calculateIrr(getCurrencyConverter(), getReportInterval());
+    }
+
+    /* package */ double getCurrencyNeutralIrr()
+    {
+        String currency = security.getCurrencyCode();
+        var converter = getCurrencyConverter().with(currency != null ? currency : getClient().getBaseCurrency());
+        return calculateIrr(converter, getReportInterval().capEnd(LocalDate.now()));
+    }
+
+    private double calculateIrr(CurrencyConverter converter, Interval interval)
+    {
         List<SecurityPrice> prices = security.getPricesIncludingLatest();
         if (prices.isEmpty())
             return 0d;
 
-        LocalDate start = getReportInterval().getStart();
-        LocalDate end = getReportInterval().getEnd();
+        LocalDate start = interval.getStart();
+        LocalDate end = interval.getEnd();
 
         if (prices.get(0).getDate().isAfter(end))
             return 0d;
@@ -167,12 +179,12 @@ import name.abuchen.portfolio.util.Interval;
 
         // start value
         dates.add(start);
-        values.add(-getCurrencyConverter()
+        values.add(-converter
                         .convert(start, Money.of(currency, security.getSecurityPrice(start).getValue())).getAmount()
                         / Values.Amount.divider());
 
         dates.add(end);
-        values.add(getCurrencyConverter().convert(end, Money.of(currency, security.getSecurityPrice(end).getValue()))
+        values.add(converter.convert(end, Money.of(currency, security.getSecurityPrice(end).getValue()))
                         .getAmount() / Values.Amount.divider());
 
         return IRR.calculate(dates, values);
