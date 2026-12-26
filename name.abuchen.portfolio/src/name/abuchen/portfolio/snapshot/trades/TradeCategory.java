@@ -127,13 +127,18 @@ public class TradeCategory
         return released;
     }
 
+    private record FxNeutralAggregation(TradeCategory category, boolean singleCurrency)
+    {
+    }
+
     private final Classification classification;
     private final Classification taxonomyClassification;
     private final CurrencyConverter converter;
     private final String currencyKey;
-    private final boolean useTransactionExchangeRates;
+    private final boolean useSecurityCurrencyFlows;
+    private final LocalDate fixedRateDate;
     private final List<WeightedTrade> weightedTrades = new ArrayList<>();
-    private LazyValue<Optional<TradeCategory>> inSecurityCurrency = new LazyValue<>(this::calculateInSecurityCurrency);
+    private LazyValue<Optional<FxNeutralAggregation>> fxNeutral = new LazyValue<>(this::calculateFxNeutral);
 
     // lazy calculations
     private Money totalEntryValue;
@@ -152,12 +157,14 @@ public class TradeCategory
 
     /* package */ TradeCategory(Classification classification, CurrencyConverter converter)
     {
-        this(classification, converter, false);
+        this(classification, converter, false, null);
     }
 
-    private TradeCategory(Classification classification, CurrencyConverter converter, boolean useTransactionExchangeRates)
+    private TradeCategory(Classification classification, CurrencyConverter converter, boolean useSecurityCurrencyFlows,
+                    LocalDate fixedRateDate)
     {
-        this.useTransactionExchangeRates = useTransactionExchangeRates;
+        this.useSecurityCurrencyFlows = useSecurityCurrencyFlows;
+        this.fixedRateDate = fixedRateDate;
         this.classification = classification;
         this.taxonomyClassification = classification;
         this.converter = converter;
@@ -179,7 +186,8 @@ public class TradeCategory
      */
     /* package */ TradeCategory(Classification classification, CurrencyConverter converter, String currencyCode)
     {
-        this.useTransactionExchangeRates = false;
+        this.useSecurityCurrencyFlows = false;
+        this.fixedRateDate = null;
         this.converter = converter.with(currencyCode);
         this.currencyKey = this.converter.getTermCurrency();
         this.taxonomyClassification = classification;
@@ -208,28 +216,43 @@ public class TradeCategory
     {
         this.weightedTrades.add(new WeightedTrade(trade, weight));
         this.calculated = false;
-        this.inSecurityCurrency = new LazyValue<>(this::calculateInSecurityCurrency);
+        this.fxNeutral = new LazyValue<>(this::calculateFxNeutral);
     }
 
     /** Returns the existing aggregation in the common security currency, when there is one. */
     public Optional<TradeCategory> inSecurityCurrency()
     {
-        return inSecurityCurrency.get();
+        return fxNeutral.get().filter(FxNeutralAggregation::singleCurrency).map(FxNeutralAggregation::category);
     }
 
-    private Optional<TradeCategory> calculateInSecurityCurrency()
+    /** Returns the aggregation used for the FX-neutral return and IRR columns. */
+    public Optional<TradeCategory> withoutFxEffect()
     {
-        if (weightedTrades.isEmpty())
+        return fxNeutral.get().map(FxNeutralAggregation::category);
+    }
+
+    private Optional<FxNeutralAggregation> calculateFxNeutral()
+    {
+        var currencies = weightedTrades.stream().map(item -> item.trade.getSecurity().getCurrencyCode()).distinct().toList();
+        if (currencies.isEmpty() || currencies.contains(null))
             return Optional.empty();
 
-        String currency = weightedTrades.get(0).trade.getSecurity().getCurrencyCode();
-        if (currency == null || weightedTrades.stream()
-                        .anyMatch(item -> !currency.equals(item.trade.getSecurity().getCurrencyCode())))
-            return Optional.empty();
+        boolean singleCurrency = currencies.size() == 1;
+        // A stable reference currency and one closing date keep mixed-currency weights
+        // independent of the report currency and of changes in FX during the trades.
+        String referenceCurrency = currencies.stream().min(String::compareTo).orElseThrow();
+        LocalDate referenceDate = singleCurrency ? null
+                        : weightedTrades.stream().map(item -> item.trade.getEnd().map(LocalDate::from)
+                                        .orElseGet(LocalDate::now)).max(LocalDate::compareTo).orElseThrow();
 
-        var nativeCategory = new TradeCategory(classification, converter.with(currency), true);
+        var nativeCategory = new TradeCategory(classification, converter.with(referenceCurrency), true, referenceDate);
         weightedTrades.forEach(item -> nativeCategory.addTrade(item.trade.inSecurityCurrency().orElseThrow(), item.weight));
-        return Optional.of(nativeCategory);
+        return Optional.of(new FxNeutralAggregation(nativeCategory, singleCurrency));
+    }
+
+    private Money convert(Money value, LocalDate date)
+    {
+        return converter.convert(fixedRateDate != null ? fixedRateDate : date, value);
     }
 
     public List<Trade> getTrades()
@@ -359,15 +382,15 @@ public class TradeCategory
             double totalCollateral = 0;
             double remainingCollateral = 0;
 
+            var nativeConverter = useSecurityCurrencyFlows ? converter.with(trade.getSecurity().getCurrencyCode()) : null;
             // Collect cash flows from all transactions in this trade
             for (TransactionPair<PortfolioTransaction> txPair : trade.getTransactions())
             {
                 var transaction = txPair.getTransaction();
                 LocalDate date = transaction.getDateTime().toLocalDate();
-                // Use the same settlement conversion as the individual native-currency trade.
-                Money netAmount = useTransactionExchangeRates ? transaction.getMonetaryAmount(converter)
-                                : transaction.getMonetaryAmount().with(converter.at(transaction.getDateTime()));
-                double amount = netAmount.getAmount() / Values.Amount.divider();
+                Money netAmount = nativeConverter != null ? transaction.getMonetaryAmount(nativeConverter)
+                                : transaction.getMonetaryAmount();
+                double amount = convert(netAmount, date).getAmount() / Values.Amount.divider();
 
                 // Apply weight to the cash flow
                 amount *= weight;
@@ -403,7 +426,7 @@ public class TradeCategory
             if (!trade.isClosed())
             {
                 LocalDate date = LocalDate.now();
-                double amount = trade.getExitValue().with(converter.at(date)).getAmount() / Values.Amount.divider();
+                double amount = convert(trade.getExitValue(), date).getAmount() / Values.Amount.divider();
                 amount *= weight;
                 if (!isLong)
                     amount = remainingCollateral - amount;
@@ -470,7 +493,7 @@ public class TradeCategory
                                 if (value == null)
                                     return Money.of(converter.getTermCurrency(), 0);
                                 LocalDate date = wt.trade.getStart().toLocalDate();
-                                return value.with(converter.at(date)).multiplyAndRound(wt.weight);
+                                return convert(value, date).multiplyAndRound(wt.weight);
                             }) //
                             .collect(MoneyCollectors.sum(converter.getTermCurrency()));
 
@@ -480,7 +503,7 @@ public class TradeCategory
                                 if (value == null)
                                     return Money.of(converter.getTermCurrency(), 0);
                                 LocalDate date = wt.trade.getStart().toLocalDate();
-                                return value.with(converter.at(date)).multiplyAndRound(wt.weight);
+                                return convert(value, date).multiplyAndRound(wt.weight);
                             }) //
                             .collect(MoneyCollectors.sum(converter.getTermCurrency()));
 
@@ -490,7 +513,7 @@ public class TradeCategory
                                 if (value == null)
                                     return Money.of(converter.getTermCurrency(), 0);
                                 LocalDate date = wt.trade.getEnd().map(LocalDate::from).orElse(LocalDate.now());
-                                return value.with(converter.at(date)).multiplyAndRound(wt.weight);
+                                return convert(value, date).multiplyAndRound(wt.weight);
                             }) //
                             .collect(MoneyCollectors.sum(converter.getTermCurrency()));
 
@@ -498,7 +521,7 @@ public class TradeCategory
                             .map(wt -> {
                                 Money pnl = wt.trade.getProfitLoss();
                                 LocalDate date = wt.trade.getEnd().map(LocalDate::from).orElse(LocalDate.now());
-                                return pnl.with(converter.at(date)).multiplyAndRound(wt.weight);
+                                return convert(pnl, date).multiplyAndRound(wt.weight);
                             }) //
                             .collect(MoneyCollectors.sum(converter.getTermCurrency()));
 
@@ -506,7 +529,7 @@ public class TradeCategory
                             .map(wt -> {
                                 Money pnl = wt.trade.getProfitLossWithoutTaxesAndFees();
                                 LocalDate date = wt.trade.getEnd().map(LocalDate::from).orElse(LocalDate.now());
-                                return pnl.with(converter.at(date)).multiplyAndRound(wt.weight);
+                                return convert(pnl, date).multiplyAndRound(wt.weight);
                             }) //
                             .collect(MoneyCollectors.sum(converter.getTermCurrency()));
 
@@ -516,7 +539,7 @@ public class TradeCategory
                                 if (pnl == null)
                                     return Money.of(converter.getTermCurrency(), 0);
                                 LocalDate date = wt.trade.getEnd().map(LocalDate::from).orElse(LocalDate.now());
-                                return pnl.with(converter.at(date)).multiplyAndRound(wt.weight);
+                                return convert(pnl, date).multiplyAndRound(wt.weight);
                             }) //
                             .collect(MoneyCollectors.sum(converter.getTermCurrency()));
 
@@ -526,7 +549,7 @@ public class TradeCategory
                                 if (pnl == null)
                                     return Money.of(converter.getTermCurrency(), 0);
                                 LocalDate date = wt.trade.getEnd().map(LocalDate::from).orElse(LocalDate.now());
-                                return pnl.with(converter.at(date)).multiplyAndRound(wt.weight);
+                                return convert(pnl, date).multiplyAndRound(wt.weight);
                             }) //
                             .collect(MoneyCollectors.sum(converter.getTermCurrency()));
 

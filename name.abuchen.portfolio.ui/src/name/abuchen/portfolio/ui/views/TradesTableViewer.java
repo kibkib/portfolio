@@ -189,7 +189,9 @@ public class TradesTableViewer
     private void addSecurityCurrencyReturnColumn(String id, String label, String group, Function<Trade, Double> tradeValue,
                     Function<TradeCategory, Double> categoryValue)
     {
-        var value = inSecurityCurrency((trade, element) -> tradeValue.apply(trade), categoryValue);
+        var value = tradeAggregateValue(trade -> trade.inSecurityCurrency().map(tradeValue).orElse(null),
+                        category -> category.withoutFxEffect().map(categoryValue).orElse(null),
+                        totals -> totals.withoutFxEffect().map(categoryValue).orElse(null));
         var column = new Column(id, label, SWT.RIGHT, 100);
         column.setGroupLabel(group);
         column.setLabelProvider(withBoldFont(new NumberColorLabelProvider<>(Values.Percent2, value)));

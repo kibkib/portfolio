@@ -71,6 +71,11 @@ public class TradeTotals
         return aggregate.inSecurityCurrency();
     }
 
+    public Optional<TradeCategory> withoutFxEffect()
+    {
+        return aggregate.withoutFxEffect();
+    }
+
     public String getCurrencyCode()
     {
         return converter.getTermCurrency();
