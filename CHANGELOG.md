@@ -31,6 +31,9 @@ Add verified author names and original PR links when importing external patches.
   Enable **Exclude FX** independently in the Drawdown overview and Drawdown chart.
 - **[Drawdown overview](distribution/patches/drawdown-overview-widget.md)**.
   See the closing asset value on the displayed performance peak date next to the elapsed days and in the tooltip.
+- **Currency-neutral IRR**. Add the annualized indicator to
+  [Statement of Assets](distribution/patches/statement-of-assets-currency-effects.md)
+  and the [dashboard](distribution/patches/currency-performance-widgets.md).
 - **[Trade amounts and returns in the security currency](distribution/patches/transaction-value-currency.md)**.
   Enable the security-currency entry and exit values, **Return excl. FX**, and
   **IRR excl. FX** in the Trades report.
