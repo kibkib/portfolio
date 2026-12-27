@@ -45,6 +45,9 @@ Add verified author names and original PR links when importing external patches.
   and **[dashboard widgets](distribution/patches/currency-performance-widgets.md)**.
   Use the label **Net Performance excl. FX** for the neutral net performance series and indicator.
 
+- **[Money display precision](distribution/patches/money-display-precision.md)**.
+  Keep cents on nonzero amounts below a configurable threshold.
+
 ### Fix
 
 - **[Inactive custom exchange rates](distribution/patches/inactive-exchange-rates.md)**.
