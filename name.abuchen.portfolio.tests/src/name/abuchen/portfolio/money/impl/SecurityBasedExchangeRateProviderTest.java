@@ -119,9 +119,10 @@ public class SecurityBasedExchangeRateProviderTest
         assertTrue(oldDirect.lookupRate(DATE).isEmpty());
         assertTrue(oldInverse.lookupRate(DATE).isEmpty());
         assertTrue(oldChain.lookupRate(DATE).isEmpty());
-        assertTrue(factory.getTimeSeries("VND", "EUR").lookupRate(DATE).isEmpty());
-        assertTrue(factory.getTimeSeries("EUR", "VND").lookupRate(DATE).isEmpty());
-        assertTrue(factory.getTimeSeries("VND", "CHF").lookupRate(DATE).isEmpty());
+        assertTrue(factory.getTimeSeries("VND", "EUR") instanceof EmptyExchangeRateTimeSeries);
+        assertTrue(factory.getTimeSeries("EUR", "VND") instanceof EmptyExchangeRateTimeSeries);
+        assertTrue(factory.getTimeSeries("VND", "CHF") instanceof EmptyExchangeRateTimeSeries);
+        assertEquals(1, converter.getRate(DATE, "VND").getValue().doubleValue(), 0);
 
         first.setRetired(false);
         assertRate(2, factory.getTimeSeries("VND", "EUR"));
