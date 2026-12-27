@@ -1207,6 +1207,8 @@ public class Messages extends NLS
     public static String MsgDialogNotAValidISIN;
     public static String MsgEmbeddedBrowserError;
     public static String MsgExDateNotAllowed;
+    public static String MsgDuplicateActiveExchangeRate;
+    public static String MsgDuplicateActiveExchangeRateSave;
     public static String MsgErrorAccountNotExist;
     public static String MsgErrorConvertedAmount;
     public static String MsgErrorConvertToBuySellCurrencyMismatch;

@@ -24,6 +24,7 @@ import org.eclipse.jface.viewers.ColumnLabelProvider;
 import org.eclipse.jface.viewers.ColumnViewerToolTipSupport;
 import org.eclipse.jface.viewers.ISelectionChangedListener;
 import org.eclipse.jface.viewers.IStructuredSelection;
+import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.jface.viewers.TableViewer;
 import org.eclipse.jface.viewers.ViewerFilter;
 import org.eclipse.jface.window.ToolTip;
@@ -301,7 +302,17 @@ public final class SecuritiesTable implements ModificationListener
             }
         });
         column.setSorter(ColumnViewerSorter.create(Security.class, "retired")); //$NON-NLS-1$
-        new BooleanEditingSupport(Security.class, "retired").addListener(this).attachTo(column); //$NON-NLS-1$
+        new BooleanEditingSupport(Security.class, "retired") //$NON-NLS-1$
+        {
+            @Override
+            public void setValue(Object element, Object value) throws Exception
+            {
+                if (element instanceof Security security && security.isExchangeRate())
+                    setRetireStatus(new StructuredSelection(security), (Boolean) value);
+                else
+                    super.setValue(element, value);
+            }
+        }.addListener(this).attachTo(column);
         column.setVisible(false);
         support.addColumn(column);
     }
@@ -947,6 +958,9 @@ public final class SecuritiesTable implements ModificationListener
                 manager.add(new SimpleAction(Messages.LabelDuplicateSecurity, a -> {
                     Security source = (Security) selection.getFirstElement();
                     Security target = source.deepCopy();
+                    if (target.isExchangeRate() && !target.isRetired()
+                                    && view.make(EditSecurityDialog.class, target).open() != Window.OK)
+                        return;
 
                     // add security
                     getClient().addSecurity(target);
@@ -1077,10 +1091,13 @@ public final class SecuritiesTable implements ModificationListener
 
     private void setRetireStatus(IStructuredSelection selection, boolean isRetired)
     {
+        var selected = selection.toList().stream().map(Security.class::cast).toList();
+        if (!isRetired && !canActivate(selected))
+            return;
+
         boolean exchangeRatesChanged = false;
-        for (Object obj : selection)
+        for (Security security : selected)
         {
-            Security security = (Security) obj;
             exchangeRatesChanged |= security.isExchangeRate() && security.isRetired() != isRetired;
             security.setRetired(isRetired);
         }
@@ -1088,6 +1105,31 @@ public final class SecuritiesTable implements ModificationListener
         if (exchangeRatesChanged)
             markDirty();
         securities.refresh();
+    }
+
+    private boolean canActivate(List<Security> selection)
+    {
+        var activating = selection.stream().filter(s -> s.isRetired() && s.isExchangeRate()).toList();
+        if (activating.isEmpty())
+            return true;
+
+        var active = new ArrayList<>(getClient().getSecurities().stream().filter(s -> !s.isRetired()).toList());
+        for (Security security : activating)
+        {
+            String base = security.getCurrencyCode();
+            String term = security.getTargetCurrencyCode();
+            var conflict = name.abuchen.portfolio.money.ExchangeRateProviderFactory
+                            .findCustomRateConflict(active.stream(), security, base, term);
+            if (conflict.isPresent())
+            {
+                MessageDialog.openWarning(getShell(), Messages.LabelExchangeRates,
+                                MessageFormat.format(Messages.MsgDuplicateActiveExchangeRate, base, term,
+                                                conflict.get().getName()));
+                return false;
+            }
+            active.add(security);
+        }
+        return true;
     }
 
     private void deleteSecurity(IStructuredSelection selection)

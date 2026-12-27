@@ -17,6 +17,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 
@@ -261,6 +262,13 @@ public class ExchangeRateProviderFactory
     public long getCacheRevision()
     {
         return cacheRevision.get();
+    }
+
+    /** Checks a proposed pair against the sources that would be active after the change. */
+    public static java.util.Optional<Security> findCustomRateConflict(Stream<Security> activeSources, Security source,
+                    String base, String term)
+    {
+        return SecurityBasedExchangeRateProvider.findConflict(activeSources, source, base, term);
     }
 
     public Set<String> getCustomRateConflictWarnings()
