@@ -32,6 +32,7 @@ import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.impl.ChainedExchangeRateTimeSeries;
 import name.abuchen.portfolio.money.impl.EmptyExchangeRateTimeSeries;
 import name.abuchen.portfolio.money.impl.InverseExchangeRateTimeSeries;
+import name.abuchen.portfolio.money.impl.SecurityBasedExchangeRateProvider;
 
 /**
  * A factory for {@link ExchangeRateProvider}s linked to a client.
@@ -260,6 +261,11 @@ public class ExchangeRateProviderFactory
     public long getCacheRevision()
     {
         return cacheRevision.get();
+    }
+
+    public Set<String> getCustomRateConflictWarnings()
+    {
+        return SecurityBasedExchangeRateProvider.getConflictWarnings(client);
     }
 
     public ExchangeRateTimeSeries getTimeSeries(String baseCurrency, String termCurrency)

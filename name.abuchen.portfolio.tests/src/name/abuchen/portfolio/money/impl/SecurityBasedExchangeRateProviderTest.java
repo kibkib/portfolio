@@ -100,6 +100,24 @@ public class SecurityBasedExchangeRateProviderTest
     }
 
     @Test
+    public void conflictIsAvailableForTheWarningDialogImmediatelyAfterActivation()
+    {
+        addRate("First USD rate", "USD", "CZK", 22, false);
+        var second = addRate("Second USD rate", "USD", "CZK", 23, true);
+        var factory = new ExchangeRateProviderFactory(client);
+        assertTrue(factory.getCustomRateConflictWarnings().isEmpty());
+
+        second.setRetired(false);
+        var warnings = factory.getCustomRateConflictWarnings();
+        assertEquals(1, warnings.size());
+        assertTrue(warnings.iterator().next().contains("CZK/USD"));
+        assertTrue(warnings.iterator().next().contains("Second USD rate"));
+
+        second.setRetired(true);
+        assertTrue(factory.getCustomRateConflictWarnings().isEmpty());
+    }
+
+    @Test
     public void activityChangesReplaceCachedDirectInverseAndChainedRoutes()
     {
         var first = addRate("First leg", "VND", "EUR", 2, false);
