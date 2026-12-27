@@ -45,6 +45,11 @@ Add verified author names and original PR links when importing external patches.
   and **[dashboard widgets](distribution/patches/currency-performance-widgets.md)**.
   Use the label **Net Performance excl. FX** for the neutral net performance series and indicator.
 
+### Fix
+
+- **[Inactive custom exchange rates](distribution/patches/inactive-exchange-rates.md)**.
+  Currency conversions ignore inactive exchange-rate instruments and refresh when their activity changes.
+
 ## kibkib-v0.91.0-r3
 
 ### Enhancement
