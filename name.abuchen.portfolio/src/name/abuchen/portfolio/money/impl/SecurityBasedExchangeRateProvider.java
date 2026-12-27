@@ -141,31 +141,39 @@ public class SecurityBasedExchangeRateProvider implements ExchangeRateProvider
         if (client == null)
             return List.of();
 
-        List<ExchangeRateTimeSeries> answer = new ArrayList<>();
-        Map<CurrencyPair, List<String>> sourcesByPair = new HashMap<>();
-
-        for (Security security : client.getSecurities())
-        {
-            if (security.isRetired() || !security.isExchangeRate() || security.getCurrencyCode() == null)
-                continue;
-
-            answer.add(new SecurityBasedExchangeRate(security));
-            sourcesByPair.computeIfAbsent(CurrencyPair.of(security), pair -> new ArrayList<>()).add(security.getName());
-        }
-
-        warnAboutConflicts(client, sourcesByPair);
-        return answer;
+        var sources = activeSources(client);
+        warnAboutConflicts(client, conflictWarnings(sources));
+        return sources.stream().<ExchangeRateTimeSeries>map(SecurityBasedExchangeRate::new).toList();
     }
 
-    private void warnAboutConflicts(Client client, Map<CurrencyPair, List<String>> sourcesByPair)
+    private static List<Security> activeSources(Client client)
     {
+        return client.getSecurities().stream()
+                        .filter(s -> !s.isRetired() && s.isExchangeRate() && s.getCurrencyCode() != null).toList();
+    }
+
+    public static Set<String> getConflictWarnings(Client client)
+    {
+        return conflictWarnings(activeSources(client));
+    }
+
+    private static Set<String> conflictWarnings(List<Security> sources)
+    {
+        Map<CurrencyPair, List<String>> sourcesByPair = new HashMap<>();
+        for (Security security : sources)
+            sourcesByPair.computeIfAbsent(CurrencyPair.of(security), pair -> new ArrayList<>()).add(security.getName());
+
         Set<String> conflicts = new HashSet<>();
         sourcesByPair.forEach((pair, names) -> {
             if (names.size() > 1)
                 conflicts.add(MessageFormat.format(Messages.MsgMultipleActiveExchangeRateSources, pair.base(),
                                 pair.term(), String.join(", ", names))); //$NON-NLS-1$
         });
+        return conflicts;
+    }
 
+    private void warnAboutConflicts(Client client, Set<String> conflicts)
+    {
         Set<String> previous;
         synchronized (reportedConflicts)
         {

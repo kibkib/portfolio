@@ -74,6 +74,9 @@ public class ClientInput
     private PreferenceStore preferenceStore = new PreferenceStore();
     private ExchangeRateProviderFactory exchangeRateProviderFacory;
     private ReportingPeriods reportingPeriods;
+    private Set<String> shownExchangeRateConflicts = Set.of();
+    private long checkedExchangeRateRevision = -1;
+    private boolean exchangeRateWarningPending;
 
     private boolean isDirty = false;
     private List<Job> regularJobs = new ArrayList<>();
@@ -186,7 +189,34 @@ public class ClientInput
         this.listeners.forEach(l -> l.onDirty(this.isDirty));
 
         if (isDirty && recalculate)
+        {
             this.listeners.forEach(ClientInputListener::onRecalculationNeeded);
+            scheduleExchangeRateWarnings();
+        }
+    }
+
+    private void scheduleExchangeRateWarnings()
+    {
+        if (exchangeRateProviderFacory == null || exchangeRateWarningPending
+                        || checkedExchangeRateRevision == exchangeRateProviderFacory.getCacheRevision())
+            return;
+
+        exchangeRateWarningPending = true;
+        Display display = Display.getDefault();
+        display.asyncExec(() -> {
+            exchangeRateWarningPending = false;
+            if (client == null)
+                return;
+
+            checkedExchangeRateRevision = exchangeRateProviderFacory.getCacheRevision();
+            var warnings = exchangeRateProviderFacory.getCustomRateConflictWarnings();
+            var newWarnings = warnings.stream().filter(message -> !shownExchangeRateConflicts.contains(message))
+                            .sorted().toList();
+            shownExchangeRateConflicts = warnings;
+            if (!newWarnings.isEmpty())
+                MessageDialog.openWarning(display.getActiveShell(), Messages.LabelExchangeRates,
+                                String.join("\n\n", newWarnings)); //$NON-NLS-1$
+        });
     }
 
     public String getLabel()
@@ -729,6 +759,7 @@ public class ClientInput
         scheduleAutoSaveJob();
 
         this.listeners.forEach(ClientInputListener::onLoaded);
+        scheduleExchangeRateWarnings();
 
         if (client.getFileVersionAfterRead() < Client.VERSION_WITH_CURRENCY_SUPPORT)
         {
