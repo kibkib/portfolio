@@ -2,20 +2,22 @@ package name.abuchen.portfolio.ui.views.dashboard;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
-import java.util.Optional;
+import java.util.function.Supplier;
 
+import org.eclipse.jface.preference.PreferenceStore;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
 import org.junit.Test;
 
+import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Dashboard;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries;
+import name.abuchen.portfolio.ui.views.dataseries.DataSeriesSet;
 
 @SuppressWarnings("nls")
 public class DataSeriesApplyToAllTest
@@ -43,22 +45,28 @@ public class DataSeriesApplyToAllTest
             addWidget(otherColumn, original, true);
             new Composite(secondColumn, SWT.NONE); // column menu filler
 
-            var series = mock(DataSeries.class);
-            when(series.getUUID()).thenReturn("selected");
+            var client = new Client();
+            var account = new Account();
+            account.setName("Savings");
+            client.addAccount(account);
+            var seriesSet = new DataSeriesSet(client, new PreferenceStore(), DataSeries.UseCase.RETURN_VOLATILITY);
+            var series = seriesSet.getAvailableSeries().stream().filter(ds -> ds.getType() == DataSeries.Type.ACCOUNT)
+                            .findFirst().orElseThrow();
             DataSeriesApplyToAll.applyToDashboard(series, board);
 
             String seriesKey = Dashboard.Config.DATA_SERIES.name();
-            assertEquals("selected", first.getConfiguration().get(seriesKey));
-            assertEquals("selected", second.getConfiguration().get(seriesKey));
+            assertEquals(series.getUUID(), first.getConfiguration().get(seriesKey));
+            assertEquals(series.getUUID(), second.getConfiguration().get(seriesKey));
             assertEquals("period", first.getConfiguration().get(Dashboard.Config.REPORTING_PERIOD.name()));
+            assertEquals("Custom title", first.getLabel());
             assertFalse(unsupported.getConfiguration().containsKey(seriesKey));
             assertFalse(original.getConfiguration().containsKey(seriesKey));
 
-            var individual = mock(DataSeries.class);
-            when(individual.getUUID()).thenReturn("individual");
+            var individual = seriesSet.getAvailableSeries().stream().filter(ds -> ds.getType() == DataSeries.Type.CLIENT)
+                            .findFirst().orElseThrow();
             firstConfig.setDataSeries(individual);
-            assertEquals("individual", first.getConfiguration().get(seriesKey));
-            assertEquals("selected", second.getConfiguration().get(seriesKey));
+            assertEquals(individual.getUUID(), first.getConfiguration().get(seriesKey));
+            assertEquals(series.getUUID(), second.getConfiguration().get(seriesKey));
         }
         finally
         {
@@ -68,13 +76,43 @@ public class DataSeriesApplyToAllTest
 
     private DataSeriesConfig addWidget(Composite column, Dashboard.Widget widget, boolean supportsDataSeries)
     {
-        WidgetDelegate<?> delegate = mock(WidgetDelegate.class);
-        when(delegate.getWidget()).thenReturn(widget);
-        when(delegate.getClient()).thenReturn(new Client());
-        DataSeriesConfig config = supportsDataSeries
-                        ? new DataSeriesConfig(delegate, false, true, null, "", Dashboard.Config.DATA_SERIES) : null;
-        when(delegate.optionallyGet(DataSeriesConfig.class)).thenReturn(Optional.ofNullable(config));
-        new Composite(column, SWT.NONE).setData(DashboardView.DELEGATE_KEY, delegate);
+        widget.setType(WidgetFactory.TTWROR.name());
+        widget.setLabel("Custom title");
+
+        var control = new Composite(column, SWT.NONE);
+        var delegate = new WidgetDelegate<Object>(widget, new DashboardData(new Client()))
+        {
+            @Override
+            public Composite createControl(Composite parent, DashboardResources resources)
+            {
+                return control;
+            }
+
+            @Override
+            public Supplier<Object> getUpdateTask()
+            {
+                return () -> null;
+            }
+
+            @Override
+            public void update(Object data)
+            {
+                // No calculation is needed to verify the saved widget configuration.
+            }
+
+            @Override
+            public Control getTitleControl()
+            {
+                return control;
+            }
+        };
+        control.setData(DashboardView.DELEGATE_KEY, delegate);
+
+        if (!supportsDataSeries)
+            return null;
+
+        var config = new DataSeriesConfig(delegate, false, true, null, "", Dashboard.Config.DATA_SERIES);
+        delegate.addConfig(config);
         return config;
     }
 }
