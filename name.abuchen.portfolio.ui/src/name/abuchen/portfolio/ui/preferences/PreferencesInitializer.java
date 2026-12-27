@@ -11,6 +11,7 @@ import name.abuchen.portfolio.ui.dialogs.transactions.PresetValues;
 import name.abuchen.portfolio.ui.editor.ClientInput;
 import name.abuchen.portfolio.ui.util.ValueColorScheme;
 import name.abuchen.portfolio.ui.util.chart.ChartLineWidth;
+import name.abuchen.portfolio.util.FormatHelper;
 
 public class PreferencesInitializer extends AbstractPreferenceInitializer
 {
@@ -23,6 +24,9 @@ public class PreferencesInitializer extends AbstractPreferenceInitializer
         store.setDefault(UIConstants.Preferences.FORMAT_SHARES_DIGITS, 1);
         store.setDefault(UIConstants.Preferences.FORMAT_CALCULATED_QUOTE_DIGITS, 2);
         store.setDefault(UIConstants.Preferences.FORMAT_MONEY_DIGITS, 2);
+        store.setDefault(UIConstants.Preferences.FORMAT_SMALL_MONEY_ENABLED, false);
+        store.setDefault(UIConstants.Preferences.FORMAT_SMALL_MONEY_THRESHOLD,
+                        FormatHelper.DEFAULT_SMALL_MONEY_THRESHOLD);
         store.setDefault(UIConstants.Preferences.USE_INDIRECT_QUOTATION, true);
         store.setDefault(UIConstants.Preferences.ALWAYS_DISPLAY_CURRENCY_CODE, false);
         store.setDefault(UIConstants.Preferences.DISPLAY_PER_ANNUM, false);

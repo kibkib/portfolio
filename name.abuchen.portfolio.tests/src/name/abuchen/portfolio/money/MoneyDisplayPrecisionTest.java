@@ -2,6 +2,7 @@ package name.abuchen.portfolio.money;
 
 import static org.junit.Assert.assertEquals;
 
+import java.math.BigDecimal;
 import java.util.Locale;
 
 import org.junit.After;
@@ -20,6 +21,7 @@ public class MoneyDisplayPrecisionTest
     @Before
     public void setup()
     {
+        FormatHelper.setSmallMoneyDisplayPrecision(false, FormatHelper.DEFAULT_SMALL_MONEY_THRESHOLD);
         locale = Locale.getDefault();
         discreet = DiscreetMode.isActive();
         currency = FormatHelper.alwaysDisplayCurrencyCode();
@@ -32,6 +34,7 @@ public class MoneyDisplayPrecisionTest
     @After
     public void reset()
     {
+        FormatHelper.setSmallMoneyDisplayPrecision(false, FormatHelper.DEFAULT_SMALL_MONEY_THRESHOLD);
         FormatHelper.setMoneyDisplayPrecision(2);
         FormatHelper.setAlwaysDisplayCurrencyCode(currency);
         DiscreetMode.setActive(discreet);
@@ -62,6 +65,80 @@ public class MoneyDisplayPrecisionTest
         assertEquals("0.0", Values.Amount.format(0L));
         FormatHelper.setMoneyDisplayPrecision(2);
         assertEquals("-1.25", Values.Amount.format(-125L));
+    }
+
+    @Test
+    public void smallAmountsUseTwoDigitsBelowTheStrictBoundaryBeforeRounding()
+    {
+        FormatHelper.setMoneyDisplayPrecision(0);
+        FormatHelper.setSmallMoneyDisplayPrecision(true, FormatHelper.DEFAULT_SMALL_MONEY_THRESHOLD);
+
+        assertEquals("1,250", Values.Amount.format(125035L));
+        assertEquals("100", Values.Amount.format(10035L));
+        assertEquals("100", Values.Amount.format(10000L));
+        assertEquals("99.99", Values.Amount.format(9999L));
+        assertEquals("99.35", Values.Amount.format(9935L));
+        assertEquals("12.00", Values.Amount.format(1200L));
+        assertEquals("0.85", Values.Amount.format(85L));
+        assertEquals("0.35", Values.Amount.format(35L));
+        assertEquals("-0.05", Values.Amount.format(-5L));
+        assertEquals("-99.99", Values.Amount.format(-9999L));
+        assertEquals("-100", Values.Amount.format(-10000L));
+        assertEquals("0", Values.Amount.format(0L));
+    }
+
+    @Test
+    public void aCustomThresholdWorksAtEveryStandardPrecisionAndCanBeDisabled()
+    {
+        FormatHelper.setSmallMoneyDisplayPrecision(true, 1250);
+        for (int digits = 0; digits <= 2; digits++)
+        {
+            FormatHelper.setMoneyDisplayPrecision(digits);
+            assertEquals("USD 12.49", Values.Money.format(Money.of("USD", 1249)));
+            assertEquals("USD " + String.format("%,." + digits + "f", 12.50),
+                            Values.Money.format(Money.of("USD", 1250)));
+            assertEquals("USD " + String.format("%,." + digits + "f", 0.0), Values.Money.format(Money.of("USD", 0)));
+        }
+
+        FormatHelper.setMoneyDisplayPrecision(0);
+        FormatHelper.setSmallMoneyDisplayPrecision(true, 1);
+        assertEquals("0", Values.Amount.format(1L));
+        FormatHelper.setSmallMoneyDisplayPrecision(true, 2);
+        assertEquals("0.01", Values.Amount.format(1L));
+        FormatHelper.setSmallMoneyDisplayPrecision(false, 2);
+        assertEquals("0", Values.Amount.format(1L));
+    }
+
+    @Test
+    public void currenciesAndDiscreetModeKeepTheirNormalPresentationForSmallAmounts()
+    {
+        Locale.setDefault(Locale.forLanguageTag("cs-CZ"));
+        FormatHelper.setMoneyDisplayPrecision(1);
+        FormatHelper.setSmallMoneyDisplayPrecision(true, 25_000);
+
+        for (String code : new String[] { "CZK", "EUR", "USD" })
+        {
+            var value = Money.of(code, -35);
+            assertEquals(code + " -0,35", Values.Money.format(value));
+            assertEquals("-0,35", Values.Money.format(value, code));
+        }
+
+        DiscreetMode.setActive(true);
+        var value = Money.of("CZK", 35);
+        assertEquals("CZK ***", Values.Money.format(value));
+        assertEquals("0,35", Values.Money.formatAlwaysVisible(value, "CZK"));
+    }
+
+    @Test
+    public void invalidPersistedThresholdFallsBackToTheDefault()
+    {
+        FormatHelper.setMoneyDisplayPrecision(0);
+        for (long invalid : new long[] { 0, -1, Long.MIN_VALUE })
+        {
+            FormatHelper.setSmallMoneyDisplayPrecision(true, invalid);
+            assertEquals("99.99", Values.Amount.format(9999L));
+            assertEquals("100", Values.Amount.format(10000L));
+        }
     }
 
     @Test
@@ -112,6 +189,8 @@ public class MoneyDisplayPrecisionTest
         var quote = Values.Quote.format(123456789L);
         var calculated = Values.CalculatedQuote.format(123456789L);
         var fraction = Values.AmountFraction.format(1234567L);
+        var exchangeRate = Values.ExchangeRate.format(BigDecimal.valueOf(1.234567));
+        FormatHelper.setSmallMoneyDisplayPrecision(true, Long.MAX_VALUE);
         for (int digits = 0; digits <= 2; digits++)
         {
             FormatHelper.setMoneyDisplayPrecision(digits);
@@ -120,6 +199,7 @@ public class MoneyDisplayPrecisionTest
             assertEquals(quote, Values.Quote.format(123456789L));
             assertEquals(calculated, Values.CalculatedQuote.format(123456789L));
             assertEquals(fraction, Values.AmountFraction.format(1234567L));
+            assertEquals(exchangeRate, Values.ExchangeRate.format(BigDecimal.valueOf(1.234567)));
             assertEquals("#,##0.00", Values.Amount.pattern());
             assertEquals(2, Values.Amount.precision());
             assertEquals(100, Values.Amount.factor());
@@ -144,6 +224,7 @@ public class MoneyDisplayPrecisionTest
     @Test
     public void explicitShortFormatsAndZeroSuppressionStayUnchanged()
     {
+        FormatHelper.setSmallMoneyDisplayPrecision(true, Long.MAX_VALUE);
         for (int digits = 0; digits <= 2; digits++)
         {
             FormatHelper.setMoneyDisplayPrecision(digits);

@@ -397,6 +397,14 @@ public class PortfolioPart implements ClientInputListener
     }
 
     @Inject
+    public void setSmallMoneyPrecision(
+                    @Preference(value = UIConstants.Preferences.FORMAT_SMALL_MONEY_ENABLED) boolean enabled,
+                    @Preference(value = UIConstants.Preferences.FORMAT_SMALL_MONEY_THRESHOLD) long threshold)
+    {
+        onRecalculationNeeded();
+    }
+
+    @Inject
     public void setQuotePrecision(
                     @Preference(value = UIConstants.Preferences.FORMAT_CALCULATED_QUOTE_DIGITS) int quotePrecision)
     {
