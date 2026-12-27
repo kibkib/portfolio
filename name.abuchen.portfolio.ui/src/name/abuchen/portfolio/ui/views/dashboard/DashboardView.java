@@ -408,6 +408,14 @@ public class DashboardView extends AbstractHistoricView
                 manager.add(new Separator());
             }
 
+            if (board.equals(dashboard))
+            {
+                manager.add(new SimpleAction(Messages.MenuSelectDataSeriesForAllWidgets,
+                                a -> new DataSeriesApplyToAll(dashboardData).select(
+                                                series -> DataSeriesApplyToAll.applyToDashboard(series, container))));
+                manager.add(new Separator());
+            }
+
             manager.add(new SimpleAction(Messages.ConfigurationDuplicate, a -> duplicateDashboard(board)));
             manager.add(new SimpleAction(Messages.ConfigurationRename, a -> renameDashboard(board)));
             manager.add(new ConfirmAction(Messages.ConfigurationDelete,

@@ -1,7 +1,7 @@
 package name.abuchen.portfolio.ui.views.dashboard;
 
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.function.Consumer;
 
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.window.Window;
@@ -16,7 +16,7 @@ import name.abuchen.portfolio.ui.views.dataseries.DataSeriesSelectionDialog;
 
 public class DataSeriesApplyToAll
 {
-    private DashboardData dashboardData;
+    private final DashboardData dashboardData;
 
     public DataSeriesApplyToAll(DashboardData dashboardData)
     {
@@ -27,43 +27,39 @@ public class DataSeriesApplyToAll
     {
         MenuManager subMenu = new MenuManager(Messages.LabelDataSeries);
 
-        subMenu.add(new SimpleAction(Messages.MenuSelectDataSeries, a -> {
-            var showOnlyBenchmark = false;
-            Stream<DataSeries> stream = dashboardData.getDataSeriesSet().getAvailableSeries().stream()
-                            .filter(ds -> ds.isBenchmark() == showOnlyBenchmark);
-
-            List<DataSeries> list = stream.toList();
-
-            DataSeriesSelectionDialog dialog = new DataSeriesSelectionDialog(Display.getDefault().getActiveShell(),
-                            dashboardData.getClient());
-            dialog.setElements(list);
-            dialog.setMultiSelection(false);
-
-            if (dialog.open() == Window.OK)
-            {
-                List<DataSeries> result = dialog.getResult();
-                if (result.isEmpty())
-                    return;
-
-                var dataSeries = result.get(0);
-
-                apply(dataSeries, columnControl);
-            }
-        }));
-
+        subMenu.add(new SimpleAction(Messages.MenuSelectDataSeries,
+                        a -> select(series -> apply(series, columnControl))));
         manager.add(subMenu);
     }
 
-    private void apply(DataSeries dataSeries, Composite columnControl)
+    void select(Consumer<DataSeries> applySelection)
+    {
+        List<DataSeries> series = dashboardData.getDataSeriesSet().getAvailableSeries().stream()
+                        .filter(ds -> !ds.isBenchmark()).toList();
+
+        var dialog = new DataSeriesSelectionDialog(Display.getDefault().getActiveShell(), dashboardData.getClient());
+        dialog.setElements(series);
+        dialog.setMultiSelection(false);
+
+        if (dialog.open() == Window.OK && !dialog.getResult().isEmpty())
+            applySelection.accept(dialog.getResult().get(0));
+    }
+
+    static void applyToDashboard(DataSeries dataSeries, Composite dashboardControl)
+    {
+        for (Control child : dashboardControl.getChildren())
+        {
+            if (child instanceof Composite columnControl)
+                apply(dataSeries, columnControl);
+        }
+    }
+
+    private static void apply(DataSeries dataSeries, Composite columnControl)
     {
         for (Control child : columnControl.getChildren())
         {
-            @SuppressWarnings("unchecked")
-            WidgetDelegate<Object> delegate = (WidgetDelegate<Object>) child.getData(DashboardView.DELEGATE_KEY);
-            if (delegate != null)
-            {
+            if (child.getData(DashboardView.DELEGATE_KEY) instanceof WidgetDelegate<?> delegate)
                 delegate.optionallyGet(DataSeriesConfig.class).ifPresent(config -> config.setDataSeries(dataSeries));
-            }
         }
 
         columnControl.update();
