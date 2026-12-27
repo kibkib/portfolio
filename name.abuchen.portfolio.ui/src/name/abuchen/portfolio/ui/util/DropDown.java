@@ -25,6 +25,7 @@ public class DropDown extends ContributionItem
     private boolean enabled = true;
     private String label;
     private String toolTip;
+    private String toolTipPrefix;
     private Images image;
     private int style;
 
@@ -105,7 +106,7 @@ public class DropDown extends ContributionItem
 
         if (widget != null && !widget.isDisposed())
         {
-            if (image != null && toolTip == null)
+            if (image != null && getToolTip() == null)
                 widget.setToolTipText(TextUtil.tooltip(label));
 
             if (image == null || style == SWT.DROP_DOWN || style == SWT.PUSH)
@@ -117,15 +118,27 @@ public class DropDown extends ContributionItem
 
     public final String getToolTip()
     {
-        return toolTip;
+        if (toolTipPrefix == null)
+            return toolTip;
+        return toolTip == null ? toolTipPrefix : toolTipPrefix + "\n" + toolTip; //$NON-NLS-1$
     }
 
     public final void setToolTip(String toolTip)
     {
         this.toolTip = toolTip;
+        refreshToolTip();
+    }
 
+    public final void setToolTipPrefix(String toolTipPrefix)
+    {
+        this.toolTipPrefix = toolTipPrefix;
+        refreshToolTip();
+    }
+
+    private void refreshToolTip()
+    {
         if (widget != null && !widget.isDisposed())
-            widget.setToolTipText(TextUtil.tooltip(toolTip));
+            widget.setToolTipText(TextUtil.tooltip(getToolTip()));
     }
 
     public Images getImage()
@@ -179,7 +192,8 @@ public class DropDown extends ContributionItem
             ti.setText(TextUtil.tooltip(label));
         }
 
-        ti.setToolTipText(toolTip != null ? toolTip : label);
+        String tooltipText = getToolTip();
+        ti.setToolTipText(TextUtil.tooltip(tooltipText != null ? tooltipText : label));
 
         ti.addSelectionListener(SelectionListener.widgetSelectedAdapter(e -> {
             if (!enabled)

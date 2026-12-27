@@ -192,6 +192,27 @@ public final class TradeDetailsView extends AbstractFinanceView
         }
     }
 
+    enum PeriodDate
+    {
+        START, END;
+
+        String getLabel()
+        {
+            return this == START ? Messages.FilterTradeStartDate : Messages.FilterTradeEndDate;
+        }
+
+        String getHint()
+        {
+            return this == START ? Messages.FilterTradeEntryPeriodHint : Messages.FilterTradeEndPeriodHint;
+        }
+
+        boolean matches(Trade trade, Interval period)
+        {
+            return this == START ? period.contains(trade.getStart())
+                            : trade.getEnd().filter(period::contains).isPresent();
+        }
+    }
+
     private class UpdateTradesJob extends Job
     {
         private final Input preselectedInput;
@@ -205,13 +226,14 @@ public final class TradeDetailsView extends AbstractFinanceView
         private final boolean onlyLossMaking;
         private final Pattern jobFilterPattern;
         private final Taxonomy jobTaxonomy;
-        private final Interval jobEntryInterval;
+        private final Interval jobPeriod;
+        private final PeriodDate jobPeriodDate;
         private final boolean hideTotalsAtTheTopJob;
         private final boolean hideTotalsAtTheBottomJob;
         UpdateTradesJob(Input preselectedInput, boolean useSecCurrency, TradeGrouping grouping,
                         CurrencyConverter converter, Client filteredClient, boolean onlyOpen, boolean onlyClosed,
                         boolean onlyProfitable, boolean onlyLossMaking, Pattern filterPattern, Taxonomy taxonomy,
-                        boolean hideTotalsAtTheTop, boolean hideTotalsAtTheBottom, Interval entryInterval)
+                        boolean hideTotalsAtTheTop, boolean hideTotalsAtTheBottom, Interval period, PeriodDate periodDate)
         {
             super(Messages.LabelTrades);
             this.preselectedInput = preselectedInput;
@@ -225,7 +247,8 @@ public final class TradeDetailsView extends AbstractFinanceView
             this.onlyLossMaking = onlyLossMaking;
             this.jobFilterPattern = filterPattern;
             this.jobTaxonomy = taxonomy;
-            this.jobEntryInterval = entryInterval;
+            this.jobPeriod = period;
+            this.jobPeriodDate = periodDate;
             this.hideTotalsAtTheTopJob = hideTotalsAtTheTop;
             this.hideTotalsAtTheBottomJob = hideTotalsAtTheBottom;
         }
@@ -244,7 +267,7 @@ public final class TradeDetailsView extends AbstractFinanceView
                 if (monitor != null && monitor.isCanceled())
                     return Status.CANCEL_STATUS;
 
-                List<Trade> trades = filterTrades(data.getTrades(), jobEntryInterval, onlyOpen, onlyClosed,
+                List<Trade> trades = filterTrades(data.getTrades(), jobPeriod, jobPeriodDate, onlyOpen, onlyClosed,
                                 onlyProfitable, onlyLossMaking, jobFilterPattern);
 
                 if (monitor != null && monitor.isCanceled())
@@ -288,6 +311,8 @@ public final class TradeDetailsView extends AbstractFinanceView
             }
         }
     }
+
+    static final String PREF_FILTER_BY_END_DATE = TradeDetailsView.class.getSimpleName() + "-filterByEndDate"; //$NON-NLS-1$
 
     private static final String PREF_USE_SECURITY_CURRENCY = "useSecurityCurrency"; //$NON-NLS-1$
     private static final String PREF_HIDE_TOTALS_TOP = TradeDetailsView.class.getSimpleName() + "@hideTotalsTop"; //$NON-NLS-1$
@@ -345,7 +370,13 @@ public final class TradeDetailsView extends AbstractFinanceView
     private MutableBoolean onlyProfitable = new MutableBoolean(false);
     private MutableBoolean onlyLossMaking = new MutableBoolean(false);
 
+    private PeriodDate periodDate = PeriodDate.START;
     private Pattern filterPattern;
+
+    PeriodDate getPeriodDate()
+    {
+        return periodDate;
+    }
 
     @Inject
     @Optional
@@ -389,6 +420,8 @@ public final class TradeDetailsView extends AbstractFinanceView
             useSecurityCurrency = preferences.getBoolean(this.getClass().getSimpleName() + PREF_USE_SECURITY_CURRENCY);
 
         grouping = determineGrouping(usePreselectedTrades.isTrue() ? input : null, preferences);
+
+        periodDate = preferences.getBoolean(PREF_FILTER_BY_END_DATE) ? PeriodDate.END : PeriodDate.START;
 
         hideTotalsAtTheTop = preferences.getBoolean(PREF_HIDE_TOTALS_TOP);
         hideTotalsAtTheBottom = preferences.getBoolean(PREF_HIDE_TOTALS_BOTTOM);
@@ -443,7 +476,8 @@ public final class TradeDetailsView extends AbstractFinanceView
 
         toolBarManager.add(new Separator());
 
-        reportingPeriodDropDown = new ReportingPeriodDropDown(getPart(), this::reportingPeriodUpdated);
+        reportingPeriodDropDown = new ReportingPeriodDropDown(getPart(), this::update);
+        updateReportingPeriodTooltip();
         toolBarManager.add(reportingPeriodDropDown);
 
         addFilterButton(toolBarManager);
@@ -528,27 +562,17 @@ public final class TradeDetailsView extends AbstractFinanceView
     {
         clientFilterDropDown.setEnabled(usePreselectedTrades.isFalse());
         reportingPeriodDropDown.setEnabled(usePreselectedTrades.isFalse());
-        updateReportingPeriodTooltip();
-    }
-
-    private void reportingPeriodUpdated()
-    {
-        updateReportingPeriodTooltip();
-        update();
     }
 
     private void updateReportingPeriodTooltip()
     {
-        if (reportingPeriodDropDown == null)
-            return;
-        reportingPeriodDropDown.setToolTip(Messages.FilterTradeEntryPeriodHint + "\n" //$NON-NLS-1$
-                        + getPart().getSelectedPeriod().toInterval(LocalDate.now()));
+        reportingPeriodDropDown.setToolTipPrefix(periodDate.getHint());
     }
 
     private void updateFilterButtonImage(DropDown dropDown)
     {
         boolean isOn = usePreselectedTrades.isTrue() || onlyOpen.isTrue() || onlyClosed.isTrue()
-                        || onlyProfitable.isTrue() || onlyLossMaking.isTrue();
+                        || onlyProfitable.isTrue() || onlyLossMaking.isTrue() || periodDate == PeriodDate.END;
         dropDown.setImage(isOn ? Images.FILTER_ON : Images.FILTER_OFF);
     }
 
@@ -635,6 +659,25 @@ public final class TradeDetailsView extends AbstractFinanceView
             mgr.add(new Separator());
             mgr.add(onlyProfitableAction);
             mgr.add(onlyLossMakingAction);
+
+            mgr.add(new Separator());
+            mgr.add(new LabelOnly(Messages.FilterTradesPeriodBy));
+            for (PeriodDate date : PeriodDate.values())
+            {
+                var action = new SimpleAction(date.getLabel(), Action.AS_RADIO_BUTTON, a -> {
+                    if (!a.isChecked() || periodDate == date)
+                        return;
+
+                    periodDate = date;
+                    preferenceStore.setValue(PREF_FILTER_BY_END_DATE, date == PeriodDate.END);
+                    updateReportingPeriodTooltip();
+                    updateFilterButtonImage(filterDropDowMenu);
+                    update();
+                });
+                action.setChecked(periodDate == date);
+                action.setEnabled(usePreselectedTrades.isFalse());
+                mgr.add(action);
+            }
         });
 
         filterDropDowMenu.addDisposeListener(e -> {
@@ -777,12 +820,12 @@ public final class TradeDetailsView extends AbstractFinanceView
                         : clientFilterDropDown.getSelectedFilter().filter(getClient());
         setToContext(UIConstants.Context.FILTERED_CLIENT, filteredClient);
         // A dashboard drill-down already represents an explicitly selected set of trades.
-        Interval entryInterval = preselectedInput == null
+        Interval period = preselectedInput == null
                         ? getPart().getSelectedPeriod().toInterval(LocalDate.now()) : null;
         currentUpdateJob = new UpdateTradesJob(preselectedInput, this.useSecurityCurrency, this.grouping,
                         this.converter, filteredClient, this.onlyOpen.isTrue(), this.onlyClosed.isTrue(),
                         this.onlyProfitable.isTrue(), this.onlyLossMaking.isTrue(), this.filterPattern, this.taxonomy,
-                        this.hideTotalsAtTheTop, this.hideTotalsAtTheBottom, entryInterval);
+                        this.hideTotalsAtTheTop, this.hideTotalsAtTheBottom, period, periodDate);
         currentUpdateJob.setSystem(true);
         currentUpdateJob.schedule();
     }
@@ -926,13 +969,13 @@ public final class TradeDetailsView extends AbstractFinanceView
         return new Input(null, trades, errors, useSecCurrency, tradeGrouping);
     }
 
-    static List<Trade> filterTrades(List<Trade> source, Interval entryInterval, boolean onlyOpen,
+    static List<Trade> filterTrades(List<Trade> source, Interval period, PeriodDate periodDate, boolean onlyOpen,
                     boolean onlyClosed, boolean onlyProfitable, boolean onlyLossMaking, Pattern filterPattern)
     {
         Stream<Trade> filteredTrades = source.stream();
         // Keep the complete transaction history for FIFO and MA matching.
-        if (entryInterval != null)
-            filteredTrades = filteredTrades.filter(t -> entryInterval.contains(t.getStart()));
+        if (period != null)
+            filteredTrades = filteredTrades.filter(t -> periodDate.matches(t, period));
         if (onlyClosed)
             filteredTrades = filteredTrades.filter(Trade::isClosed);
         if (onlyOpen)

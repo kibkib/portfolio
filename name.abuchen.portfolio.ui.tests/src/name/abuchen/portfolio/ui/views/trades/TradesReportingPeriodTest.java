@@ -1,5 +1,7 @@
 package name.abuchen.portfolio.ui.views.trades;
 
+import static name.abuchen.portfolio.ui.views.trades.TradeDetailsView.PeriodDate.END;
+import static name.abuchen.portfolio.ui.views.trades.TradeDetailsView.PeriodDate.START;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -11,13 +13,21 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
+import org.eclipse.jface.preference.PreferenceStore;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Shell;
+import org.eclipse.swt.widgets.ToolBar;
 import org.junit.Test;
 
 import name.abuchen.portfolio.junit.TestCurrencyConverter;
+import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.snapshot.trades.Trade;
+import name.abuchen.portfolio.ui.util.DropDown;
 import name.abuchen.portfolio.util.Interval;
 
 @SuppressWarnings("nls")
@@ -52,7 +62,7 @@ public class TradesReportingPeriodTest
         var last = trade("2024-12-31", false, "EUR", 100, 120);
         var future = trade("2025-01-01", false, "EUR", 100, 120);
         var source = List.of(old, included, last, future);
-        assertEquals(List.of(included, last), TradeDetailsView.filterTrades(source, year, false, false, false, false, null));
+        assertEquals(List.of(included, last), TradeDetailsView.filterTrades(source, year, START, false, false, false, false, null));
         assertEquals(4, source.size());
     }
 
@@ -62,16 +72,103 @@ public class TradesReportingPeriodTest
         var open = trade("2024-02-01", false, "EUR", 100, 120);
         var closed = trade("2024-03-01", true, "EUR", 100, 80);
         var source = List.of(open, closed);
-        assertEquals(List.of(open), TradeDetailsView.filterTrades(source, year, true, false, true, false, null));
-        assertEquals(List.of(closed), TradeDetailsView.filterTrades(source, year, false, true, false, true, null));
-        assertTrue(TradeDetailsView.filterTrades(source, year, true, true, false, false, null).isEmpty());
+        assertEquals(List.of(open), TradeDetailsView.filterTrades(source, year, START, true, false, true, false, null));
+        assertEquals(List.of(closed), TradeDetailsView.filterTrades(source, year, START, false, true, false, true, null));
+        assertTrue(TradeDetailsView.filterTrades(source, year, START, true, true, false, false, null).isEmpty());
     }
 
     @Test
     public void explicitDashboardInputCanBypassThePeriod()
     {
         var old = trade("2020-01-01", true, "EUR", 100, 120);
-        assertEquals(List.of(old), TradeDetailsView.filterTrades(List.of(old), null, false, false, false, false, null));
+        assertEquals(List.of(old), TradeDetailsView.filterTrades(List.of(old), null, END, false, false, false, false, null));
+    }
+
+    @Test
+    public void endDateIncludesEarlierStartsAndOnlyClosedTradesInsideBothBoundaries()
+    {
+        var before = tradeClosingAt("2023-01-01", "2023-12-31T23:59:59", 120);
+        var first = tradeClosingAt("2023-01-01", "2024-01-01T00:00:00", 120);
+        var last = tradeClosingAt("2024-03-01", "2024-12-31T23:59:59", 150);
+        var after = tradeClosingAt("2024-03-01", "2025-01-01T00:00:00", 120);
+        var open = trade("2024-02-01", false, "EUR", 100, 120);
+
+        assertEquals(List.of(first, last), TradeDetailsView.filterTrades(List.of(before, first, last, after, open),
+                        year, END, false, false, false, false, null));
+    }
+
+    @Test
+    public void endDateCombinesWithStatusProfitAndSearchBeforeComputingTotals() throws Exception
+    {
+        var matching = tradeClosingAt("2023-01-01", "2024-01-01T12:00:00", 120);
+        var loss = tradeClosingAt("2024-04-04", "2024-12-31T12:00:00", 80);
+        var otherSecurity = tradeClosingAt("2024-04-04", "2024-12-31T12:00:00", 180);
+        when(matching.getSecurity()).thenReturn(new Security("Target", "EUR"));
+        when(otherSecurity.getSecurity()).thenReturn(new Security("Other", "EUR"));
+
+        var source = List.of(matching, loss, otherSecurity);
+        var selected = TradeDetailsView.filterTrades(source, year, END, false, true, true, false,
+                        Pattern.compile("Target"));
+        var result = rows(selected, false, true);
+        var total = ((TradeElement) result.getFirst()).getTotals();
+
+        assertEquals(1L, total.getTradeCount());
+        assertEquals(Money.of("EUR", 120), total.getTotalExitValue());
+        assertSame(matching, result.get(1));
+        assertTrue(TradeDetailsView.filterTrades(source, year, END, true, false, false, false, null).isEmpty());
+    }
+
+    private Trade tradeClosingAt(String start, String end, long exit)
+    {
+        var t = trade(start, true, "EUR", 100, exit);
+        when(t.getEnd()).thenReturn(Optional.of(LocalDateTime.parse(end)));
+        return t;
+    }
+
+    @Test
+    public void readsSavedDateModeOnOpeningTheView()
+    {
+        var preferences = new PreferenceStore();
+        var original = new TradeDetailsView();
+        original.readPreferences(preferences);
+        assertEquals(START, original.getPeriodDate());
+
+        preferences.setValue(TradeDetailsView.PREF_FILTER_BY_END_DATE, true);
+        var reopened = new TradeDetailsView();
+        reopened.readPreferences(preferences);
+        assertEquals(END, reopened.getPeriodDate());
+    }
+
+    @Test
+    public void toolbarTooltipKeepsTheFilterHintWhenTheBaseTextIsRefreshed()
+    {
+        Shell shell = new Shell(Display.getDefault());
+        try
+        {
+            var toolbar = new ToolBar(shell, SWT.NONE);
+            var dropdown = new DropDown("Period");
+            dropdown.setToolTip("2024");
+            dropdown.setToolTipPrefix("Start date");
+            dropdown.fill(toolbar, 0);
+            var item = toolbar.getItem(0);
+
+            assertEquals("Start date\n2024", item.getToolTipText());
+            dropdown.setToolTip("Updated note\n2025");
+            assertEquals("Start date\nUpdated note\n2025", item.getToolTipText());
+            dropdown.setToolTipPrefix("End date");
+            assertEquals("End date\nUpdated note\n2025", item.getToolTipText());
+
+            dropdown.dispose();
+            var reopened = new DropDown("Period");
+            reopened.setToolTip("2025");
+            reopened.setToolTipPrefix("End date");
+            reopened.fill(toolbar, 0);
+            assertEquals("End date\n2025", toolbar.getItem(0).getToolTipText());
+        }
+        finally
+        {
+            shell.dispose();
+        }
     }
 
     private List<?> rows(List<Trade> trades, boolean hideTop, boolean hideBottom) throws Exception
@@ -88,7 +185,7 @@ public class TradesReportingPeriodTest
         var old = trade("2020-01-01", true, "EUR", 9000, 9500);
         var a = trade("2024-01-01", true, "EUR", 100, 120);
         var b = trade("2024-02-01", false, "EUR", 200, 210);
-        var selected = TradeDetailsView.filterTrades(List.of(old, a, b), year, false, false, false, false, null);
+        var selected = TradeDetailsView.filterTrades(List.of(old, a, b), year, START, false, false, false, false, null);
         var result = rows(selected, false, false);
         var total = ((TradeElement) result.get(0)).getTotals();
         assertEquals(Money.of("EUR", 300), total.getTotalEntryValue());
