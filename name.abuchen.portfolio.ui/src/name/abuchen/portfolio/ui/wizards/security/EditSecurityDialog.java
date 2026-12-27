@@ -38,6 +38,7 @@ import name.abuchen.portfolio.events.ChangeEventConstants;
 import name.abuchen.portfolio.events.SecurityChangeEvent;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.Security;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.PortfolioPlugin;
@@ -275,6 +276,20 @@ public class EditSecurityDialog extends Dialog
         }
 
         Security security = model.getSecurity();
+        if (!model.isRetired())
+        {
+            String base = model.getCurrencyCode();
+            String term = model.getTargetCurrencyCode();
+            var conflict = ExchangeRateProviderFactory.findCustomRateConflict(
+                            model.getClient().getSecurities().stream().filter(s -> !s.isRetired()), security, base, term);
+            if (conflict.isPresent())
+            {
+                MessageDialog.openWarning(getShell(), Messages.LabelExchangeRates,
+                                MessageFormat.format(Messages.MsgDuplicateActiveExchangeRateSave, base, term,
+                                                conflict.get().getName()));
+                return;
+            }
+        }
 
         // ask user what to do with existing quotes
         boolean hasQuotes = !security.getPrices().isEmpty();

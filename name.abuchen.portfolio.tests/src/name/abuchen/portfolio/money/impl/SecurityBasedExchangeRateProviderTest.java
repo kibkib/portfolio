@@ -100,6 +100,29 @@ public class SecurityBasedExchangeRateProviderTest
     }
 
     @Test
+    public void validatesNewAndEditedPairsAgainstOtherActiveSourcesInEitherDirection()
+    {
+        var active = addRate("Existing", "USD", "CZK", 22, false);
+        var inactive = addRate("Retired", "CHF", "CZK", 24, true);
+        var proposed = new Security("Proposed", "USD");
+
+        assertSame(active, findActiveConflict(proposed, "USD", "CZK"));
+        assertSame(active, findActiveConflict(proposed, "CZK", "USD"));
+        assertEquals(null, findActiveConflict(active, "USD", "CZK"));
+        assertEquals(null, findActiveConflict(proposed, "CHF", "CZK"));
+        assertEquals(null, findActiveConflict(proposed, "EUR", "USD"));
+
+        assertSame(inactive, ExchangeRateProviderFactory.findCustomRateConflict(List.of(inactive).stream(),
+                        proposed, "CZK", "CHF").orElseThrow());
+    }
+
+    private Security findActiveConflict(Security source, String base, String term)
+    {
+        return ExchangeRateProviderFactory.findCustomRateConflict(
+                        client.getSecurities().stream().filter(s -> !s.isRetired()), source, base, term).orElse(null);
+    }
+
+    @Test
     public void conflictIsAvailableForTheWarningDialogImmediatelyAfterActivation()
     {
         addRate("First USD rate", "USD", "CZK", 22, false);

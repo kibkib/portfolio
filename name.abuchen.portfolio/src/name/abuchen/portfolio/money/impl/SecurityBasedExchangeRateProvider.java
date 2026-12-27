@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.stream.Stream;
 
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.PortfolioLog;
@@ -29,10 +30,8 @@ public class SecurityBasedExchangeRateProvider implements ExchangeRateProvider
 {
     private record CurrencyPair(String base, String term)
     {
-        static CurrencyPair of(Security security)
+        static CurrencyPair of(String base, String term)
         {
-            String base = security.getCurrencyCode();
-            String term = security.getTargetCurrencyCode();
             return base.compareTo(term) <= 0 ? new CurrencyPair(base, term) : new CurrencyPair(term, base);
         }
     }
@@ -152,6 +151,18 @@ public class SecurityBasedExchangeRateProvider implements ExchangeRateProvider
                         .filter(s -> !s.isRetired() && s.isExchangeRate() && s.getCurrencyCode() != null).toList();
     }
 
+    public static Optional<Security> findConflict(Stream<Security> activeSources, Security source,
+                    String base, String term)
+    {
+        if (base == null || term == null)
+            return Optional.empty();
+
+        var pair = CurrencyPair.of(base, term);
+        return activeSources.filter(s -> !s.getUUID().equals(source.getUUID()) && s.isExchangeRate()
+                        && s.getCurrencyCode() != null
+                        && pair.equals(CurrencyPair.of(s.getCurrencyCode(), s.getTargetCurrencyCode()))).findFirst();
+    }
+
     public static Set<String> getConflictWarnings(Client client)
     {
         return conflictWarnings(activeSources(client));
@@ -161,7 +172,8 @@ public class SecurityBasedExchangeRateProvider implements ExchangeRateProvider
     {
         Map<CurrencyPair, List<String>> sourcesByPair = new HashMap<>();
         for (Security security : sources)
-            sourcesByPair.computeIfAbsent(CurrencyPair.of(security), pair -> new ArrayList<>()).add(security.getName());
+            sourcesByPair.computeIfAbsent(CurrencyPair.of(security.getCurrencyCode(), security.getTargetCurrencyCode()),
+                            pair -> new ArrayList<>()).add(security.getName());
 
         Set<String> conflicts = new HashSet<>();
         sourcesByPair.forEach((pair, names) -> {
