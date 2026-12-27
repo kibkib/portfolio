@@ -198,6 +198,17 @@ public class CurrencyConverterTab implements AbstractTabbedView.Tab
 
     private CurrencyConverterModel model;
     private BindingHelper bindings;
+    private TreeViewer nodeViewer;
+
+    void refreshConversion()
+    {
+        if (nodeViewer != null && !nodeViewer.getControl().isDisposed())
+        {
+            model.convert();
+            nodeViewer.refresh(true);
+            nodeViewer.expandAll();
+        }
+    }
 
     @PostConstruct
     private void createModel(ExchangeRateProviderFactory factory)
@@ -255,7 +266,7 @@ public class CurrencyConverterTab implements AbstractTabbedView.Tab
 
         int amountWidth = SWTHelper.amountWidth(area);
 
-        TreeViewer nodeViewer = new TreeViewer(area, SWT.BORDER);
+        nodeViewer = new TreeViewer(area, SWT.BORDER);
 
         CopyPasteSupport.enableFor(nodeViewer);
 

@@ -15,6 +15,7 @@ import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
@@ -169,7 +170,9 @@ public class ExchangeRateProviderFactory
 
     private final Client client;
     private final List<ExchangeRateProvider> providers;
-    private final ConcurrentMap<CurrencyPair, ExchangeRateTimeSeries> cache = new ConcurrentHashMap<>();
+    private final Runnable exchangeRateSourceChanged = this::clearCache;
+    private final AtomicLong cacheRevision = new AtomicLong();
+    private volatile ConcurrentMap<CurrencyPair, ExchangeRateTimeSeries> cache = new ConcurrentHashMap<>();
 
     @Inject
     public ExchangeRateProviderFactory(Client client)
@@ -193,13 +196,24 @@ public class ExchangeRateProviderFactory
         this.client = client;
         this.providers = List.copyOf(providers);
 
-        // clear cache if exchange rates are added or removed in the list of
-        // securities
         this.client.addPropertyChangeListener("securities", event -> { //$NON-NLS-1$
-            if ((event.getOldValue() != null && ((Security) event.getOldValue()).isExchangeRate())
-                            || (event.getNewValue() != null && ((Security) event.getNewValue()).isExchangeRate()))
+            var removed = (Security) event.getOldValue();
+            var added = (Security) event.getNewValue();
+
+            if (removed != null)
+                removed.getEphemeralData().removeExchangeRateSourceListener(exchangeRateSourceChanged);
+            if (added != null)
+                observeExchangeRateSource(added);
+
+            if ((removed != null && removed.isExchangeRate()) || (added != null && added.isExchangeRate()))
                 clearCache();
         });
+        this.client.getSecurities().forEach(this::observeExchangeRateSource);
+    }
+
+    private void observeExchangeRateSource(Security security)
+    {
+        security.getEphemeralData().addExchangeRateSourceListener(exchangeRateSourceChanged);
     }
 
     @Inject
@@ -238,7 +252,14 @@ public class ExchangeRateProviderFactory
 
     public void clearCache()
     {
-        cache.clear();
+        // An in-flight lookup can only populate the previous cache.
+        cache = new ConcurrentHashMap<>();
+        cacheRevision.incrementAndGet();
+    }
+
+    public long getCacheRevision()
+    {
+        return cacheRevision.get();
     }
 
     public ExchangeRateTimeSeries getTimeSeries(String baseCurrency, String termCurrency)

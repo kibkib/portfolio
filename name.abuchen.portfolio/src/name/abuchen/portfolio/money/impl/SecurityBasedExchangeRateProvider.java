@@ -4,8 +4,13 @@ import java.math.BigDecimal;
 import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 import name.abuchen.portfolio.Messages;
 import name.abuchen.portfolio.PortfolioLog;
@@ -22,6 +27,18 @@ import name.abuchen.portfolio.money.Values;
  */
 public class SecurityBasedExchangeRateProvider implements ExchangeRateProvider
 {
+    private record CurrencyPair(String base, String term)
+    {
+        static CurrencyPair of(Security security)
+        {
+            String base = security.getCurrencyCode();
+            String term = security.getTargetCurrencyCode();
+            return base.compareTo(term) <= 0 ? new CurrencyPair(base, term) : new CurrencyPair(term, base);
+        }
+    }
+
+    private final Map<Client, Set<String>> reportedConflicts = new WeakHashMap<>();
+
     private class SecurityBasedExchangeRate implements ExchangeRateTimeSeries
     {
         private final Security security;
@@ -47,6 +64,9 @@ public class SecurityBasedExchangeRateProvider implements ExchangeRateProvider
         @Override
         public List<ExchangeRate> getRates()
         {
+            if (security.isRetired())
+                return List.of();
+
             List<ExchangeRate> answer = new ArrayList<>();
             // turn all security prices into exchange rate
             for (SecurityPrice price : security.getPricesIncludingLatest())
@@ -71,6 +91,9 @@ public class SecurityBasedExchangeRateProvider implements ExchangeRateProvider
         @Override
         public Optional<ExchangeRate> lookupRate(LocalDate requestedTime)
         {
+            if (security.isRetired())
+                return Optional.empty();
+
             SecurityPrice price = security.getSecurityPrice(requestedTime);
 
             // if neither latest nor historic prices exist, then
@@ -115,19 +138,41 @@ public class SecurityBasedExchangeRateProvider implements ExchangeRateProvider
     @Override
     public List<ExchangeRateTimeSeries> getAvailableTimeSeries(Client client)
     {
-        // collect all securities that are exchange rates
+        if (client == null)
+            return List.of();
+
         List<ExchangeRateTimeSeries> answer = new ArrayList<>();
-        if (client != null)
+        Map<CurrencyPair, List<String>> sourcesByPair = new HashMap<>();
+
+        for (Security security : client.getSecurities())
         {
-            for (Security security : client.getSecurities())
-            {
-                if (security.isExchangeRate())
-                {
-                    answer.add(new SecurityBasedExchangeRate(security));
-                }
-            }
+            if (security.isRetired() || !security.isExchangeRate() || security.getCurrencyCode() == null)
+                continue;
+
+            answer.add(new SecurityBasedExchangeRate(security));
+            sourcesByPair.computeIfAbsent(CurrencyPair.of(security), pair -> new ArrayList<>()).add(security.getName());
         }
+
+        warnAboutConflicts(client, sourcesByPair);
         return answer;
+    }
+
+    private void warnAboutConflicts(Client client, Map<CurrencyPair, List<String>> sourcesByPair)
+    {
+        Set<String> conflicts = new HashSet<>();
+        sourcesByPair.forEach((pair, names) -> {
+            if (names.size() > 1)
+                conflicts.add(MessageFormat.format(Messages.MsgMultipleActiveExchangeRateSources, pair.base(),
+                                pair.term(), String.join(", ", names))); //$NON-NLS-1$
+        });
+
+        Set<String> previous;
+        synchronized (reportedConflicts)
+        {
+            previous = conflicts.isEmpty() ? reportedConflicts.remove(client) : reportedConflicts.put(client, conflicts);
+        }
+        conflicts.stream().filter(message -> previous == null || !previous.contains(message))
+                        .forEach(PortfolioLog::warning);
     }
 
     @Override

@@ -91,13 +91,13 @@ public final class Security implements Attributable, InvestmentVehicle
     private List<SecurityEvent> events;
     private List<SecurityProperty> properties;
 
-    private boolean isRetired = false;
+    private volatile boolean isRetired = false;
 
     /**
      * Stores ephemeral data related to the current session that is not
      * persisted.
      */
-    private transient SecurityEphemeralData data; // NOSONAR
+    private transient volatile SecurityEphemeralData data; // NOSONAR
 
     private Instant updatedAt;
 
@@ -207,8 +207,11 @@ public final class Security implements Attributable, InvestmentVehicle
     @Override
     public void setCurrencyCode(String currencyCode)
     {
+        boolean exchangeRateChanged = isExchangeRate() && !Objects.equals(this.currencyCode, currencyCode);
         this.currencyCode = currencyCode;
         this.updatedAt = Instant.now();
+        if (exchangeRateChanged)
+            notifyExchangeRateSourceChanged();
     }
 
     /**
@@ -231,8 +234,11 @@ public final class Security implements Attributable, InvestmentVehicle
      */
     public void setTargetCurrencyCode(String targetCurrencyCode)
     {
+        boolean exchangeRateChanged = !Objects.equals(this.targetCurrencyCode, targetCurrencyCode);
         this.targetCurrencyCode = targetCurrencyCode;
         this.updatedAt = Instant.now();
+        if (exchangeRateChanged)
+            notifyExchangeRateSourceChanged();
     }
 
     @Override
@@ -695,8 +701,17 @@ public final class Security implements Attributable, InvestmentVehicle
     @Override
     public void setRetired(boolean isRetired)
     {
+        boolean exchangeRateChanged = this.isRetired != isRetired && isExchangeRate();
         this.isRetired = isRetired;
         this.updatedAt = Instant.now();
+        if (exchangeRateChanged)
+            notifyExchangeRateSourceChanged();
+    }
+
+    private void notifyExchangeRateSourceChanged()
+    {
+        if (data != null)
+            data.notifyExchangeRateSourceChanged();
     }
 
     public List<SecurityEvent> getEvents()
@@ -920,7 +935,7 @@ public final class Security implements Attributable, InvestmentVehicle
         return false;
     }
 
-    public SecurityEphemeralData getEphemeralData()
+    public synchronized SecurityEphemeralData getEphemeralData()
     {
         if (data == null)
             data = new SecurityEphemeralData();

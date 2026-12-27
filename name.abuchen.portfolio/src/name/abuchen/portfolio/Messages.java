@@ -326,6 +326,7 @@ public class Messages extends NLS
     public static String MsgMissingFeedURL;
     public static String MsgMissingTickerSymbol;
     public static String MsgMoreResultsAvailable;
+    public static String MsgMultipleActiveExchangeRateSources;
     public static String MsgNegativeHoldingsDuringFIFOCostCalculation;
     public static String MsgNoExchangeRateAvailableForConversion;
     public static String MsgNoExchangeRatesAvailableForCustomSeries;

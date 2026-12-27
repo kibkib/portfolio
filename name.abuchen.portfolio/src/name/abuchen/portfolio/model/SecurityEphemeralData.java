@@ -1,7 +1,11 @@
 package name.abuchen.portfolio.model;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.WeakHashMap;
 
 public class SecurityEphemeralData
 {
@@ -9,6 +13,29 @@ public class SecurityEphemeralData
     private Instant feedConfigurationChanged;
     private Instant feedLastUpdate;
     private boolean hasPermanentError = false;
+
+    // Filtered clients may share a security with the original client.
+    private final Set<Runnable> exchangeRateSourceListeners = Collections.newSetFromMap(new WeakHashMap<>());
+
+    public synchronized void addExchangeRateSourceListener(Runnable listener)
+    {
+        exchangeRateSourceListeners.add(listener);
+    }
+
+    public synchronized void removeExchangeRateSourceListener(Runnable listener)
+    {
+        exchangeRateSourceListeners.remove(listener);
+    }
+
+    void notifyExchangeRateSourceChanged()
+    {
+        List<Runnable> listeners;
+        synchronized (this)
+        {
+            listeners = List.copyOf(exchangeRateSourceListeners);
+        }
+        listeners.forEach(Runnable::run);
+    }
 
     /**
      * Returns the last time the feed configuration was changed by the user.

@@ -1077,11 +1077,16 @@ public final class SecuritiesTable implements ModificationListener
 
     private void setRetireStatus(IStructuredSelection selection, boolean isRetired)
     {
+        boolean exchangeRatesChanged = false;
         for (Object obj : selection)
         {
             Security security = (Security) obj;
+            exchangeRatesChanged |= security.isExchangeRate() && security.isRetired() != isRetired;
             security.setRetired(isRetired);
         }
+
+        if (exchangeRatesChanged)
+            markDirty();
         securities.refresh();
     }
 

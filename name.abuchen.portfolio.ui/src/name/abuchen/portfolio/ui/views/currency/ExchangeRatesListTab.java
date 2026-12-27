@@ -16,6 +16,7 @@ import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.viewers.ArrayContentProvider;
 import org.eclipse.jface.viewers.ColumnLabelProvider;
 import org.eclipse.jface.viewers.IStructuredSelection;
+import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.jface.viewers.TableViewer;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.Composite;
@@ -63,8 +64,24 @@ public class ExchangeRatesListTab implements AbstractTabbedView.Tab
     @org.eclipse.e4.core.di.annotations.Optional
     public void onExchangeRatesLoaded(@UIEventTopic(UIConstants.Event.ExchangeRates.LOADED) Object obj)
     {
-        indeces.setInput(providerFactory.getAvailableTimeSeries());
-        indeces.refresh();
+        refreshRates();
+    }
+
+    void refreshRates()
+    {
+        if (indeces == null || indeces.getControl().isDisposed() || chart == null || chart.isDisposed())
+            return;
+
+        var previous = (ExchangeRateTimeSeries) indeces.getStructuredSelection().getFirstElement();
+        var available = providerFactory.getAvailableTimeSeries();
+        indeces.setInput(available);
+        var selected = available.stream().filter(series -> previous != null
+                        && series.getProvider().equals(previous.getProvider())
+                        && series.getBaseCurrency().equals(previous.getBaseCurrency())
+                        && series.getTermCurrency().equals(previous.getTermCurrency())
+                        && series.getLabel().equals(previous.getLabel())).findFirst().orElse(null);
+        indeces.setSelection(selected == null ? StructuredSelection.EMPTY : new StructuredSelection(selected));
+        refreshChart(selected);
     }
 
     @Inject
