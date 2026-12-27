@@ -12,13 +12,12 @@ import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.SecurityPrice;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Values;
-import name.abuchen.portfolio.ui.wizards.security.EditSecurityModel;
 
 @SuppressWarnings("nls")
 public class ExchangeRateSeriesConfigTest
 {
     @Test
-    public void existingWidgetUsesTheNewSourceAfterEditingActivity()
+    public void existingWidgetUsesTheNewSourceAfterActivityChanges()
     {
         var date = LocalDate.of(2024, 12, 31);
         var client = new Client();
@@ -34,16 +33,13 @@ public class ExchangeRateSeriesConfigTest
         var config = delegate.get(ExchangeRateSeriesConfig.class);
 
         assertEquals(2, config.getSeries().lookupRate(date).orElseThrow().getValue().doubleValue(), 0);
-        var edit = new EditSecurityModel(client, custom);
-        edit.setRetired(true);
-        edit.applyChanges();
+        custom.setRetired(true);
 
         var standard = new ExchangeRateProviderFactory(new Client()).getTimeSeries("EUR", "CHF");
         assertEquals(standard.lookupRate(date), config.getSeries().lookupRate(date));
         assertEquals("EUR/CHF", widget.getConfiguration().get(key));
 
-        edit.setRetired(false);
-        edit.applyChanges();
+        custom.setRetired(false);
         assertEquals(2, config.getSeries().lookupRate(date).orElseThrow().getValue().doubleValue(), 0);
     }
 }
