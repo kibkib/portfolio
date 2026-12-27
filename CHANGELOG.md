@@ -27,6 +27,10 @@ Add verified author names and original PR links when importing external patches.
 
 ### Enhancement
 
+- **[Dashboard data series](distribution/patches/dashboard-all-widget-data-series.md)**.
+  Apply one series to supported widgets across the current dashboard.
+- **[Trades date filter](distribution/patches/trades-shared-period.md)**.
+  Filter trades by start or end date and see the selected mode in the period tooltip.
 - **[Currency-neutral drawdowns](distribution/patches/currency-neutral-drawdown-overview.md)**.
   Enable **Exclude FX** independently in the Drawdown overview and Drawdown chart.
 - **[Drawdown overview](distribution/patches/drawdown-overview-widget.md)**.
