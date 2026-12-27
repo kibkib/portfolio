@@ -11,7 +11,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Locale;
-import java.util.function.Supplier;
+import java.util.function.LongFunction;
 
 import name.abuchen.portfolio.util.FormatHelper;
 
@@ -21,9 +21,9 @@ public abstract class Values<E>
 
     public static final class MoneyValues extends Values<Money>
     {
-        private final Supplier<String> amountFormat;
+        private final LongFunction<String> amountFormat;
 
-        private MoneyValues(String pattern, Supplier<String> amountFormat)
+        private MoneyValues(String pattern, LongFunction<String> amountFormat)
         {
             super(pattern, 2);
             this.amountFormat = amountFormat;
@@ -40,7 +40,7 @@ public abstract class Values<E>
             if (!alwaysVisible && DiscreetMode.isActive())
                 return amount.getCurrencyCode() + " " + DiscreetMode.HIDDEN_AMOUNT; //$NON-NLS-1$
             else
-                return String.format("%s " + amountFormat.get(), amount.getCurrencyCode(), //$NON-NLS-1$
+                return String.format("%s " + amountFormat.apply(amount.getAmount()), amount.getCurrencyCode(), //$NON-NLS-1$
                                 amount.getAmount() / divider());
         }
 
@@ -58,7 +58,7 @@ public abstract class Values<E>
         {
             if (!FormatHelper.alwaysDisplayCurrencyCode() && skipCurrencyCode.equals(amount.getCurrencyCode()))
                 return !alwaysVisible && DiscreetMode.isActive() ? DiscreetMode.HIDDEN_AMOUNT
-                                : String.format(amountFormat.get(), amount.getAmount() / divider());
+                                : String.format(amountFormat.apply(amount.getAmount()), amount.getAmount() / divider());
             else
                 return format(amount, alwaysVisible);
         }
@@ -245,13 +245,13 @@ public abstract class Values<E>
             if (DiscreetMode.isActive())
                 return DiscreetMode.HIDDEN_AMOUNT;
             else
-                return String.format(FormatHelper.getMoneyDisplayFormat(), amount / divider());
+                return String.format(FormatHelper.getMoneyDisplayFormat(amount), amount / divider());
         }
     };
 
     public static final MoneyValues Money = new MoneyValues("#,##0.00", FormatHelper::getMoneyDisplayFormat); // NOSONAR //$NON-NLS-1$
-    public static final MoneyValues MoneyFullPrecision = new MoneyValues("#,##0.00", () -> "%,.2f"); // NOSONAR //$NON-NLS-1$ //$NON-NLS-2$
-    public static final MoneyValues MoneyShort = new MoneyValues("#,##0", () -> "%,.0f"); // NOSONAR //$NON-NLS-1$ //$NON-NLS-2$
+    public static final MoneyValues MoneyFullPrecision = new MoneyValues("#,##0.00", amount -> "%,.2f"); // NOSONAR //$NON-NLS-1$ //$NON-NLS-2$
+    public static final MoneyValues MoneyShort = new MoneyValues("#,##0", amount -> "%,.0f"); // NOSONAR //$NON-NLS-1$ //$NON-NLS-2$
 
     public static final Values<Long> AmountFraction = new Values<Long>("#,##0.00###", 5) //$NON-NLS-1$
     {

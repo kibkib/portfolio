@@ -1,5 +1,8 @@
 package name.abuchen.portfolio.ui.preferences;
 
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.ParsePosition;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -8,12 +11,16 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+import org.eclipse.jface.preference.BooleanFieldEditor;
 import org.eclipse.jface.preference.ComboFieldEditor;
+import org.eclipse.jface.preference.FieldEditor;
 import org.eclipse.jface.preference.FieldEditorPreferencePage;
 import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.preference.IntegerFieldEditor;
+import org.eclipse.jface.preference.StringFieldEditor;
 import org.eclipse.jface.util.IPropertyChangeListener;
 import org.eclipse.jface.util.PropertyChangeEvent;
+import org.eclipse.swt.widgets.Composite;
 
 import com.google.common.annotations.VisibleForTesting;
 
@@ -23,10 +30,13 @@ import name.abuchen.portfolio.model.SecurityNameConfig;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants.Preferences;
+import name.abuchen.portfolio.util.FormatHelper;
 
 public class FormattingPreferencePage extends FieldEditorPreferencePage
 {
     private Optional<Client> client;
+    private BooleanFieldEditor smallMoneyEnabled;
+    private SmallMoneyThresholdEditor smallMoneyThreshold;
 
     public FormattingPreferencePage(Optional<Client> client)
     {
@@ -48,6 +58,13 @@ public class FormattingPreferencePage extends FieldEditorPreferencePage
         moneyPrecisionEditor.setValidRange(0, Values.Amount.precision());
         addField(moneyPrecisionEditor);
 
+        smallMoneyEnabled = new BooleanFieldEditor(Preferences.FORMAT_SMALL_MONEY_ENABLED,
+                        Messages.PrefLabelSmallMoneyEnabled, getFieldEditorParent());
+        addField(smallMoneyEnabled);
+
+        smallMoneyThreshold = new SmallMoneyThresholdEditor(getFieldEditorParent());
+        addField(smallMoneyThreshold);
+
         IntegerFieldEditor quotePrecisionEditor = new IntegerFieldEditor(Preferences.FORMAT_CALCULATED_QUOTE_DIGITS,
                         Messages.PrefLabelQuoteDigits, getFieldEditorParent(), 1);
         quotePrecisionEditor.setValidRange(0, Values.Quote.precision());
@@ -63,6 +80,97 @@ public class FormattingPreferencePage extends FieldEditorPreferencePage
             fieldEditor.setPreferenceStore(new ClientPropertiesPreferenceStore(client.get()));
 
             addField(fieldEditor);
+        }
+    }
+
+    @Override
+    protected void initialize()
+    {
+        super.initialize();
+        smallMoneyThreshold.setEnabled(smallMoneyEnabled.getBooleanValue(), getFieldEditorParent());
+    }
+
+    @Override
+    public void propertyChange(PropertyChangeEvent event)
+    {
+        super.propertyChange(event);
+        if (event.getSource() == smallMoneyEnabled && FieldEditor.VALUE.equals(event.getProperty()))
+            smallMoneyThreshold.setEnabled(smallMoneyEnabled.getBooleanValue(), getFieldEditorParent());
+    }
+
+    private static class SmallMoneyThresholdEditor extends StringFieldEditor
+    {
+        private final DecimalFormat numberFormat = new DecimalFormat("0.##"); //$NON-NLS-1$
+
+        SmallMoneyThresholdEditor(Composite parent)
+        {
+            super(Preferences.FORMAT_SMALL_MONEY_THRESHOLD, Messages.PrefLabelSmallMoneyThreshold, 12, parent);
+            numberFormat.setParseBigDecimal(true);
+            setEmptyStringAllowed(true);
+            setErrorMessage(Messages.PrefMsgInvalidSmallMoneyThreshold);
+            getTextControl().addModifyListener(event -> valueChanged());
+        }
+
+        @Override
+        public void setEnabled(boolean enabled, Composite parent)
+        {
+            boolean wasValid = isValid();
+            super.setEnabled(enabled, parent);
+            refreshValidState();
+            if (wasValid != isValid())
+                fireStateChanged(IS_VALID, wasValid, isValid());
+        }
+
+        @Override
+        protected boolean doCheckState()
+        {
+            return !getTextControl().getEnabled() || thresholdInMinorUnits() > 0;
+        }
+
+        @Override
+        protected void doLoad()
+        {
+            long threshold = getPreferenceStore().getLong(getPreferenceName());
+            oldValue = formatThreshold(threshold > 0 ? threshold : FormatHelper.DEFAULT_SMALL_MONEY_THRESHOLD);
+            getTextControl().setText(oldValue);
+        }
+
+        @Override
+        protected void doLoadDefault()
+        {
+            getTextControl().setText(formatThreshold(getPreferenceStore().getDefaultLong(getPreferenceName())));
+            setPresentsDefaultValue(true);
+        }
+
+        @Override
+        protected void doStore()
+        {
+            long threshold = thresholdInMinorUnits();
+            if (threshold > 0)
+                getPreferenceStore().setValue(getPreferenceName(), threshold);
+        }
+
+        private String formatThreshold(long threshold)
+        {
+            return numberFormat.format(BigDecimal.valueOf(threshold, Values.Amount.precision()));
+        }
+
+        private long thresholdInMinorUnits()
+        {
+            String text = getStringValue().trim();
+            var position = new ParsePosition(0);
+            if (!(numberFormat.parse(text, position) instanceof BigDecimal amount)
+                            || position.getIndex() != text.length() || amount.signum() <= 0)
+                return 0;
+
+            try
+            {
+                return amount.movePointRight(Values.Amount.precision()).longValueExact();
+            }
+            catch (ArithmeticException e)
+            {
+                return 0;
+            }
         }
     }
 }

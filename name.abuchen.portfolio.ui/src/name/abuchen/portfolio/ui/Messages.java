@@ -1332,12 +1332,15 @@ public class Messages extends NLS
     public static String PrefLabelRestApiEnable;
     public static String PrefLabelRestApiPort;
     public static String PrefLabelSharesDigits;
+    public static String PrefLabelSmallMoneyEnabled;
+    public static String PrefLabelSmallMoneyThreshold;
     public static String PrefLabelUseIndirectQuotation;
     public static String PrefLabelUseSWTChartLibrary;
     public static String PrefLeewayAPIKey;
     public static String PrefMsgBackup;
     public static String PrefMsgCalendar;
     public static String PrefMsgConfigureUpdates;
+    public static String PrefMsgInvalidSmallMoneyThreshold;
     public static String PrefMsgLanguageConfig;
     public static String PrefMsgRestApiClientNotPersisted;
     public static String PrefMsgRestApiConnectorSettings;

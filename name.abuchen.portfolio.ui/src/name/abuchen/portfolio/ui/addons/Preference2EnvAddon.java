@@ -178,6 +178,14 @@ public class Preference2EnvAddon
     }
 
     @Inject
+    public void setSmallMoneyPrecision(
+                    @Preference(value = UIConstants.Preferences.FORMAT_SMALL_MONEY_ENABLED) boolean enabled,
+                    @Preference(value = UIConstants.Preferences.FORMAT_SMALL_MONEY_THRESHOLD) long threshold)
+    {
+        FormatHelper.setSmallMoneyDisplayPrecision(enabled, threshold);
+    }
+
+    @Inject
     public void setQuotePrecision(
                     @Preference(value = UIConstants.Preferences.FORMAT_CALCULATED_QUOTE_DIGITS) int quotePrecision)
     {

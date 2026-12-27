@@ -10,7 +10,11 @@ public class FormatHelper
     private static final NumberFormat sharesFormat = new DecimalFormat("#,##0.###"); //$NON-NLS-1$
     private static String sharesDecimalPlaceholder = "000"; //$NON-NLS-1$
 
+    /** Default threshold in the same minor units as a monetary amount. */
+    public static final long DEFAULT_SMALL_MONEY_THRESHOLD = 10_000;
+
     private static volatile int moneyDisplayPrecision = 2;
+    private static volatile long smallMoneyThreshold;
 
     private static int calculatedQuotePrecision = 2;
 
@@ -43,9 +47,17 @@ public class FormatHelper
         moneyDisplayPrecision = precision >= 0 && precision <= 2 ? precision : 2;
     }
 
-    public static String getMoneyDisplayFormat()
+    public static void setSmallMoneyDisplayPrecision(boolean enabled, long threshold)
     {
-        return switch (moneyDisplayPrecision)
+        long validThreshold = threshold > 0 ? threshold : DEFAULT_SMALL_MONEY_THRESHOLD;
+        smallMoneyThreshold = enabled ? validThreshold : 0;
+    }
+
+    public static String getMoneyDisplayFormat(long amount)
+    {
+        long threshold = smallMoneyThreshold;
+        int precision = amount != 0 && amount > -threshold && amount < threshold ? 2 : moneyDisplayPrecision;
+        return switch (precision)
         {
             case 0 -> "%,.0f"; //$NON-NLS-1$
             case 1 -> "%,.1f"; //$NON-NLS-1$
