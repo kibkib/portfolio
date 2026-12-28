@@ -1059,7 +1059,7 @@ public final class SecuritiesTable implements ModificationListener
 
     private void setRetireStatus(IStructuredSelection selection, boolean isRetired)
     {
-        var selected = selection.toList().stream().map(Security.class::cast).toList();
+        List<Security> selected = Streams.stream((Iterable<?>) selection).map(Security.class::cast).toList();
         if (!isRetired && !canActivate(selected))
             return;
 
