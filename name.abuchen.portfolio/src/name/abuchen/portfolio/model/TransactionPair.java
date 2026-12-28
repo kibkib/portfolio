@@ -103,7 +103,7 @@ public class TransactionPair<T extends Transaction> implements Adaptable
             return type.cast(transaction);
         else if (type == Named.class)
             return type.cast(transaction.getSecurity());
-        else if (type == Security.class)
+        else if (type == Security.class || type == Attributable.class)
             return type.cast(transaction.getSecurity());
         else
             return null;
