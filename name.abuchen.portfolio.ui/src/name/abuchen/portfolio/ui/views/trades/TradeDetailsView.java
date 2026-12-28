@@ -1,5 +1,6 @@
 package name.abuchen.portfolio.ui.views.trades;
 
+import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -25,9 +26,11 @@ import org.eclipse.jface.action.IMenuManager;
 import org.eclipse.jface.action.MenuManager;
 import org.eclipse.jface.action.Separator;
 import org.eclipse.jface.action.ToolBarManager;
+import org.eclipse.jface.dialogs.InputDialog;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.preference.IPreferenceStore;
 import org.eclipse.jface.viewers.IStructuredSelection;
+import org.eclipse.jface.window.Window;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.KeyListener;
 import org.eclipse.swt.widgets.Composite;
@@ -224,6 +227,7 @@ public final class TradeDetailsView extends AbstractFinanceView
         private final boolean onlyClosed;
         private final boolean onlyProfitable;
         private final boolean onlyLossMaking;
+        private final int holdingPeriodThreshold;
         private final Pattern jobFilterPattern;
         private final Taxonomy jobTaxonomy;
         private final Interval jobPeriod;
@@ -232,7 +236,8 @@ public final class TradeDetailsView extends AbstractFinanceView
         private final boolean hideTotalsAtTheBottomJob;
         UpdateTradesJob(Input preselectedInput, boolean useSecCurrency, TradeGrouping grouping,
                         CurrencyConverter converter, Client filteredClient, boolean onlyOpen, boolean onlyClosed,
-                        boolean onlyProfitable, boolean onlyLossMaking, Pattern filterPattern, Taxonomy taxonomy,
+                        boolean onlyProfitable, boolean onlyLossMaking, int holdingPeriodThreshold,
+                        Pattern filterPattern, Taxonomy taxonomy,
                         boolean hideTotalsAtTheTop, boolean hideTotalsAtTheBottom, Interval period, PeriodDate periodDate)
         {
             super(Messages.LabelTrades);
@@ -245,6 +250,7 @@ public final class TradeDetailsView extends AbstractFinanceView
             this.onlyClosed = onlyClosed;
             this.onlyProfitable = onlyProfitable;
             this.onlyLossMaking = onlyLossMaking;
+            this.holdingPeriodThreshold = holdingPeriodThreshold;
             this.jobFilterPattern = filterPattern;
             this.jobTaxonomy = taxonomy;
             this.jobPeriod = period;
@@ -268,7 +274,7 @@ public final class TradeDetailsView extends AbstractFinanceView
                     return Status.CANCEL_STATUS;
 
                 List<Trade> trades = filterTrades(data.getTrades(), jobPeriod, jobPeriodDate, onlyOpen, onlyClosed,
-                                onlyProfitable, onlyLossMaking, jobFilterPattern);
+                                onlyProfitable, onlyLossMaking, holdingPeriodThreshold, jobFilterPattern);
 
                 if (monitor != null && monitor.isCanceled())
                     return Status.CANCEL_STATUS;
@@ -311,6 +317,12 @@ public final class TradeDetailsView extends AbstractFinanceView
             }
         }
     }
+
+    static final int NO_HOLDING_PERIOD_FILTER = -1;
+    private static final int DEFAULT_HOLDING_PERIOD_THRESHOLD = 1096;
+
+    static final String PREF_HOLDING_PERIOD_FILTER = TradeDetailsView.class.getSimpleName() + "-holdingPeriodFilter"; //$NON-NLS-1$
+    static final String PREF_HOLDING_PERIOD_THRESHOLD = TradeDetailsView.class.getSimpleName() + "-holdingPeriodThreshold"; //$NON-NLS-1$
 
     static final String PREF_FILTER_BY_END_DATE = TradeDetailsView.class.getSimpleName() + "-filterByEndDate"; //$NON-NLS-1$
 
@@ -371,6 +383,8 @@ public final class TradeDetailsView extends AbstractFinanceView
     private MutableBoolean onlyLossMaking = new MutableBoolean(false);
 
     private PeriodDate periodDate = PeriodDate.START;
+    private boolean holdingPeriodFilter;
+    private int holdingPeriodThreshold = DEFAULT_HOLDING_PERIOD_THRESHOLD;
     private Pattern filterPattern;
 
     PeriodDate getPeriodDate()
@@ -422,6 +436,10 @@ public final class TradeDetailsView extends AbstractFinanceView
         grouping = determineGrouping(usePreselectedTrades.isTrue() ? input : null, preferences);
 
         periodDate = preferences.getBoolean(PREF_FILTER_BY_END_DATE) ? PeriodDate.END : PeriodDate.START;
+        holdingPeriodFilter = preferences.getBoolean(PREF_HOLDING_PERIOD_FILTER);
+        int savedThreshold = preferences.getInt(PREF_HOLDING_PERIOD_THRESHOLD);
+        holdingPeriodThreshold = preferences.contains(PREF_HOLDING_PERIOD_THRESHOLD) && savedThreshold >= 0
+                        ? savedThreshold : DEFAULT_HOLDING_PERIOD_THRESHOLD;
 
         hideTotalsAtTheTop = preferences.getBoolean(PREF_HIDE_TOTALS_TOP);
         hideTotalsAtTheBottom = preferences.getBoolean(PREF_HIDE_TOTALS_BOTTOM);
@@ -572,7 +590,8 @@ public final class TradeDetailsView extends AbstractFinanceView
     private void updateFilterButtonImage(DropDown dropDown)
     {
         boolean isOn = usePreselectedTrades.isTrue() || onlyOpen.isTrue() || onlyClosed.isTrue()
-                        || onlyProfitable.isTrue() || onlyLossMaking.isTrue() || periodDate == PeriodDate.END;
+                        || onlyProfitable.isTrue() || onlyLossMaking.isTrue() || holdingPeriodFilter
+                        || periodDate == PeriodDate.END;
         dropDown.setImage(isOn ? Images.FILTER_ON : Images.FILTER_OFF);
     }
 
@@ -661,6 +680,19 @@ public final class TradeDetailsView extends AbstractFinanceView
             mgr.add(onlyLossMakingAction);
 
             mgr.add(new Separator());
+            var holdingPeriodAction = new SimpleAction(
+                            MessageFormat.format(Messages.FilterTradeHoldingPeriod, holdingPeriodThreshold),
+                            Action.AS_CHECK_BOX, a -> {
+                                holdingPeriodFilter = a.isChecked();
+                                preferenceStore.setValue(PREF_HOLDING_PERIOD_FILTER, holdingPeriodFilter);
+                                updateFilterButtonImage(filterDropDowMenu);
+                                update();
+                            });
+            holdingPeriodAction.setChecked(holdingPeriodFilter);
+            mgr.add(holdingPeriodAction);
+            mgr.add(new SimpleAction(Messages.FilterTradeHoldingPeriodSettings, a -> editHoldingPeriodThreshold()));
+
+            mgr.add(new Separator());
             mgr.add(new LabelOnly(Messages.FilterTradesPeriodBy));
             for (PeriodDate date : PeriodDate.values())
             {
@@ -694,6 +726,39 @@ public final class TradeDetailsView extends AbstractFinanceView
         });
 
         manager.add(filterDropDowMenu);
+    }
+
+    private void editHoldingPeriodThreshold()
+    {
+        var dialog = new InputDialog(getActiveShell(), Messages.FilterTradeHoldingPeriodSettings,
+                        Messages.FilterTradeHoldingPeriodDays, Integer.toString(holdingPeriodThreshold),
+                        TradeDetailsView::validateHoldingPeriodThreshold);
+        if (dialog.open() != Window.OK)
+            return;
+
+        holdingPeriodThreshold = Integer.parseInt(dialog.getValue().trim());
+        getPreferenceStore().setValue(PREF_HOLDING_PERIOD_THRESHOLD, holdingPeriodThreshold);
+        if (holdingPeriodFilter)
+            update();
+    }
+
+    static String validateHoldingPeriodThreshold(String text)
+    {
+        try
+        {
+            if (Integer.parseInt(text.trim()) >= 0)
+                return null;
+        }
+        catch (NumberFormatException e)
+        {
+            // The input dialog displays the same validation message for invalid values.
+        }
+        return Messages.FilterTradeHoldingPeriodInvalid;
+    }
+
+    int getActiveHoldingPeriodThreshold()
+    {
+        return holdingPeriodFilter ? holdingPeriodThreshold : NO_HOLDING_PERIOD_FILTER;
     }
 
     @Override
@@ -824,7 +889,8 @@ public final class TradeDetailsView extends AbstractFinanceView
                         ? getPart().getSelectedPeriod().toInterval(LocalDate.now()) : null;
         currentUpdateJob = new UpdateTradesJob(preselectedInput, this.useSecurityCurrency, this.grouping,
                         this.converter, filteredClient, this.onlyOpen.isTrue(), this.onlyClosed.isTrue(),
-                        this.onlyProfitable.isTrue(), this.onlyLossMaking.isTrue(), this.filterPattern, this.taxonomy,
+                        this.onlyProfitable.isTrue(), this.onlyLossMaking.isTrue(), getActiveHoldingPeriodThreshold(),
+                        this.filterPattern, this.taxonomy,
                         this.hideTotalsAtTheTop, this.hideTotalsAtTheBottom, period, periodDate);
         currentUpdateJob.setSystem(true);
         currentUpdateJob.schedule();
@@ -970,7 +1036,8 @@ public final class TradeDetailsView extends AbstractFinanceView
     }
 
     static List<Trade> filterTrades(List<Trade> source, Interval period, PeriodDate periodDate, boolean onlyOpen,
-                    boolean onlyClosed, boolean onlyProfitable, boolean onlyLossMaking, Pattern filterPattern)
+                    boolean onlyClosed, boolean onlyProfitable, boolean onlyLossMaking, int holdingPeriodThreshold,
+                    Pattern filterPattern)
     {
         Stream<Trade> filteredTrades = source.stream();
         // Keep the complete transaction history for FIFO and MA matching.
@@ -984,6 +1051,8 @@ public final class TradeDetailsView extends AbstractFinanceView
             filteredTrades = filteredTrades.filter(Trade::isLoss);
         if (onlyProfitable)
             filteredTrades = filteredTrades.filter(t -> t.getProfitLoss().isPositive());
+        if (holdingPeriodThreshold >= 0)
+            filteredTrades = filteredTrades.filter(t -> t.getHoldingPeriod() > holdingPeriodThreshold);
         if (filterPattern != null)
             filteredTrades = filteredTrades.filter(t -> matchesFilter(t, filterPattern));
 

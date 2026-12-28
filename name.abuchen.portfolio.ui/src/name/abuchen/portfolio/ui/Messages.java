@@ -477,6 +477,10 @@ public class Messages extends NLS
     public static String FilterTradeEndDate;
     public static String FilterTradeEndPeriodHint;
     public static String FilterTradeEntryPeriodHint;
+    public static String FilterTradeHoldingPeriod;
+    public static String FilterTradeHoldingPeriodDays;
+    public static String FilterTradeHoldingPeriodInvalid;
+    public static String FilterTradeHoldingPeriodSettings;
     public static String FilterTradeStartDate;
     public static String FilterTradesPeriodBy;
     public static String FilterValuationNonZero;
