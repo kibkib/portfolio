@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import org.junit.Test;
 
@@ -22,6 +23,8 @@ import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.money.Values;
+import name.abuchen.portfolio.snapshot.trades.TradeExecutionDetails.ConversionRate;
+import name.abuchen.portfolio.snapshot.trades.TradeExecutionDetails.DatedRate;
 
 @SuppressWarnings("nls")
 public class TradeExecutionDetailsTest
@@ -32,12 +35,12 @@ public class TradeExecutionDetailsTest
     private final Portfolio portfolio = new Portfolio();
 
     @Test
-    public void executionColumnsUseRecordedRatesWeightedGrossPricesAndNativeFees()
+    public void executionColumnsUseActualConversionFactorsWeightedGrossPricesAndNativeFees()
     {
         var client = new Client();
         var exchangeRate = new Security("Historical USD/CZK", "USD");
         exchangeRate.setTargetCurrencyCode("CZK");
-        exchangeRate.addPrice(new SecurityPrice(firstDate, Values.Quote.factorize(22)));
+        exchangeRate.addPrice(new SecurityPrice(firstDate, Values.Quote.factorize(22.004)));
         client.addSecurity(exchangeRate);
         var converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client), "CZK");
 
@@ -52,11 +55,19 @@ public class TradeExecutionDetailsTest
         assertEquals(Quote.of("USD", Values.Quote.factorize(125)), result.sales().price());
         assertEquals(Money.of("USD", 500), result.purchases().fees());
         assertEquals(Money.of("USD", 400), result.sales().fees());
-        assertEquals(23.56521739, result.purchases().exchangeRate().doubleValue(), 0.00000001);
-        assertEquals(0, BigDecimal.valueOf(25).compareTo(result.sales().exchangeRate()));
+        assertNull(result.purchases().commonRate());
+        assertEquals(List.of(new DatedRate(firstDate, rate("USD", "22.004")),
+                        new DatedRate(firstDate.plusDays(1), rate("CZK", "1"))), result.purchases().rates());
+        assertEquals(rate("CZK", "1"), result.sales().commonRate());
 
-        var inUsd = TradeExecutionDetails.calculate(trade, converter.with("USD"));
-        assertEquals(0, BigDecimal.ONE.compareTo(inUsd.purchases().exchangeRate()));
+        var usdConverter = converter.with("USD");
+        var inUsd = TradeExecutionDetails.calculate(trade, usdConverter);
+        assertNull(inUsd.purchases().commonRate());
+        assertEquals(List.of(new DatedRate(firstDate, rate("USD", "1")),
+                        new DatedRate(firstDate.plusDays(1), rate("CZK", "0.0416666667"))), inUsd.purchases().rates());
+        assertEquals(rate("CZK", "0.04"), inUsd.sales().commonRate());
+        var sale = trade.getTransactions().getLast().getTransaction();
+        assertEquals(Money.of("USD", 49_400), sale.getMonetaryAmount(usdConverter));
         assertEquals(result.purchases().price(), inUsd.purchases().price());
         assertEquals(result.sales().fees(), inUsd.sales().fees());
     }
@@ -75,9 +86,31 @@ public class TradeExecutionDetailsTest
             var executed = type.isPurchase() ? result.purchases() : result.sales();
             assertNull(unexecuted.price());
             assertNull(unexecuted.fees());
-            assertNull(unexecuted.exchangeRate());
+            assertEquals(List.of(), unexecuted.rates());
             assertEquals(Quote.of("USD", Values.Quote.factorize(100)), executed.price());
         }
+    }
+
+    @Test
+    public void dailyRateIsNotReconstructedFromRoundedAmounts()
+    {
+        var client = new Client();
+        var exchangeRate = new Security("Historical USD/CZK", "USD");
+        exchangeRate.setTargetCurrencyCode("CZK");
+        exchangeRate.addPrice(new SecurityPrice(firstDate, Values.Quote.factorize(22.004)));
+        client.addSecurity(exchangeRate);
+        var converter = new CurrencyConverterImpl(new ExchangeRateProviderFactory(client), "CZK");
+        var trade = new Trade(security, portfolio, Values.Share.factorize(1));
+        var buy = new PortfolioTransaction(dateTime, "USD", 1, security, Values.Share.factorize(1), Type.BUY, 0, 0);
+        trade.getTransactions().add(new TransactionPair<>(portfolio, buy));
+
+        assertEquals(rate("USD", "22.004"), TradeExecutionDetails.calculate(trade, converter).purchases().commonRate());
+        assertEquals(Money.of("CZK", 22), buy.getMonetaryAmount(converter));
+    }
+
+    private static ConversionRate rate(String currency, String value)
+    {
+        return new ConversionRate(currency, new BigDecimal(value));
     }
 
     private PortfolioTransaction converted(Type type, long shares, long gross, long fee, long rate, long taxes)
