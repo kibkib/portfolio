@@ -16,14 +16,20 @@ import java.util.List;
 import org.eclipse.jface.viewers.ColumnLabelProvider;
 import org.junit.Test;
 
+import name.abuchen.portfolio.junit.TestCurrencyConverter;
 import name.abuchen.portfolio.model.Account;
 import name.abuchen.portfolio.model.AccountTransaction;
 import name.abuchen.portfolio.model.AttributeType;
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.snapshot.trades.Trade;
+import name.abuchen.portfolio.snapshot.trades.TradeTotals;
+import name.abuchen.portfolio.snapshot.trades.TradesGroupedByTaxonomy;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.views.columns.AttributeColumn;
+import name.abuchen.portfolio.ui.views.trades.TradeElement;
 
 /**
  * Located in the viewers package to access the package-private accessors of
@@ -89,6 +95,31 @@ public class AttributeColumnTest
         var labels = (ColumnLabelProvider) column.getLabelProvider().get();
         assertThat(labels.getText(new TransactionPair<>(account, dividend)), is("Core"));
         assertThat(labels.getText(new TransactionPair<>(account, new AccountTransaction())), is(nullValue()));
+    }
+
+    @Test
+    public void testSecurityAttributesOnTrades()
+    {
+        var client = new Client();
+        var type = new AttributeType("strategy");
+        type.setName("Strategy");
+        type.setColumnLabel("Strategy");
+        type.setTarget(Security.class);
+        type.setType(String.class);
+        type.setConverter(AttributeType.StringConverter.class);
+        client.getSettings().addAttributeType(type);
+
+        var security = new Security();
+        security.getAttributes().put(type, "Core");
+        var trade = new Trade(security, new Portfolio(), 1);
+        var totals = new TradeTotals(new TradesGroupedByTaxonomy(null, List.of(), new TestCurrencyConverter()));
+        var column = AttributeColumn.createFor(client, Security.class)
+                        .filter(c -> c.getId().equals("attribute$strategy")).findFirst().orElseThrow();
+        var labels = (ColumnLabelProvider) column.getLabelProvider().get();
+
+        assertThat(labels.getText(trade), is("Core"));
+        assertThat(labels.getText(new TradeElement(trade, 1, 0.5)), is("Core"));
+        assertThat(labels.getText(new TradeElement(totals, 0)), is(nullValue()));
     }
 
     @Test

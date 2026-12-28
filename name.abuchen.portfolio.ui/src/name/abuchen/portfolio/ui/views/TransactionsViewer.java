@@ -149,11 +149,6 @@ public final class TransactionsViewer implements ModificationListener
 
     public TransactionsViewer(String identifier, Composite parent, AbstractFinanceView owner)
     {
-        this(identifier, parent, owner, false);
-    }
-
-    TransactionsViewer(String identifier, Composite parent, AbstractFinanceView owner, boolean showSecurityAttributes)
-    {
         this.owner = owner;
 
         Composite container = new Composite(parent, SWT.NONE);
@@ -170,13 +165,10 @@ public final class TransactionsViewer implements ModificationListener
         support = new ShowHideColumnHelper(identifier, owner.getPreferenceStore(), tableViewer, layout);
 
         addColumns();
-        if (showSecurityAttributes)
-        {
-            AttributeColumn.createFor(owner.getClient(), Security.class).forEach(column -> {
-                column.setEditingSupport(null);
-                support.addColumn(column);
-            });
-        }
+        AttributeColumn.createFor(owner.getClient(), Security.class).forEach(column -> {
+            column.setEditingSupport(null);
+            support.addColumn(column);
+        });
         support.createColumns(true);
 
         tableViewer.getTable().setHeaderVisible(true);
