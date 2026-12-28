@@ -13,6 +13,7 @@ import java.util.Optional;
 
 import name.abuchen.portfolio.math.IRR;
 import name.abuchen.portfolio.model.Adaptable;
+import name.abuchen.portfolio.model.Attributable;
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Named;
@@ -459,7 +460,7 @@ public class Trade implements Adaptable
     @Override
     public <T> T adapt(Class<T> type)
     {
-        if (type == Security.class || type == Named.class)
+        if (type == Security.class || type == Named.class || type == Attributable.class)
             return type.cast(security);
         else
             return null;

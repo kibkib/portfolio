@@ -26,6 +26,7 @@ import org.eclipse.swt.widgets.Event;
 
 import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Named;
+import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.model.TransactionPair;
 import name.abuchen.portfolio.money.Money;
@@ -52,6 +53,7 @@ import name.abuchen.portfolio.ui.util.viewers.SafeTableColumnLayout;
 import name.abuchen.portfolio.ui.util.viewers.SharesLabelProvider;
 import name.abuchen.portfolio.ui.util.viewers.ShowHideColumnHelper;
 import name.abuchen.portfolio.ui.util.viewers.ToolTipCustomProviderSupport;
+import name.abuchen.portfolio.ui.views.columns.AttributeColumn;
 import name.abuchen.portfolio.ui.views.columns.IsinColumn;
 import name.abuchen.portfolio.ui.views.columns.NameColumn;
 import name.abuchen.portfolio.ui.views.columns.SymbolColumn;
@@ -780,6 +782,16 @@ public class TradesTableViewer
         column.setSorter(ColumnViewerSorter.createIgnoreCase(instrumentCurrency));
         column.setVisible(false);
         support.addColumn(column);
+
+        var attributes = AttributeColumn.createFor(view.getClient(), Security.class).toList();
+        if (!attributes.isEmpty())
+            attributes.getFirst().setHeading(Messages.GroupLabelAttributes);
+
+        attributes.forEach(attribute -> {
+            attribute.setGroupLabel(Messages.ColumnSecurity);
+            attribute.setEditingSupport(null);
+            support.addColumn(attribute);
+        });
 
         // Wrap all sorters with TradeElementComparator to maintain taxonomy
         // grouping
