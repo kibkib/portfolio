@@ -361,6 +361,7 @@ public class Messages extends NLS
     public static String ColumnTradeBuyExchangeRate;
     public static String ColumnTradeBuyFees;
     public static String ColumnTradeBuyQuote;
+    public static String ColumnTradeMultipleExchangeRates;
     public static String ColumnTradeSellExchangeRate;
     public static String ColumnTradeSellFees;
     public static String ColumnTradeSellQuote;

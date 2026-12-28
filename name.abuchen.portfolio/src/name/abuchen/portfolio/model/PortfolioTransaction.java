@@ -123,20 +123,32 @@ public class PortfolioTransaction extends Transaction
         }
         else if (getSecurity().getCurrencyCode().equals(converter.getTermCurrency()))
         {
-            Optional<Unit> grossValue = getUnit(Unit.Type.GROSS_VALUE);
-
-            // use exchange rate used within the transaction,
-            // not the historical exchange rate
-            BigDecimal exchangeRate = grossValue.isPresent() ? grossValue.get().getExchangeRate()
-                            : converter.getRate(getDateTime(), getCurrencyCode()).getValue();
-
-            return Money.of(converter.getTermCurrency(), BigDecimal.ONE.divide(exchangeRate, 10, RoundingMode.HALF_DOWN)
+            return Money.of(converter.getTermCurrency(), getMonetaryAmountExchangeRate(converter)
                             .multiply(BigDecimal.valueOf(getAmount())).setScale(0, RoundingMode.HALF_DOWN).longValue());
         }
         else
         {
             return converter.convert(getDateTime(), getMonetaryAmount());
         }
+    }
+
+    /**
+     * Returns the conversion factor from the transaction currency to the
+     * converter's term currency used for the monetary amount.
+     */
+    public BigDecimal getMonetaryAmountExchangeRate(CurrencyConverter converter)
+    {
+        if (getCurrencyCode().equals(converter.getTermCurrency()))
+            return BigDecimal.ONE;
+
+        if (getSecurity().getCurrencyCode().equals(converter.getTermCurrency()))
+        {
+            BigDecimal exchangeRate = getUnit(Unit.Type.GROSS_VALUE).map(Unit::getExchangeRate)
+                            .orElseGet(() -> converter.getRate(getDateTime(), getCurrencyCode()).getValue());
+            return BigDecimal.ONE.divide(exchangeRate, 10, RoundingMode.HALF_DOWN);
+        }
+
+        return converter.getRate(getDateTime(), getCurrencyCode()).getValue();
     }
 
     /**

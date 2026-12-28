@@ -1,11 +1,11 @@
 package name.abuchen.portfolio.ui.views;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.StringJoiner;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -973,10 +973,8 @@ public class TradesTableViewer
 
     private void addTradeExecutionColumns()
     {
-        addTradeExecutionColumn("buy-fx-rate", Messages.ColumnTradeBuyExchangeRate, //$NON-NLS-1$
-                        d -> d.purchases().exchangeRate(), this::formatTradeExchangeRate);
-        addTradeExecutionColumn("sell-fx-rate", Messages.ColumnTradeSellExchangeRate, //$NON-NLS-1$
-                        d -> d.sales().exchangeRate(), this::formatTradeExchangeRate);
+        addTradeExchangeRateColumn("buy-fx-rate", Messages.ColumnTradeBuyExchangeRate, TradeExecutionDetails::purchases); //$NON-NLS-1$
+        addTradeExchangeRateColumn("sell-fx-rate", Messages.ColumnTradeSellExchangeRate, TradeExecutionDetails::sales); //$NON-NLS-1$
         addTradeExecutionColumn("buy-native-price", Messages.ColumnTradeBuyQuote, //$NON-NLS-1$
                         d -> d.purchases().price(), (t, price) -> Values.CalculatedQuote.format(price));
         addTradeExecutionColumn("sell-native-price", Messages.ColumnTradeSellQuote, //$NON-NLS-1$
@@ -1004,10 +1002,47 @@ public class TradesTableViewer
         return executionDetails.computeIfAbsent(trade, t -> TradeExecutionDetails.calculate(t, executionConverter));
     }
 
-    private String formatTradeExchangeRate(Trade trade, BigDecimal rate)
+    private void addTradeExchangeRateColumn(String id, String label,
+                    Function<TradeExecutionDetails, TradeExecutionDetails.Side> getter)
     {
-        return Values.ExchangeRate.format(rate) + ' ' + view.getClient().getBaseCurrency() + '/'
-                        + trade.getSecurity().getCurrencyCode();
+        var side = tradeValue(trade -> getter.apply(getExecutionDetails(trade)));
+        var column = new Column(id, label, SWT.RIGHT, 105);
+        column.setLabelProvider(new ColumnLabelProvider()
+        {
+            @Override
+            public String getText(Object element)
+            {
+                var details = side.apply(element);
+                if (details == null || details.rates().isEmpty())
+                    return null;
+
+                var rate = details.commonRate();
+                return rate != null ? formatTradeExchangeRate(rate) : Messages.ColumnTradeMultipleExchangeRates;
+            }
+        });
+        column.setToolTipProvider(element -> {
+            var details = side.apply(element);
+            if (details == null || details.rates().isEmpty())
+                return null;
+
+            var tooltip = new StringJoiner(System.lineSeparator());
+            details.rates().stream().distinct().forEach(entry -> tooltip
+                            .add(Values.Date.format(entry.date()) + "  " + formatTradeExchangeRate(entry.rate()))); //$NON-NLS-1$
+            return tooltip.toString();
+        });
+        column.setSorter(ColumnViewerSorter.create(toComparable(element -> {
+            var details = side.apply(element);
+            var rate = details != null ? details.commonRate() : null;
+            return rate != null ? rate.value() : null;
+        })));
+        column.setVisible(false);
+        support.addColumn(column);
+    }
+
+    private String formatTradeExchangeRate(TradeExecutionDetails.ConversionRate rate)
+    {
+        return Values.ExchangeRate.format(rate.value()) + ' ' + view.getClient().getBaseCurrency() + '/'
+                        + rate.sourceCurrency();
     }
 
     private <T> void addTradeExecutionColumn(String id, String label, Function<TradeExecutionDetails, T> getter,

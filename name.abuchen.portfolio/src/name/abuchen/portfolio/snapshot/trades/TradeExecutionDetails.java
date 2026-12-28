@@ -1,8 +1,10 @@
 package name.abuchen.portfolio.snapshot.trades;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 import name.abuchen.portfolio.model.PortfolioTransaction;
 import name.abuchen.portfolio.model.Transaction.Unit;
@@ -11,19 +13,40 @@ import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.money.Values;
 
-/** Gross prices, fees and effective currency rates for the actual transactions of a trade. */
+/** Gross prices, fees and currency conversion rates for the actual transactions of a trade. */
 public record TradeExecutionDetails(Side purchases, Side sales)
 {
-    public record Side(Quote price, Money fees, BigDecimal exchangeRate)
+    public record ConversionRate(String sourceCurrency, BigDecimal value)
     {
-        private static final Side EMPTY = new Side(null, null, null);
+        public ConversionRate
+        {
+            value = value.stripTrailingZeros();
+        }
+    }
+
+    public record DatedRate(LocalDate date, ConversionRate rate)
+    {
+    }
+
+    public record Side(Quote price, Money fees, List<DatedRate> rates)
+    {
+        private static final Side EMPTY = new Side(null, null, List.of());
+
+        public ConversionRate commonRate()
+        {
+            if (rates.isEmpty())
+                return null;
+
+            ConversionRate first = rates.getFirst().rate();
+            return rates.stream().allMatch(entry -> entry.rate().equals(first)) ? first : null;
+        }
     }
 
     private static class SideTotals
     {
         private long shares;
         private long grossInSecurityCurrency;
-        private long grossInReportCurrency;
+        private final List<DatedRate> rates = new ArrayList<>();
         private long fees;
 
         void add(PortfolioTransaction transaction, CurrencyConverter securityConverter,
@@ -31,7 +54,12 @@ public record TradeExecutionDetails(Side purchases, Side sales)
         {
             shares += transaction.getShares();
             grossInSecurityCurrency += transaction.getGrossValue(securityConverter).getAmount();
-            grossInReportCurrency += transaction.getGrossValue(reportConverter).getAmount();
+            if (transaction.getAmount() != 0)
+            {
+                var rate = new ConversionRate(transaction.getCurrencyCode(),
+                                transaction.getMonetaryAmountExchangeRate(reportConverter));
+                rates.add(new DatedRate(transaction.getDateTime().toLocalDate(), rate));
+            }
             fees += transaction.getUnitSum(Unit.Type.FEE, securityConverter).getAmount();
         }
 
@@ -43,9 +71,7 @@ public record TradeExecutionDetails(Side purchases, Side sales)
             BigDecimal gross = BigDecimal.valueOf(grossInSecurityCurrency);
             long price = gross.movePointRight(Values.Quote.precisionDeltaToMoney() + Values.Share.precision())
                             .divide(BigDecimal.valueOf(shares), 0, RoundingMode.HALF_EVEN).longValue();
-            BigDecimal exchangeRate = gross.signum() == 0 ? null
-                            : BigDecimal.valueOf(grossInReportCurrency).divide(gross, MathContext.DECIMAL128);
-            return new Side(Quote.of(securityCurrency, price), Money.of(securityCurrency, fees), exchangeRate);
+            return new Side(Quote.of(securityCurrency, price), Money.of(securityCurrency, fees), List.copyOf(rates));
         }
     }
 
