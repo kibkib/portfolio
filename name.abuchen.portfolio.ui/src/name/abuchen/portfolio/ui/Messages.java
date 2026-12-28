@@ -358,6 +358,12 @@ public class Messages extends NLS
     public static String ColumnToBePctOfTotal;
     public static String ColumnToBePctOfTotal_MenuLabel;
     public static String ColumnTotal;
+    public static String ColumnTradeBuyExchangeRate;
+    public static String ColumnTradeBuyFees;
+    public static String ColumnTradeBuyQuote;
+    public static String ColumnTradeSellExchangeRate;
+    public static String ColumnTradeSellFees;
+    public static String ColumnTradeSellQuote;
     public static String ColumnTransactionType;
     public static String ColumnTTWROR;
     public static String ColumnTTWROR_Option;

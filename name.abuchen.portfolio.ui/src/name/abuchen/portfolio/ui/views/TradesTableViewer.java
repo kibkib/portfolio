@@ -1,8 +1,11 @@
 package name.abuchen.portfolio.ui.views;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 
@@ -28,11 +31,15 @@ import name.abuchen.portfolio.model.CostMethod;
 import name.abuchen.portfolio.model.Named;
 import name.abuchen.portfolio.model.Transaction.Unit;
 import name.abuchen.portfolio.model.TransactionPair;
+import name.abuchen.portfolio.money.CurrencyConverter;
+import name.abuchen.portfolio.money.CurrencyConverterImpl;
+import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.money.Quote;
 import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.trades.Trade;
 import name.abuchen.portfolio.snapshot.trades.TradeCategory;
+import name.abuchen.portfolio.snapshot.trades.TradeExecutionDetails;
 import name.abuchen.portfolio.snapshot.trades.TradeTotals;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
@@ -71,6 +78,8 @@ public class TradesTableViewer
     private TableViewer trades;
     private ShowHideColumnHelper support;
     private Font boldFont;
+    private CurrencyConverter executionConverter;
+    private final Map<Trade, TradeExecutionDetails> executionDetails = new IdentityHashMap<>();
 
     public TradesTableViewer(AbstractFinanceView view)
     {
@@ -116,7 +125,7 @@ public class TradesTableViewer
         };
     }
 
-    private static <T> Function<Object, T> tradeValue(Function<Trade, T> tradeGetter)
+    static <T> Function<Object, T> tradeValue(Function<Trade, T> tradeGetter)
     {
         return element -> {
             Trade trade = asTrade(element);
@@ -462,6 +471,9 @@ public class TradesTableViewer
         });
         column.setSorter(ColumnViewerSorter.create(toComparable(transactionsSize)));
         support.addColumn(column);
+
+        if (viewMode == ViewMode.MULTIPLE_SECURITIES)
+            addTradeExecutionColumns();
 
         column = new Column("shares", Messages.ColumnShares, SWT.None, 80); //$NON-NLS-1$
         var weightedShares = tradeValue((trade, element) -> {
@@ -959,8 +971,73 @@ public class TradesTableViewer
         };
     }
 
+    private void addTradeExecutionColumns()
+    {
+        addTradeExecutionColumn("buy-fx-rate", Messages.ColumnTradeBuyExchangeRate, //$NON-NLS-1$
+                        d -> d.purchases().exchangeRate(), this::formatTradeExchangeRate);
+        addTradeExecutionColumn("sell-fx-rate", Messages.ColumnTradeSellExchangeRate, //$NON-NLS-1$
+                        d -> d.sales().exchangeRate(), this::formatTradeExchangeRate);
+        addTradeExecutionColumn("buy-native-price", Messages.ColumnTradeBuyQuote, //$NON-NLS-1$
+                        d -> d.purchases().price(), (t, price) -> Values.CalculatedQuote.format(price));
+        addTradeExecutionColumn("sell-native-price", Messages.ColumnTradeSellQuote, //$NON-NLS-1$
+                        d -> d.sales().price(), (t, price) -> Values.CalculatedQuote.format(price));
+        addTradeExecutionColumn("buy-native-fees", Messages.ColumnTradeBuyFees, //$NON-NLS-1$
+                        d -> d.purchases().fees(), (t, fees) -> Values.Money.formatNonZero(fees));
+        addTradeExecutionColumn("sell-native-fees", Messages.ColumnTradeSellFees, //$NON-NLS-1$
+                        d -> d.sales().fees(), (t, fees) -> Values.Money.formatNonZero(fees));
+    }
+
+    private TradeExecutionDetails getExecutionDetails(Trade trade)
+    {
+        String reportCurrency = view.getClient().getBaseCurrency();
+        if (executionConverter == null)
+        {
+            var factory = view.getFromContext(ExchangeRateProviderFactory.class);
+            executionConverter = new CurrencyConverterImpl(factory, reportCurrency);
+        }
+        else if (!reportCurrency.equals(executionConverter.getTermCurrency()))
+        {
+            executionDetails.clear();
+            executionConverter = executionConverter.with(reportCurrency);
+        }
+
+        return executionDetails.computeIfAbsent(trade, t -> TradeExecutionDetails.calculate(t, executionConverter));
+    }
+
+    private String formatTradeExchangeRate(Trade trade, BigDecimal rate)
+    {
+        return Values.ExchangeRate.format(rate) + ' ' + view.getClient().getBaseCurrency() + '/'
+                        + trade.getSecurity().getCurrencyCode();
+    }
+
+    private <T> void addTradeExecutionColumn(String id, String label, Function<TradeExecutionDetails, T> getter,
+                    BiFunction<Trade, T, String> formatter)
+    {
+        var value = tradeValue(trade -> getter.apply(getExecutionDetails(trade)));
+        var column = new Column(id, label, SWT.RIGHT, 105);
+        column.setLabelProvider(new ColumnLabelProvider()
+        {
+            @Override
+            public String getText(Object element)
+            {
+                T cellValue = value.apply(element);
+                return cellValue != null ? formatter.apply(asTrade(element), cellValue) : null;
+            }
+        });
+        column.setSorter(ColumnViewerSorter.create(toComparable(value)));
+        column.setVisible(false);
+        support.addColumn(column);
+    }
+
+    public void refresh()
+    {
+        executionDetails.clear();
+        trades.refresh(true);
+    }
+
     public void setInput(List<?> items)
     {
+        executionDetails.clear();
         this.support.invalidateCache();
         this.trades.setInput(items);
     }
