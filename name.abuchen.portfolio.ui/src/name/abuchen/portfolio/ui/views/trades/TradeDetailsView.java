@@ -682,7 +682,7 @@ public final class TradeDetailsView extends AbstractFinanceView
             mgr.add(new Separator());
             var holdingPeriodAction = new SimpleAction(
                             MessageFormat.format(Messages.FilterTradeHoldingPeriod, holdingPeriodThreshold),
-                            Action.AS_CHECK_BOX, a -> {
+                            Action.AS_CHECK_BOX, Messages.FilterTradeHoldingPeriodTooltip, a -> {
                                 holdingPeriodFilter = a.isChecked();
                                 preferenceStore.setValue(PREF_HOLDING_PERIOD_FILTER, holdingPeriodFilter);
                                 updateFilterButtonImage(filterDropDowMenu);
