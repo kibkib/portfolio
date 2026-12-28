@@ -471,6 +471,9 @@ public class Messages extends NLS
     public static String ExportWizardVINISApp;
     public static String FilterNotRetired;
     public static String FilterOnlyClosedTrades;
+    public static String FilterOnlyFifoLosses;
+    public static String FilterOnlyFifoLossesTooltip;
+    public static String FilterOnlyFifoLossesUnavailable;
     public static String FilterOnlyLossMakingTrades;
     public static String FilterOnlyOpenTrades;
     public static String FilterOnlyProfitableTrades;

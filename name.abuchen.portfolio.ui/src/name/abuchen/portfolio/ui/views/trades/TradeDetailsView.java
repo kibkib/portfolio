@@ -3,7 +3,10 @@ package name.abuchen.portfolio.ui.views.trades;
 import java.text.MessageFormat;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -39,11 +42,13 @@ import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Text;
 
 import name.abuchen.portfolio.model.Client;
+import name.abuchen.portfolio.model.Portfolio;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.model.Taxonomy;
 import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.CurrencyConverterImpl;
 import name.abuchen.portfolio.money.ExchangeRateProviderFactory;
+import name.abuchen.portfolio.snapshot.filter.ReadOnlyPortfolio;
 import name.abuchen.portfolio.snapshot.security.SnapshotCache;
 import name.abuchen.portfolio.snapshot.trades.Trade;
 import name.abuchen.portfolio.snapshot.trades.TradeCategory;
@@ -162,7 +167,7 @@ public final class TradeDetailsView extends AbstractFinanceView
         private MutableBoolean criterion;
 
         private DropDown theMenu;
-        private FilterAction counterpart;
+        private List<FilterAction> counterparts = List.of();
 
         public FilterAction(String label, MutableBoolean criterion, DropDown theMenu)
         {
@@ -172,9 +177,9 @@ public final class TradeDetailsView extends AbstractFinanceView
             this.setChecked(criterion.isTrue());
         }
 
-        public void setCounterpart(FilterAction counterpart)
+        public void setCounterparts(FilterAction... counterparts)
         {
-            this.counterpart = counterpart;
+            this.counterparts = List.of(counterparts);
         }
 
         @Override
@@ -182,10 +187,13 @@ public final class TradeDetailsView extends AbstractFinanceView
         {
             criterion.invert();
 
-            if (counterpart != null && criterion.isTrue())
+            if (criterion.isTrue())
             {
-                counterpart.criterion.setValue(false);
-                counterpart.setChecked(false);
+                for (FilterAction counterpart : counterparts)
+                {
+                    counterpart.criterion.setValue(false);
+                    counterpart.setChecked(false);
+                }
             }
 
             update();
@@ -227,6 +235,7 @@ public final class TradeDetailsView extends AbstractFinanceView
         private final boolean onlyClosed;
         private final boolean onlyProfitable;
         private final boolean onlyLossMaking;
+        private final boolean onlyFifoLosses;
         private final int holdingPeriodThreshold;
         private final Pattern jobFilterPattern;
         private final Taxonomy jobTaxonomy;
@@ -236,8 +245,8 @@ public final class TradeDetailsView extends AbstractFinanceView
         private final boolean hideTotalsAtTheBottomJob;
         UpdateTradesJob(Input preselectedInput, boolean useSecCurrency, TradeGrouping grouping,
                         CurrencyConverter converter, Client filteredClient, boolean onlyOpen, boolean onlyClosed,
-                        boolean onlyProfitable, boolean onlyLossMaking, int holdingPeriodThreshold,
-                        Pattern filterPattern, Taxonomy taxonomy,
+                        boolean onlyProfitable, boolean onlyLossMaking, boolean onlyFifoLosses,
+                        int holdingPeriodThreshold, Pattern filterPattern, Taxonomy taxonomy,
                         boolean hideTotalsAtTheTop, boolean hideTotalsAtTheBottom, Interval period, PeriodDate periodDate)
         {
             super(Messages.LabelTrades);
@@ -250,6 +259,7 @@ public final class TradeDetailsView extends AbstractFinanceView
             this.onlyClosed = onlyClosed;
             this.onlyProfitable = onlyProfitable;
             this.onlyLossMaking = onlyLossMaking;
+            this.onlyFifoLosses = onlyFifoLosses;
             this.holdingPeriodThreshold = holdingPeriodThreshold;
             this.jobFilterPattern = filterPattern;
             this.jobTaxonomy = taxonomy;
@@ -267,13 +277,24 @@ public final class TradeDetailsView extends AbstractFinanceView
 
             try
             {
+                // Reconstruct transferred lots from their original history even
+                // when the portfolio filter hides the outgoing portfolio.
+                Client collectionClient = onlyFifoLosses ? getClient() : jobFilteredClient;
                 Input data = preselectedInput != null ? preselectedInput
-                                : collectAllTrades(useSecCurrency, jobGrouping, jobConverter, jobFilteredClient);
+                                : collectAllTrades(useSecCurrency, jobGrouping, jobConverter, collectionClient);
 
                 if (monitor != null && monitor.isCanceled())
                     return Status.CANCEL_STATUS;
 
-                List<Trade> trades = filterTrades(data.getTrades(), jobPeriod, jobPeriodDate, onlyOpen, onlyClosed,
+                List<Trade> source = data.getTrades();
+                if (onlyFifoLosses)
+                {
+                    Set<Portfolio> visiblePortfolios = jobFilteredClient.getPortfolios().stream()
+                                    .map(ReadOnlyPortfolio::unwrap).collect(Collectors.toSet());
+                    source = selectFifoLosses(source, visiblePortfolios);
+                }
+
+                List<Trade> trades = filterTrades(source, jobPeriod, jobPeriodDate, onlyOpen, onlyClosed,
                                 onlyProfitable, onlyLossMaking, holdingPeriodThreshold, jobFilterPattern);
 
                 if (monitor != null && monitor.isCanceled())
@@ -381,6 +402,7 @@ public final class TradeDetailsView extends AbstractFinanceView
 
     private MutableBoolean onlyProfitable = new MutableBoolean(false);
     private MutableBoolean onlyLossMaking = new MutableBoolean(false);
+    private final MutableBoolean onlyFifoLosses = new MutableBoolean(false);
 
     private PeriodDate periodDate = PeriodDate.START;
     private boolean holdingPeriodFilter;
@@ -498,7 +520,7 @@ public final class TradeDetailsView extends AbstractFinanceView
         updateReportingPeriodTooltip();
         toolBarManager.add(reportingPeriodDropDown);
 
-        addFilterButton(toolBarManager);
+        var tradeFilter = addFilterButton(toolBarManager);
         this.clientFilterDropDown = new ClientFilterDropDown(getClient(), getPreferenceStore(),
                         TradeDetailsView.class.getSimpleName(), filter -> notifyModelUpdated());
         toolBarManager.add(clientFilterDropDown);
@@ -560,6 +582,7 @@ public final class TradeDetailsView extends AbstractFinanceView
                 var groupingAction = new SimpleAction(tradeGrouping.getLabel(), a -> {
                     grouping = tradeGrouping;
                     getPreferenceStore().setValue(PREF_TRADE_GROUPING, tradeGrouping.name());
+                    updateFilterButtonImage(tradeFilter);
                     update();
                 });
 
@@ -591,7 +614,7 @@ public final class TradeDetailsView extends AbstractFinanceView
     {
         boolean isOn = usePreselectedTrades.isTrue() || onlyOpen.isTrue() || onlyClosed.isTrue()
                         || onlyProfitable.isTrue() || onlyLossMaking.isTrue() || holdingPeriodFilter
-                        || periodDate == PeriodDate.END;
+                        || isFifoLossFilterActive() || periodDate == PeriodDate.END;
         dropDown.setImage(isOn ? Images.FILTER_ON : Images.FILTER_OFF);
     }
 
@@ -631,7 +654,17 @@ public final class TradeDetailsView extends AbstractFinanceView
         });
     }
 
-    private void addFilterButton(ToolBarManager manager)
+    private boolean canFilterFifoLosses()
+    {
+        return grouping == TradeGrouping.PER_LOT && usePreselectedTrades.isFalse();
+    }
+
+    private boolean isFifoLossFilterActive()
+    {
+        return onlyFifoLosses.isTrue() && canFilterFifoLosses();
+    }
+
+    private DropDown addFilterButton(ToolBarManager manager)
     {
         boolean hasPreselectedTrades = input != null;
 
@@ -646,6 +679,8 @@ public final class TradeDetailsView extends AbstractFinanceView
             onlyProfitable.setValue(true);
         if ((savedFilters & (1 << 4)) != 0)
             onlyLossMaking.setValue(true);
+        if ((savedFilters & (1 << 5)) != 0)
+            onlyFifoLosses.setValue(true);
 
         DropDown filterDropDowMenu = new DropDown(Messages.MenuFilterTrades, Images.FILTER_OFF, SWT.NONE);
         updateFilterButtonImage(filterDropDowMenu);
@@ -662,22 +697,29 @@ public final class TradeDetailsView extends AbstractFinanceView
             FilterAction onlyClosedAction = new FilterAction(Messages.FilterOnlyClosedTrades, onlyClosed,
                             filterDropDowMenu);
 
-            onlyOpenAction.setCounterpart(onlyClosedAction);
-            onlyClosedAction.setCounterpart(onlyOpenAction);
-
             FilterAction onlyProfitableAction = new FilterAction(Messages.FilterOnlyProfitableTrades, onlyProfitable,
                             filterDropDowMenu);
             FilterAction onlyLossMakingAction = new FilterAction(Messages.FilterOnlyLossMakingTrades, onlyLossMaking,
                             filterDropDowMenu);
 
-            onlyProfitableAction.setCounterpart(onlyLossMakingAction);
-            onlyLossMakingAction.setCounterpart(onlyProfitableAction);
+            FilterAction fifoLossAction = new FilterAction(Messages.FilterOnlyFifoLosses, onlyFifoLosses,
+                            filterDropDowMenu);
+            fifoLossAction.setEnabled(canFilterFifoLosses());
+            fifoLossAction.setToolTipText(canFilterFifoLosses() ? Messages.FilterOnlyFifoLossesTooltip
+                            : Messages.FilterOnlyFifoLossesUnavailable);
+
+            onlyOpenAction.setCounterparts(onlyClosedAction);
+            onlyClosedAction.setCounterparts(onlyOpenAction, fifoLossAction);
+            onlyProfitableAction.setCounterparts(onlyLossMakingAction, fifoLossAction);
+            onlyLossMakingAction.setCounterparts(onlyProfitableAction, fifoLossAction);
+            fifoLossAction.setCounterparts(onlyClosedAction, onlyProfitableAction, onlyLossMakingAction);
 
             mgr.add(onlyOpenAction);
             mgr.add(onlyClosedAction);
             mgr.add(new Separator());
             mgr.add(onlyProfitableAction);
             mgr.add(onlyLossMakingAction);
+            mgr.add(fifoLossAction);
 
             mgr.add(new Separator());
             var holdingPeriodAction = new SimpleAction(
@@ -722,10 +764,13 @@ public final class TradeDetailsView extends AbstractFinanceView
                 savedFilter += (1 << 3);
             if (onlyLossMaking.isTrue())
                 savedFilter += (1 << 4);
+            if (onlyFifoLosses.isTrue())
+                savedFilter += (1 << 5);
             preferenceStore.setValue(this.getClass().getSimpleName() + "-filterSettingsTrade", savedFilter); //$NON-NLS-1$
         });
 
         manager.add(filterDropDowMenu);
+        return filterDropDowMenu;
     }
 
     private void editHoldingPeriodThreshold()
@@ -889,8 +934,8 @@ public final class TradeDetailsView extends AbstractFinanceView
                         ? getPart().getSelectedPeriod().toInterval(LocalDate.now()) : null;
         currentUpdateJob = new UpdateTradesJob(preselectedInput, this.useSecurityCurrency, this.grouping,
                         this.converter, filteredClient, this.onlyOpen.isTrue(), this.onlyClosed.isTrue(),
-                        this.onlyProfitable.isTrue(), this.onlyLossMaking.isTrue(), getActiveHoldingPeriodThreshold(),
-                        this.filterPattern, this.taxonomy,
+                        this.onlyProfitable.isTrue(), this.onlyLossMaking.isTrue(), isFifoLossFilterActive(),
+                        getActiveHoldingPeriodThreshold(), this.filterPattern, this.taxonomy,
                         this.hideTotalsAtTheTop, this.hideTotalsAtTheBottom, period, periodDate);
         currentUpdateJob.setSystem(true);
         currentUpdateJob.schedule();
@@ -1033,6 +1078,32 @@ public final class TradeDetailsView extends AbstractFinanceView
         });
 
         return new Input(null, trades, errors, useSecCurrency, tradeGrouping);
+    }
+
+    private record FifoPosition(Security security, Portfolio portfolio)
+    {
+    }
+
+    static List<Trade> selectFifoLosses(List<Trade> source, Set<Portfolio> portfolios)
+    {
+        var openLotsByPosition = source.stream()
+                        .filter(t -> !t.isClosed() && t.isLong() && t.getShares() > 0
+                                        && portfolios.contains(t.getPortfolio()))
+                        .collect(Collectors.groupingBy(t -> new FifoPosition(t.getSecurity(), t.getPortfolio()),
+                                        LinkedHashMap::new, Collectors.toList()));
+        Comparator<Trade> fifoOrder = Comparator.comparing(t -> t.getTransactions().getFirst(),
+                        new TradeCollector.ByDateAndType());
+
+        // Use the collector's ordering, including stable ties on the same day.
+        var losses = new ArrayList<Trade>();
+        for (List<Trade> openLots : openLotsByPosition.values())
+        {
+            openLots.sort(fifoOrder);
+            Trade firstLot = openLots.getFirst();
+            if (firstLot.isLoss())
+                losses.add(firstLot);
+        }
+        return losses;
     }
 
     static List<Trade> filterTrades(List<Trade> source, Interval period, PeriodDate periodDate, boolean onlyOpen,
