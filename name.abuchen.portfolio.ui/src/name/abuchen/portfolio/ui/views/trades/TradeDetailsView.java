@@ -437,9 +437,9 @@ public final class TradeDetailsView extends AbstractFinanceView
 
         periodDate = preferences.getBoolean(PREF_FILTER_BY_END_DATE) ? PeriodDate.END : PeriodDate.START;
         holdingPeriodFilter = preferences.getBoolean(PREF_HOLDING_PERIOD_FILTER);
+        preferences.setDefault(PREF_HOLDING_PERIOD_THRESHOLD, DEFAULT_HOLDING_PERIOD_THRESHOLD);
         int savedThreshold = preferences.getInt(PREF_HOLDING_PERIOD_THRESHOLD);
-        holdingPeriodThreshold = preferences.contains(PREF_HOLDING_PERIOD_THRESHOLD) && savedThreshold >= 0
-                        ? savedThreshold : DEFAULT_HOLDING_PERIOD_THRESHOLD;
+        holdingPeriodThreshold = savedThreshold >= 0 ? savedThreshold : DEFAULT_HOLDING_PERIOD_THRESHOLD;
 
         hideTotalsAtTheTop = preferences.getBoolean(PREF_HIDE_TOTALS_TOP);
         hideTotalsAtTheBottom = preferences.getBoolean(PREF_HIDE_TOTALS_BOTTOM);
