@@ -1,6 +1,7 @@
 package name.abuchen.portfolio.ui.views;
 
 import static org.hamcrest.CoreMatchers.notNullValue;
+import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.core.Is.is;
@@ -28,6 +29,7 @@ import name.abuchen.portfolio.money.Values;
 import name.abuchen.portfolio.snapshot.trades.Trade;
 import name.abuchen.portfolio.snapshot.trades.TradeCategory;
 import name.abuchen.portfolio.snapshot.trades.TradeCollector;
+import name.abuchen.portfolio.snapshot.trades.TradeTotals;
 import name.abuchen.portfolio.snapshot.trades.TradesGroupedByTaxonomy;
 import name.abuchen.portfolio.ui.util.viewers.Column;
 import name.abuchen.portfolio.ui.util.viewers.ColumnEditingSupport.TouchClientListener;
@@ -62,6 +64,12 @@ public class TradesTableViewerTest
         assertThat(returns.apply(groupedTrade), closeTo(0.1, 0.0000001));
         assertThat(trade.getEntryValue().getAmount(), is(23958L));
         assertThat(trade.getExitValue().getAmount(), is(25989L));
+
+        var tradeOnly = TradesTableViewer.tradeValue(Trade::getEntryValue);
+        var converter = new TestCurrencyConverter(CurrencyUnit.USD);
+        var totals = new TradeElement(new TradeTotals(List.of(trade), converter), 0);
+        assertThat(tradeOnly.apply(groupedTrade), is(trade.getEntryValue()));
+        assertThat(tradeOnly.apply(totals), nullValue());
     }
 
     @Test

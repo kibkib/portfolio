@@ -510,7 +510,7 @@ public final class TradeDetailsView extends AbstractFinanceView
             update();
 
         if (!table.getTableViewer().getTable().isDisposed())
-            table.getTableViewer().refresh(true);
+            table.refresh();
 
         updateTitle(getDefaultTitle());
     }
