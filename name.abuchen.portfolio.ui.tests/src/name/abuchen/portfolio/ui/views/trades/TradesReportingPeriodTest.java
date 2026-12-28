@@ -1,8 +1,11 @@
 package name.abuchen.portfolio.ui.views.trades;
 
+import static name.abuchen.portfolio.ui.views.trades.TradeDetailsView.NO_HOLDING_PERIOD_FILTER;
 import static name.abuchen.portfolio.ui.views.trades.TradeDetailsView.PeriodDate.END;
 import static name.abuchen.portfolio.ui.views.trades.TradeDetailsView.PeriodDate.START;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -62,7 +65,8 @@ public class TradesReportingPeriodTest
         var last = trade("2024-12-31", false, "EUR", 100, 120);
         var future = trade("2025-01-01", false, "EUR", 100, 120);
         var source = List.of(old, included, last, future);
-        assertEquals(List.of(included, last), TradeDetailsView.filterTrades(source, year, START, false, false, false, false, null));
+        assertEquals(List.of(included, last), TradeDetailsView.filterTrades(source, year, START, false, false, false, false,
+                        NO_HOLDING_PERIOD_FILTER, null));
         assertEquals(4, source.size());
     }
 
@@ -72,16 +76,20 @@ public class TradesReportingPeriodTest
         var open = trade("2024-02-01", false, "EUR", 100, 120);
         var closed = trade("2024-03-01", true, "EUR", 100, 80);
         var source = List.of(open, closed);
-        assertEquals(List.of(open), TradeDetailsView.filterTrades(source, year, START, true, false, true, false, null));
-        assertEquals(List.of(closed), TradeDetailsView.filterTrades(source, year, START, false, true, false, true, null));
-        assertTrue(TradeDetailsView.filterTrades(source, year, START, true, true, false, false, null).isEmpty());
+        assertEquals(List.of(open), TradeDetailsView.filterTrades(source, year, START, true, false, true, false,
+                        NO_HOLDING_PERIOD_FILTER, null));
+        assertEquals(List.of(closed), TradeDetailsView.filterTrades(source, year, START, false, true, false, true,
+                        NO_HOLDING_PERIOD_FILTER, null));
+        assertTrue(TradeDetailsView.filterTrades(source, year, START, true, true, false, false,
+                        NO_HOLDING_PERIOD_FILTER, null).isEmpty());
     }
 
     @Test
     public void explicitDashboardInputCanBypassThePeriod()
     {
         var old = trade("2020-01-01", true, "EUR", 100, 120);
-        assertEquals(List.of(old), TradeDetailsView.filterTrades(List.of(old), null, END, false, false, false, false, null));
+        assertEquals(List.of(old), TradeDetailsView.filterTrades(List.of(old), null, END, false, false, false, false,
+                        NO_HOLDING_PERIOD_FILTER, null));
     }
 
     @Test
@@ -94,7 +102,7 @@ public class TradesReportingPeriodTest
         var open = trade("2024-02-01", false, "EUR", 100, 120);
 
         assertEquals(List.of(first, last), TradeDetailsView.filterTrades(List.of(before, first, last, after, open),
-                        year, END, false, false, false, false, null));
+                        year, END, false, false, false, false, NO_HOLDING_PERIOD_FILTER, null));
     }
 
     @Test
@@ -108,6 +116,7 @@ public class TradesReportingPeriodTest
 
         var source = List.of(matching, loss, otherSecurity);
         var selected = TradeDetailsView.filterTrades(source, year, END, false, true, true, false,
+                        NO_HOLDING_PERIOD_FILTER,
                         Pattern.compile("Target"));
         var result = rows(selected, false, true);
         var total = ((TradeElement) result.getFirst()).getTotals();
@@ -115,7 +124,61 @@ public class TradesReportingPeriodTest
         assertEquals(1L, total.getTradeCount());
         assertEquals(Money.of("EUR", 120), total.getTotalExitValue());
         assertSame(matching, result.get(1));
-        assertTrue(TradeDetailsView.filterTrades(source, year, END, true, false, false, false, null).isEmpty());
+        assertTrue(TradeDetailsView.filterTrades(source, year, END, true, false, false, false,
+                        NO_HOLDING_PERIOD_FILTER, null).isEmpty());
+    }
+
+    @Test
+    public void holdingPeriodFilterUsesStrictBoundaryWithOpenTradesAndTotals() throws Exception
+    {
+        var below = trade("2024-01-01", false, "EUR", 100, 110);
+        var equal = trade("2024-04-04", false, "EUR", 200, 220);
+        var above = trade("2024-04-04", false, "EUR", 300, 330);
+        var closed = trade("2024-04-04", true, "EUR", 100, 110);
+        when(below.getHoldingPeriod()).thenReturn(1095L);
+        when(equal.getHoldingPeriod()).thenReturn(1096L);
+        when(above.getHoldingPeriod()).thenReturn(1097L);
+        when(closed.getHoldingPeriod()).thenReturn(1098L);
+        var source = List.of(below, equal, above, closed);
+
+        var filtered = TradeDetailsView.filterTrades(source, year, START, true, false, false, false, 1096, null);
+        assertEquals(List.of(above), filtered);
+        var total = ((TradeElement) rows(filtered, false, true).getFirst()).getTotals();
+        assertEquals(1L, total.getTradeCount());
+        assertEquals(Money.of("EUR", 300), total.getTotalEntryValue());
+
+        assertEquals(List.of(equal, above), TradeDetailsView.filterTrades(source, year, START, true, false, false,
+                        false, 1095, null));
+    }
+
+    @Test
+    public void holdingPeriodPreferencesRestoreTheThresholdAndWhetherTheFilterIsEnabled()
+    {
+        var preferences = new PreferenceStore();
+        var view = new TradeDetailsView();
+        view.readPreferences(preferences);
+        assertEquals(NO_HOLDING_PERIOD_FILTER, view.getActiveHoldingPeriodThreshold());
+
+        preferences.setValue(TradeDetailsView.PREF_HOLDING_PERIOD_FILTER, true);
+        view.readPreferences(preferences);
+        assertEquals(1096, view.getActiveHoldingPeriodThreshold());
+
+        preferences.setValue(TradeDetailsView.PREF_HOLDING_PERIOD_THRESHOLD, 0);
+        var reopened = new TradeDetailsView();
+        reopened.readPreferences(preferences);
+        assertEquals(0, reopened.getActiveHoldingPeriodThreshold());
+        preferences.setValue(TradeDetailsView.PREF_HOLDING_PERIOD_THRESHOLD, -1);
+        reopened.readPreferences(preferences);
+        assertEquals(1096, reopened.getActiveHoldingPeriodThreshold());
+    }
+
+    @Test
+    public void holdingPeriodThresholdInputRequiresAWholeNonNegativeNumber()
+    {
+        for (String valid : List.of("0", "1096", " 1500 "))
+            assertNull(TradeDetailsView.validateHoldingPeriodThreshold(valid));
+        for (String invalid : List.of("", "-1", "3.5", "1096 days", "2147483648"))
+            assertNotNull(TradeDetailsView.validateHoldingPeriodThreshold(invalid));
     }
 
     private Trade tradeClosingAt(String start, String end, long exit)
@@ -185,7 +248,8 @@ public class TradesReportingPeriodTest
         var old = trade("2020-01-01", true, "EUR", 9000, 9500);
         var a = trade("2024-01-01", true, "EUR", 100, 120);
         var b = trade("2024-02-01", false, "EUR", 200, 210);
-        var selected = TradeDetailsView.filterTrades(List.of(old, a, b), year, START, false, false, false, false, null);
+        var selected = TradeDetailsView.filterTrades(List.of(old, a, b), year, START, false, false, false, false,
+                        NO_HOLDING_PERIOD_FILTER, null);
         var result = rows(selected, false, false);
         var total = ((TradeElement) result.get(0)).getTotals();
         assertEquals(Money.of("EUR", 300), total.getTotalEntryValue());
