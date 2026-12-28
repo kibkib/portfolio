@@ -81,6 +81,7 @@ public class Column
     private Options<Object> options;
 
     private String groupLabel;
+    private String subgroupLabel;
     private String menuLabel;
     private String description;
 
@@ -205,6 +206,11 @@ public class Column
         this.groupLabel = groupLabel;
     }
 
+    public void setSubgroupLabel(String subgroupLabel)
+    {
+        this.subgroupLabel = subgroupLabel;
+    }
+
     public void setMenuLabel(String menuLabel)
     {
         this.menuLabel = menuLabel;
@@ -303,6 +309,11 @@ public class Column
     /* package */String getGroupLabel()
     {
         return groupLabel;
+    }
+
+    /* package */String getSubgroupLabel()
+    {
+        return subgroupLabel;
     }
 
     /* package */boolean hasHeading()

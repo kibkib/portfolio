@@ -854,12 +854,9 @@ public class TradesTableViewer
         column.setVisible(false);
         support.addColumn(column);
 
-        var attributes = AttributeColumn.createFor(view.getClient(), Security.class).toList();
-        if (!attributes.isEmpty())
-            attributes.getFirst().setHeading(Messages.GroupLabelAttributes);
-
-        attributes.forEach(attribute -> {
+        AttributeColumn.createFor(view.getClient(), Security.class).forEach(attribute -> {
             attribute.setGroupLabel(Messages.ColumnSecurity);
+            attribute.setSubgroupLabel(Messages.GroupLabelAttributes);
             attribute.setEditingSupport(null);
             support.addColumn(attribute);
         });

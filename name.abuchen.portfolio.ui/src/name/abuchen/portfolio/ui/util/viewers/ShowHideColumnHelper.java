@@ -683,6 +683,26 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         contextMenu.setVisible(true);
     }
 
+    private record ColumnMenuGroup(String label, String subgroup)
+    {
+        boolean includes(Column column)
+        {
+            return label.equals(column.getGroupLabel())
+                            && (subgroup == null || subgroup.equals(column.getSubgroupLabel()));
+        }
+    }
+
+    private static IMenuManager getOrAddColumnMenu(Map<ColumnMenuGroup, IMenuManager> groups, ColumnMenuGroup group,
+                    IMenuManager parent)
+    {
+        return groups.computeIfAbsent(group, key -> {
+            String label = key.subgroup() != null ? key.subgroup() : key.label();
+            MenuManager menu = new MenuManager(TextUtil.tooltip(label));
+            parent.add(menu);
+            return menu;
+        });
+    }
+
     @Override
     public void menuAboutToShow(final IMenuManager manager) // NOSONAR
     {
@@ -696,7 +716,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             visible.computeIfAbsent(column, k -> new ArrayList<Object>()).add(col.getData(OPTIONS_KEY));
         }
 
-        Map<String, IMenuManager> groups = new HashMap<>();
+        Map<ColumnMenuGroup, IMenuManager> groups = new HashMap<>();
 
         for (final Column column : columns)
         {
@@ -705,11 +725,12 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
             // create a sub-menu for each group label
             if (column.getGroupLabel() != null)
             {
-                managerToAdd = groups.computeIfAbsent(column.getGroupLabel(), l -> {
-                    MenuManager m = new MenuManager(TextUtil.tooltip(l));
-                    manager.add(m);
-                    return m;
-                });
+                managerToAdd = getOrAddColumnMenu(groups, new ColumnMenuGroup(column.getGroupLabel(), null),
+                                manager);
+                if (column.getSubgroupLabel() != null)
+                    managerToAdd = getOrAddColumnMenu(groups,
+                                    new ColumnMenuGroup(column.getGroupLabel(), column.getSubgroupLabel()),
+                                    managerToAdd);
                 if (column.hasHeading())
                     managerToAdd.add(new LabelOnly(TextUtil.tooltip(column.getHeading())));
             }
@@ -841,9 +862,9 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         }
     }
 
-    private void addMenuAddGroup(Map<String, IMenuManager> groups, final Map<Column, List<Object>> visible)
+    private void addMenuAddGroup(Map<ColumnMenuGroup, IMenuManager> groups, final Map<Column, List<Object>> visible)
     {
-        for (final Entry<String, IMenuManager> entry : groups.entrySet())
+        for (final Entry<ColumnMenuGroup, IMenuManager> entry : groups.entrySet())
         {
             IMenuManager manager = entry.getValue();
             manager.add(new Separator());
@@ -866,7 +887,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         }
     }
 
-    private void doAddGroup(String group, Map<Column, List<Object>> visible)
+    private void doAddGroup(ColumnMenuGroup group, Map<Column, List<Object>> visible)
     {
         try
         {
@@ -874,7 +895,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
 
             for (Column column : columns) // NOSONAR
             {
-                if (!group.equals(column.getGroupLabel()))
+                if (!group.includes(column))
                     continue;
                 if (visible.containsKey(column))
                     continue;
@@ -899,7 +920,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
         }
     }
 
-    private void doRemoveGroup(String group)
+    private void doRemoveGroup(ColumnMenuGroup group)
     {
         try
         {
@@ -913,7 +934,7 @@ public class ShowHideColumnHelper implements IMenuListener, ConfigurationStoreOw
                     continue;
 
                 Column column = (Column) col.getData(Column.class.getName());
-                if (group.equals(column.getGroupLabel()))
+                if (group.includes(column))
                 {
                     if (sortColumn == col)
                         policy.getViewer().setComparator(null);
