@@ -41,6 +41,7 @@ import name.abuchen.portfolio.money.CurrencyConverter;
 import name.abuchen.portfolio.money.Money;
 import name.abuchen.portfolio.snapshot.filter.PortfolioClientFilter;
 import name.abuchen.portfolio.snapshot.filter.ReadOnlyPortfolio;
+import name.abuchen.portfolio.snapshot.security.SnapshotCache;
 import name.abuchen.portfolio.snapshot.trades.Trade;
 import name.abuchen.portfolio.snapshot.trades.TradeCollector;
 import name.abuchen.portfolio.snapshot.trades.TradeGrouping;
@@ -211,9 +212,8 @@ public class TradesReportingPeriodTest
         var shortPosition = new PortfolioBuilder(new Account("Short"))
                         .sell(security, "2024-02-01", sharesOf(1), amountOf(80)).addTo(client);
 
-        var collector = new TradeCollector(client, new TestCurrencyConverter(), TradeGrouping.PER_LOT);
-        var trades = collector.collect(security);
-        trades.addAll(collector.collect(otherSecurity));
+        var trades = collectOpenLots(client, security);
+        trades.addAll(collectOpenLots(client, otherSecurity));
         assertEquals(4, trades.stream().filter(t -> t.isLong() && t.isLoss()).count());
         var losses = TradeDetailsView.selectFifoLosses(trades, Set.of(blocked, eligible, shortPosition));
         assertEquals(2, losses.size());
@@ -234,8 +234,7 @@ public class TradesReportingPeriodTest
         var portfolio = new PortfolioBuilder(new Account("Portfolio"))
                         .buy(security, "2023-12-20", sharesOf(1), amountOf(140))
                         .buy(security, "2024-01-02", sharesOf(1), amountOf(150)).addTo(client);
-        var collector = new TradeCollector(client, new TestCurrencyConverter(), TradeGrouping.PER_LOT);
-        var selected = TradeDetailsView.selectFifoLosses(collector.collect(security), Set.of(portfolio));
+        var selected = TradeDetailsView.selectFifoLosses(collectOpenLots(client, security), Set.of(portfolio));
         assertEquals(1, selected.size());
         assertEquals(LocalDate.of(2023, 12, 20), selected.getFirst().getStart().toLocalDate());
         assertEquals(List.of(), TradeDetailsView.filterTrades(selected, year, START, false, false, false, false,
@@ -265,16 +264,21 @@ public class TradesReportingPeriodTest
 
         var visible = new PortfolioClientFilter(target).filter(client).getPortfolios().stream()
                         .map(ReadOnlyPortfolio::unwrap).findFirst().orElseThrow();
-        var collector = new TradeCollector(client, new TestCurrencyConverter(), TradeGrouping.PER_LOT);
-        assertEquals(List.of(), TradeDetailsView.selectFifoLosses(collector.collect(security), Set.of(visible)));
+        assertEquals(List.of(), TradeDetailsView.selectFifoLosses(collectOpenLots(client, security), Set.of(visible)));
 
         var nextSale = new PortfolioTransaction(LocalDateTime.parse("2024-04-01T12:00"), security.getCurrencyCode(),
                         amountOf(100), security, sharesOf(1), PortfolioTransaction.Type.DELIVERY_OUTBOUND, 0, 0);
         target.addTransaction(nextSale);
-        var loss = TradeDetailsView.selectFifoLosses(collector.collect(security), Set.of(visible));
+        var loss = TradeDetailsView.selectFifoLosses(collectOpenLots(client, security), Set.of(visible));
         assertEquals(1, loss.size());
         assertEquals(LocalDate.of(2024, 1, 2), loss.getFirst().getStart().toLocalDate());
         assertEquals(sharesOf(1), loss.getFirst().getShares());
+    }
+
+    private List<Trade> collectOpenLots(Client client, Security security) throws Exception
+    {
+        return new TradeCollector(client, new TestCurrencyConverter(), TradeGrouping.PER_LOT, new SnapshotCache())
+                        .collect(security);
     }
 
     private Trade tradeClosingAt(String start, String end, long exit)
