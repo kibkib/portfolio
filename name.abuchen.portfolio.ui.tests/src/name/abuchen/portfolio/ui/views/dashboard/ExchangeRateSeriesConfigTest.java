@@ -26,10 +26,10 @@ public class ExchangeRateSeriesConfigTest
         custom.addPrice(new SecurityPrice(date, Values.Quote.factorize(2)));
         client.addSecurity(custom);
 
-        var widget = WidgetFactory.EXCHANGE_RATE.constructWidget();
+        var widget = new Dashboard.Widget();
         String key = Dashboard.Config.EXCHANGE_RATE_SERIES.name();
         widget.getConfiguration().put(key, "EUR/CHF");
-        var delegate = WidgetFactory.EXCHANGE_RATE.constructDelegate(widget, new DashboardData(client));
+        var delegate = new ExchangeRateWidget(widget, new DashboardData(client));
         var config = delegate.get(ExchangeRateSeriesConfig.class);
 
         assertEquals(2, config.getSeries().lookupRate(date).orElseThrow().getValue().doubleValue(), 0);
