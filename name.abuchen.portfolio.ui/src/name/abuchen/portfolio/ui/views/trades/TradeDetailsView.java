@@ -319,7 +319,7 @@ public final class TradeDetailsView extends AbstractFinanceView
     }
 
     static final int NO_HOLDING_PERIOD_FILTER = -1;
-    private static final int DEFAULT_HOLDING_PERIOD_THRESHOLD = 1096;
+    private static final int DEFAULT_HOLDING_PERIOD_THRESHOLD = 1097;
 
     static final String PREF_HOLDING_PERIOD_FILTER = TradeDetailsView.class.getSimpleName() + "-holdingPeriodFilter"; //$NON-NLS-1$
     static final String PREF_HOLDING_PERIOD_THRESHOLD = TradeDetailsView.class.getSimpleName() + "-holdingPeriodThreshold"; //$NON-NLS-1$
@@ -1052,7 +1052,7 @@ public final class TradeDetailsView extends AbstractFinanceView
         if (onlyProfitable)
             filteredTrades = filteredTrades.filter(t -> t.getProfitLoss().isPositive());
         if (holdingPeriodThreshold >= 0)
-            filteredTrades = filteredTrades.filter(t -> t.getHoldingPeriod() > holdingPeriodThreshold);
+            filteredTrades = filteredTrades.filter(t -> t.getHoldingPeriod() < holdingPeriodThreshold);
         if (filterPattern != null)
             filteredTrades = filteredTrades.filter(t -> matchesFilter(t, filterPattern));
 
