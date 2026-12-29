@@ -1,9 +1,13 @@
 package name.abuchen.portfolio.ui.selection;
 
 import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.eclipse.jface.viewers.IStructuredContentProvider;
 import org.eclipse.jface.viewers.ITreeContentProvider;
 import org.eclipse.jface.viewers.StructuredSelection;
 import org.eclipse.jface.viewers.StructuredViewer;
@@ -39,6 +43,35 @@ public final class SecuritySelectionViewers
                 super.internalRefresh(element, updateLabels);
                 if (element == null || equals(element, getInput()))
                     binding.restoreAfterRefresh();
+            }
+
+            @Override
+            @SuppressWarnings("rawtypes")
+            protected void setSelectionToWidget(List selection, boolean reveal)
+            {
+                if ((style & SWT.VIRTUAL) == 0 || !(getContentProvider() instanceof IStructuredContentProvider)
+                                || selection == null || selection.isEmpty() || getInput() == null)
+                {
+                    super.setSelectionToWidget(selection, reveal);
+                    return;
+                }
+
+                // Virtual items can still be associated with their old rows
+                // after filtering. Resolve indices against the current rows.
+                var requested = new HashSet<>();
+                for (Object row : selection)
+                    requested.add(row);
+                Object[] rows = getSortedChildren(getInput());
+                int[] indices = IntStream.range(0, rows.length).filter(i -> requested.contains(rows[i])).toArray();
+                if (reveal)
+                {
+                    getTable().setSelection(indices);
+                }
+                else
+                {
+                    getTable().deselectAll();
+                    getTable().select(indices);
+                }
             }
         };
     }
@@ -138,10 +171,7 @@ public final class SecuritySelectionViewers
                     return security != null && remembered.contains(security.getUUID());
                 }).limit(limit).toList();
                 if (!matches.isEmpty())
-                {
-                    viewer.setSelection(new StructuredSelection(matches));
-                    viewer.reveal(matches.getFirst());
-                }
+                    viewer.setSelection(new StructuredSelection(matches), true);
             });
         }
     }
