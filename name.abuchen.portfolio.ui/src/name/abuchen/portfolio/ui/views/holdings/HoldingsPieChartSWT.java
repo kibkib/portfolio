@@ -110,7 +110,13 @@ public class HoldingsPieChartSWT implements IPieChart
                             event -> chart.getNodeAt(event.x, event.y).ifPresent(node -> {
                                 NodeData nodeData = id2nodeData.get(node.getId());
                                 if (nodeData != null)
-                                    financeView.setInformationPaneInput(nodeData.position.getInvestmentVehicle());
+                                {
+                                    var instrument = nodeData.position.getInvestmentVehicle();
+                                    financeView.getSelectionService().rememberSelection(financeView.getClient(),
+                                                    instrument);
+                                    financeView.setInformationPaneInput(instrument);
+                                    updateChart();
+                                }
                             }));
         }
 
@@ -220,6 +226,16 @@ public class HoldingsPieChartSWT implements IPieChart
         for (int ii = 0; ii < colors.length; ii++)
             colors[ii] = wheel.next();
         circularSeries.setColor(colors);
+        if (financeView != null)
+        {
+            var service = financeView.getSelectionService();
+            var selection = chart.getDisplay().getSystemColor(SWT.COLOR_LIST_SELECTION);
+            for (String id : service.getRememberedSecurityIds(financeView.getClient()))
+            {
+                if (id2nodeData.containsKey(id))
+                    circularSeries.setColor(id, selection);
+            }
+        }
     }
 
     private String getNodeLabel(Node node)

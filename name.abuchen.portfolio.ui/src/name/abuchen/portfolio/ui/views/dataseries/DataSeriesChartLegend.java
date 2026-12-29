@@ -43,10 +43,13 @@ import org.eclipse.ui.forms.events.HyperlinkAdapter;
 import org.eclipse.ui.forms.events.HyperlinkEvent;
 import org.eclipse.ui.forms.widgets.ImageHyperlink;
 
+import name.abuchen.portfolio.model.Adaptor;
 import name.abuchen.portfolio.model.Classification;
 import name.abuchen.portfolio.model.Security;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
+import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
+import name.abuchen.portfolio.ui.selection.SelectionService;
 import name.abuchen.portfolio.ui.util.SimpleAction;
 import name.abuchen.portfolio.ui.util.swt.GCUtil;
 import name.abuchen.portfolio.ui.views.dataseries.DataSeries.UseCase;
@@ -59,26 +62,24 @@ import name.abuchen.portfolio.util.TextUtil;
 public class DataSeriesChartLegend extends Composite implements ISelectionProvider
 {
     private final DataSeriesConfigurator configurator;
+    private final AbstractFinanceView view;
+    private final SelectionService selectionService;
     private final LocalResourceManager resources;
 
     private final List<ISelectionChangedListener> listeners = new ArrayList<>();
 
-    public DataSeriesChartLegend(Composite parent, DataSeriesConfigurator configurator)
+    public DataSeriesChartLegend(Composite parent, DataSeriesConfigurator configurator, AbstractFinanceView view)
     {
         super(parent, SWT.NONE);
 
         this.configurator = configurator;
+        this.view = view;
+        this.selectionService = view.getSelectionService();
         this.resources = new LocalResourceManager(JFaceResources.getResources(), parent);
 
         setLayout(new RowPlusChevronLayout(this));
 
-        for (DataSeries series : configurator.getSelectedDataSeries())
-        {
-            PaintItem item = new PaintItem(this, series);
-            item.addMouseListener(MouseListener.mouseUpAdapter(e -> listeners.forEach(l -> l
-                            .selectionChanged(new SelectionChangedEvent(this, new StructuredSelection(series))))));
-        }
-
+        addSeriesItems();
         this.configurator.addListener(this::onUpdate);
     }
 
@@ -88,15 +89,30 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
             if (child instanceof PaintItem)
                 child.dispose();
 
+        addSeriesItems();
+        layout();
+        getParent().layout();
+    }
+
+    private void addSeriesItems()
+    {
         for (DataSeries series : configurator.getSelectedDataSeries())
         {
             PaintItem item = new PaintItem(this, series);
-            item.addMouseListener(MouseListener.mouseUpAdapter(e -> listeners.forEach(l -> l
-                            .selectionChanged(new SelectionChangedEvent(this, new StructuredSelection(series))))));
+            item.addMouseListener(MouseListener.mouseUpAdapter(e -> {
+                selectionService.rememberSelection(view.getClient(), series);
+                for (Control child : getChildren())
+                    child.redraw();
+                var event = new SelectionChangedEvent(this, new StructuredSelection(series));
+                listeners.forEach(listener -> listener.selectionChanged(event));
+            }));
         }
+    }
 
-        layout();
-        getParent().layout();
+    private boolean isRemembered(DataSeries series)
+    {
+        var security = Adaptor.adapt(Security.class, series);
+        return security != null && selectionService.getRememberedSecurityIds(view.getClient()).contains(security.getUUID());
     }
 
     @Override
@@ -211,8 +227,15 @@ public class DataSeriesChartLegend extends Composite implements ISelectionProvid
 
             String text = series.getLabel();
 
-            e.gc.setForeground(getForeground());
-            e.gc.drawString(text, size.y + 2, 1, true);
+            var legend = (DataSeriesChartLegend) getParent();
+            boolean selected = legend.isRemembered(series);
+            gc.setForeground(selected ? getDisplay().getSystemColor(SWT.COLOR_LIST_SELECTION_TEXT) : getForeground());
+            if (selected)
+            {
+                gc.setBackground(getDisplay().getSystemColor(SWT.COLOR_LIST_SELECTION));
+                gc.fillRectangle(size.y + 1, 0, size.x - size.y - PADDING, size.y);
+            }
+            gc.drawString(text, size.y + 2, 1, true);
 
             if (!series.isVisible())
                 e.gc.drawLine(size.y + 2, size.y / 2 + 1, size.x - PADDING, size.y / 2 + 1);

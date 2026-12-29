@@ -33,6 +33,7 @@ import org.eclipse.swt.widgets.ToolBar;
 
 import name.abuchen.portfolio.model.Client;
 import name.abuchen.portfolio.ui.UIConstants;
+import name.abuchen.portfolio.ui.selection.SelectionService;
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.ContextMenu;
 import name.abuchen.portfolio.ui.util.swt.SashLayout;
@@ -52,6 +53,9 @@ public abstract class AbstractFinanceView
 
     @Inject
     private PortfolioPart part;
+
+    @Inject
+    private SelectionService selectionService;
 
     /**
      * Track editor activation and delay updates until the editor is deactivated
@@ -144,6 +148,11 @@ public abstract class AbstractFinanceView
     public PortfolioPart getPart()
     {
         return part;
+    }
+
+    public SelectionService getSelectionService()
+    {
+        return selectionService;
     }
 
     public IPreferenceStore getPreferenceStore()

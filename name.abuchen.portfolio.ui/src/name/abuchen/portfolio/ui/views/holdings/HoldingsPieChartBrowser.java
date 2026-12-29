@@ -38,7 +38,11 @@ public class HoldingsPieChartBrowser implements IPieChart
         return browser.createControl(parent, LoadDataFunction::new,
             b -> new ItemSelectedFunction(b, uuid -> snapshot.getAssetPositions()
                 .filter(p -> uuid.equals(p.getInvestmentVehicle().getUUID())).findAny()
-                .ifPresent(p -> view.setInformationPaneInput(p.getInvestmentVehicle()))
+                .ifPresent(p -> {
+                    var instrument = p.getInvestmentVehicle();
+                    view.getSelectionService().rememberSelection(view.getClient(), instrument);
+                    view.setInformationPaneInput(instrument);
+                })
             )
         );
     }
@@ -57,7 +61,7 @@ public class HoldingsPieChartBrowser implements IPieChart
                         + "\"value\":%s," //$NON-NLS-1$
                         + "\"color\":\"%s\"," //$NON-NLS-1$
                         + "\"caption\":\"<b>%s</b> (%s)<br>%s x %s = %s\"," //$NON-NLS-1$
-                        + "\"valueLabel\":\"%s\"" //$NON-NLS-1$
+                        + "\"valueLabel\":\"%s\",\"selected\":%b" //$NON-NLS-1$
                         + "}"; //$NON-NLS-1$
 
         private LoadDataFunction(Browser browser) // NOSONAR
@@ -72,6 +76,7 @@ public class HoldingsPieChartBrowser implements IPieChart
             {
                 StringJoiner joiner = new StringJoiner(",", "[", "]"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$
                 JSColors colors = new JSColors();
+                var selected = view.getSelectionService().getRememberedSecurityIds(view.getClient());
 
                 snapshot.getAssetPositions() //
                                 .filter(p -> p.getValuation().getAmount() > 0) //
@@ -87,7 +92,8 @@ public class HoldingsPieChartBrowser implements IPieChart
                                                     Values.Money.format(p.getValuation()
                                                                     .multiply((long) Values.Share.divider())
                                                                     .divide(p.getPosition().getShares())), //
-                                                    Values.Money.format(p.getValuation()), percentage));
+                                                    Values.Money.format(p.getValuation()), percentage,
+                                                    selected.contains(p.getInvestmentVehicle().getUUID())));
                                 });
 
                 return joiner.toString();

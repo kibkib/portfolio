@@ -62,6 +62,7 @@ import name.abuchen.portfolio.ui.dnd.SecurityTransfer;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.editor.PortfolioPart;
 import name.abuchen.portfolio.ui.selection.SecuritySelection;
+import name.abuchen.portfolio.ui.selection.SecuritySelectionViewers;
 import name.abuchen.portfolio.ui.selection.SelectionService;
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.ContextMenu;
@@ -388,7 +389,8 @@ import name.abuchen.portfolio.util.TextUtil;
         TreeColumnLayout layout = new SafeTreeColumnLayout();
         container.setLayout(layout);
 
-        nodeViewer = new TreeViewer(container, SWT.FULL_SELECTION | SWT.MULTI);
+        nodeViewer = SecuritySelectionViewers.createTree(container, SWT.FULL_SELECTION | SWT.MULTI,
+                        view.getClient(), view.getSelectionService());
 
         ColumnEditingSupport.prepare(view.getEditorActivationState(), nodeViewer);
         ColumnViewerToolTipSupport.enableFor(nodeViewer, ToolTip.NO_RECREATE);

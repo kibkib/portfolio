@@ -134,7 +134,7 @@ public class PerformanceChartView extends AbstractHistoricView
         picker.addListener(this::updateChart);
         picker.setToolBarManager(getViewToolBarManager());
 
-        DataSeriesChartLegend legend = new DataSeriesChartLegend(composite, picker);
+        DataSeriesChartLegend legend = new DataSeriesChartLegend(composite, picker, this);
         legend.addSelectionChangedListener(e -> setInformationPaneInput(e.getStructuredSelection().getFirstElement()));
 
         updateTitle(Messages.LabelPerformanceChart + " (" + picker.getConfigurationName() + ")"); //$NON-NLS-1$ //$NON-NLS-2$

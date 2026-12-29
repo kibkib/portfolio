@@ -33,6 +33,7 @@ import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.selection.SecuritySelection;
+import name.abuchen.portfolio.ui.selection.SecuritySelectionViewers;
 import name.abuchen.portfolio.ui.selection.SelectionService;
 import name.abuchen.portfolio.ui.util.LogoManager;
 import name.abuchen.portfolio.ui.util.TableViewerCSVExporter;
@@ -91,7 +92,8 @@ public class TransactionsTab implements PaymentsTab
         TableColumnLayout layout = new SafeTableColumnLayout();
         container.setLayout(layout);
 
-        tableViewer = new TableViewer(container, SWT.FULL_SELECTION | SWT.MULTI);
+        tableViewer = SecuritySelectionViewers.createTable(container, SWT.FULL_SELECTION | SWT.MULTI,
+                        model.getClient(), selectionService);
         ColumnViewerToolTipSupport.enableFor(tableViewer, ToolTip.NO_RECREATE);
         CopyPasteSupport.enableFor(tableViewer);
 
