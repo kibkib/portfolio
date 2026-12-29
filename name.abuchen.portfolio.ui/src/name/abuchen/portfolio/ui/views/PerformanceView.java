@@ -58,6 +58,7 @@ import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.UIConstants;
 import name.abuchen.portfolio.ui.selection.SecuritySelection;
+import name.abuchen.portfolio.ui.selection.SecuritySelectionViewers;
 import name.abuchen.portfolio.ui.selection.SelectionService;
 import name.abuchen.portfolio.ui.util.ClientFilterDropDown;
 import name.abuchen.portfolio.ui.util.DropDown;
@@ -273,7 +274,7 @@ public class PerformanceView extends AbstractHistoricView
         TreeColumnLayout layout = new SafeTreeColumnLayout();
         container.setLayout(layout);
 
-        calculation = new TreeViewer(container, SWT.FULL_SELECTION);
+        calculation = SecuritySelectionViewers.createTree(container, SWT.FULL_SELECTION, getClient(), selectionService);
 
         ColumnEditingSupport.prepare(getEditorActivationState(), calculation);
         ToolTipCustomProviderSupport.enableFor(calculation, ToolTip.NO_RECREATE);
@@ -482,7 +483,8 @@ public class PerformanceView extends AbstractHistoricView
         TableColumnLayout layout = new SafeTableColumnLayout();
         container.setLayout(layout);
 
-        TableViewer transactionViewer = new TableViewer(container, SWT.FULL_SELECTION);
+        TableViewer transactionViewer = SecuritySelectionViewers.createTable(container, SWT.FULL_SELECTION,
+                        getClient(), selectionService);
         ColumnViewerToolTipSupport.enableFor(transactionViewer, ToolTip.NO_RECREATE);
         CopyPasteSupport.enableFor(transactionViewer);
 

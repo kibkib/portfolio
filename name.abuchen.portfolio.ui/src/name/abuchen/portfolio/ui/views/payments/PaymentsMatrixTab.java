@@ -44,6 +44,7 @@ import name.abuchen.portfolio.snapshot.filter.ReadOnlyAccount;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.selection.SecuritySelection;
+import name.abuchen.portfolio.ui.selection.SecuritySelectionViewers;
 import name.abuchen.portfolio.ui.selection.SelectionService;
 import name.abuchen.portfolio.ui.util.ContextMenu;
 import name.abuchen.portfolio.ui.util.LogoManager;
@@ -182,7 +183,7 @@ public abstract class PaymentsMatrixTab implements PaymentsTab
         tableLayout = new SafeTableColumnLayout();
         container.setLayout(tableLayout);
 
-        tableViewer = new TableViewer(container, SWT.FULL_SELECTION);
+        tableViewer = SecuritySelectionViewers.createTable(container, SWT.FULL_SELECTION, model.getClient(), selectionService);
         ColumnViewerToolTipSupport.enableFor(tableViewer, ToolTip.NO_RECREATE);
         CopyPasteSupport.enableFor(tableViewer);
 

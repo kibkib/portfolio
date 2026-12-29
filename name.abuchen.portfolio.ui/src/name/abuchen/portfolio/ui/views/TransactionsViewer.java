@@ -40,6 +40,7 @@ import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.selection.SecuritySelection;
+import name.abuchen.portfolio.ui.selection.SecuritySelectionViewers;
 import name.abuchen.portfolio.ui.selection.SelectionService;
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.ContextMenu;
@@ -155,7 +156,8 @@ public final class TransactionsViewer implements ModificationListener
         TableColumnLayout layout = new SafeTableColumnLayout();
         container.setLayout(layout);
 
-        tableViewer = new TableViewer(container, SWT.FULL_SELECTION | SWT.MULTI | SWT.VIRTUAL);
+        tableViewer = SecuritySelectionViewers.createTable(container, SWT.FULL_SELECTION | SWT.MULTI | SWT.VIRTUAL,
+                        owner.getClient(), owner.getSelectionService());
         ColumnViewerToolTipSupport.enableFor(tableViewer, ToolTip.NO_RECREATE);
         ColumnEditingSupport.prepare(owner.getEditorActivationState(), tableViewer);
         CopyPasteSupport.enableFor(tableViewer);

@@ -82,6 +82,7 @@ import name.abuchen.portfolio.ui.dnd.SecurityDragListener;
 import name.abuchen.portfolio.ui.dnd.SecurityTransfer;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.selection.SecuritySelection;
+import name.abuchen.portfolio.ui.selection.SecuritySelectionViewers;
 import name.abuchen.portfolio.ui.selection.SelectionService;
 import name.abuchen.portfolio.ui.util.ClientFilterDropDown;
 import name.abuchen.portfolio.ui.util.ClientFilterMenu;
@@ -846,7 +847,8 @@ public class SecuritiesPerformanceView extends AbstractFinanceView implements Re
         TableColumnLayout layout = new SafeTableColumnLayout();
         container.setLayout(layout);
 
-        records = new TableViewer(container, SWT.FULL_SELECTION | SWT.MULTI);
+        records = SecuritySelectionViewers.createTable(container, SWT.FULL_SELECTION | SWT.MULTI,
+                        getClient(), selectionService);
         recordColumns = new ShowHideColumnHelper(SecuritiesPerformanceView.class.getName(), getClient(),
                         getPreferenceStore(), records, layout);
 

@@ -73,6 +73,7 @@ import name.abuchen.portfolio.ui.dnd.SecurityDragListener;
 import name.abuchen.portfolio.ui.dnd.SecurityTransfer;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
 import name.abuchen.portfolio.ui.jobs.priceupdate.UpdatePricesJob;
+import name.abuchen.portfolio.ui.selection.SecuritySelectionViewers;
 import name.abuchen.portfolio.ui.util.BookmarkMenu;
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.ConfirmActionWithSelection;
@@ -142,7 +143,8 @@ public final class SecuritiesTable implements ModificationListener
         TableColumnLayout layout = new SafeTableColumnLayout();
         container.setLayout(layout);
 
-        this.securities = new TableViewer(container, SWT.FULL_SELECTION | SWT.MULTI);
+        this.securities = SecuritySelectionViewers.createTable(container, SWT.FULL_SELECTION | SWT.MULTI,
+                        view.getClient(), view.getSelectionService());
 
         ImportFromFileDropAdapter.attach(this.securities.getControl(), view.getPart());
 

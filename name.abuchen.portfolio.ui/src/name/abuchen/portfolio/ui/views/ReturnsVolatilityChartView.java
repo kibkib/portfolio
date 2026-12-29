@@ -222,7 +222,7 @@ public class ReturnsVolatilityChartView extends AbstractHistoricView
 
         prepareUnitRiskLine();
 
-        DataSeriesChartLegend legend = new DataSeriesChartLegend(composite, configurator);
+        DataSeriesChartLegend legend = new DataSeriesChartLegend(composite, configurator, this);
         legend.addSelectionChangedListener(e -> setInformationPaneInput(e.getStructuredSelection().getFirstElement()));
 
         updateTitle(Messages.LabelHistoricalReturnsAndVolatiltity + " (" + configurator.getConfigurationName() + ")"); //$NON-NLS-1$ //$NON-NLS-2$

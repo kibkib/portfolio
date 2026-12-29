@@ -115,6 +115,7 @@ var thePieChart = {
             .style("opacity", 0)
             .remove();
 
+        this.highlightSelected();
         this.addLabels();
         this.addPercentageLabels();
         this.isInitialized = true;
@@ -270,9 +271,20 @@ var thePieChart = {
           .style("opacity", 0);
     },
     
+    highlightSelected: function() {
+        this.svg.selectAll("path.pie")
+            .attr("stroke", function(d) { return d.data.selected ? "#404040" : "#ffffff"; })
+            .attr("stroke-width", function(d) { return d.data.selected ? 3 : 1; });
+    },
+
     click: function(d) {
         if (typeof onItemSelected === 'function') {
             onItemSelected(d.data.uuid);
+            var selected = JSON.parse(loadData()).filter(function(item) { return item.selected; });
+            this.piedata.forEach(function(slice) {
+                slice.data.selected = selected.some(function(item) { return item.uuid === slice.data.uuid; });
+            });
+            this.highlightSelected();
         }
     }
 }

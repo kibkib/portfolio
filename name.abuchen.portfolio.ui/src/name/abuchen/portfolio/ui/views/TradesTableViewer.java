@@ -45,6 +45,7 @@ import name.abuchen.portfolio.snapshot.trades.TradeTotals;
 import name.abuchen.portfolio.ui.Images;
 import name.abuchen.portfolio.ui.Messages;
 import name.abuchen.portfolio.ui.editor.AbstractFinanceView;
+import name.abuchen.portfolio.ui.selection.SecuritySelectionViewers;
 import name.abuchen.portfolio.ui.util.Colors;
 import name.abuchen.portfolio.ui.util.LogoManager;
 import name.abuchen.portfolio.ui.util.TabularDataSource;
@@ -297,7 +298,8 @@ public class TradesTableViewer
         TableColumnLayout layout = new SafeTableColumnLayout();
         container.setLayout(layout);
 
-        trades = new TableViewer(container, SWT.FULL_SELECTION);
+        trades = SecuritySelectionViewers.createTable(container, SWT.FULL_SELECTION | SWT.MULTI,
+                        view.getClient(), view.getSelectionService());
         view.getStylingEngine().style(trades.getTable());
 
         var resources = new LocalResourceManager(JFaceResources.getResources(), trades.getTable());
