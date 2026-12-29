@@ -294,8 +294,9 @@ public final class TradeDetailsView extends AbstractFinanceView
                     source = selectFifoLosses(source, visiblePortfolios);
                 }
 
-                List<Trade> trades = filterTrades(source, jobPeriod, jobPeriodDate, onlyOpen, onlyClosed,
-                                onlyProfitable, onlyLossMaking, holdingPeriodThreshold, jobFilterPattern);
+                List<Trade> trades = filterTrades(source, preselectedInput == null, jobPeriod, jobPeriodDate,
+                                onlyOpen, onlyClosed, onlyProfitable, onlyLossMaking, holdingPeriodThreshold,
+                                jobFilterPattern);
 
                 if (monitor != null && monitor.isCanceled())
                     return Status.CANCEL_STATUS;
@@ -708,6 +709,14 @@ public final class TradeDetailsView extends AbstractFinanceView
             fifoLossAction.setToolTipText(canFilterFifoLosses() ? Messages.FilterOnlyFifoLossesTooltip
                             : Messages.FilterOnlyFifoLossesUnavailable);
 
+            boolean useReportFilters = usePreselectedTrades.isFalse();
+            for (var action : List.of(onlyOpenAction, onlyClosedAction, onlyProfitableAction, onlyLossMakingAction))
+            {
+                action.setEnabled(useReportFilters);
+                action.setChecked(useReportFilters && action.isChecked());
+            }
+            fifoLossAction.setChecked(useReportFilters && fifoLossAction.isChecked());
+
             onlyOpenAction.setCounterparts(onlyClosedAction);
             onlyClosedAction.setCounterparts(onlyOpenAction, fifoLossAction);
             onlyProfitableAction.setCounterparts(onlyLossMakingAction, fifoLossAction);
@@ -730,9 +739,13 @@ public final class TradeDetailsView extends AbstractFinanceView
                                 updateFilterButtonImage(filterDropDowMenu);
                                 update();
                             });
-            holdingPeriodAction.setChecked(holdingPeriodFilter);
+            holdingPeriodAction.setEnabled(useReportFilters);
+            holdingPeriodAction.setChecked(useReportFilters && holdingPeriodFilter);
             mgr.add(holdingPeriodAction);
-            mgr.add(new SimpleAction(Messages.FilterTradeHoldingPeriodSettings, a -> editHoldingPeriodThreshold()));
+            var holdingPeriodSettings = new SimpleAction(Messages.FilterTradeHoldingPeriodSettings,
+                            a -> editHoldingPeriodThreshold());
+            holdingPeriodSettings.setEnabled(useReportFilters);
+            mgr.add(holdingPeriodSettings);
 
             mgr.add(new Separator());
             mgr.add(new LabelOnly(Messages.FilterTradesPeriodBy));
@@ -1110,24 +1123,27 @@ public final class TradeDetailsView extends AbstractFinanceView
         return losses;
     }
 
-    static List<Trade> filterTrades(List<Trade> source, Interval period, PeriodDate periodDate, boolean onlyOpen,
-                    boolean onlyClosed, boolean onlyProfitable, boolean onlyLossMaking, int holdingPeriodThreshold,
-                    Pattern filterPattern)
+    static List<Trade> filterTrades(List<Trade> source, boolean useReportFilters, Interval period,
+                    PeriodDate periodDate, boolean onlyOpen, boolean onlyClosed, boolean onlyProfitable,
+                    boolean onlyLossMaking, int holdingPeriodThreshold, Pattern filterPattern)
     {
         Stream<Trade> filteredTrades = source.stream();
-        // Keep the complete transaction history for FIFO and MA matching.
-        if (period != null)
-            filteredTrades = filteredTrades.filter(t -> periodDate.matches(t, period));
-        if (onlyClosed)
-            filteredTrades = filteredTrades.filter(Trade::isClosed);
-        if (onlyOpen)
-            filteredTrades = filteredTrades.filter(t -> !t.isClosed());
-        if (onlyLossMaking)
-            filteredTrades = filteredTrades.filter(Trade::isLoss);
-        if (onlyProfitable)
-            filteredTrades = filteredTrades.filter(t -> t.getProfitLoss().isPositive());
-        if (holdingPeriodThreshold >= 0)
-            filteredTrades = filteredTrades.filter(t -> t.getHoldingPeriod() < holdingPeriodThreshold);
+        // The dashboard widget already selected its trades.
+        if (useReportFilters)
+        {
+            if (period != null)
+                filteredTrades = filteredTrades.filter(t -> periodDate.matches(t, period));
+            if (onlyClosed)
+                filteredTrades = filteredTrades.filter(Trade::isClosed);
+            if (onlyOpen)
+                filteredTrades = filteredTrades.filter(t -> !t.isClosed());
+            if (onlyLossMaking)
+                filteredTrades = filteredTrades.filter(Trade::isLoss);
+            if (onlyProfitable)
+                filteredTrades = filteredTrades.filter(t -> t.getProfitLoss().isPositive());
+            if (holdingPeriodThreshold >= 0)
+                filteredTrades = filteredTrades.filter(t -> t.getHoldingPeriod() < holdingPeriodThreshold);
+        }
         if (filterPattern != null)
             filteredTrades = filteredTrades.filter(t -> matchesFilter(t, filterPattern));
 
