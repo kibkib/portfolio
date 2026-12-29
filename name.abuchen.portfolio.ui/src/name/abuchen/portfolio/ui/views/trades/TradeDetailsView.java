@@ -1099,9 +1099,13 @@ public final class TradeDetailsView extends AbstractFinanceView
         for (List<Trade> openLots : openLotsByPosition.values())
         {
             openLots.sort(fifoOrder);
-            Trade firstLot = openLots.getFirst();
-            if (firstLot.isLoss())
-                losses.add(firstLot);
+            for (Trade lot : openLots)
+            {
+                if (!lot.isLoss())
+                    break;
+
+                losses.add(lot);
+            }
         }
         return losses;
     }

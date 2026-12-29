@@ -197,7 +197,7 @@ public class TradesReportingPeriodTest
     }
 
     @Test
-    public void fifoLossesSelectOneOpenLotPerSecurityAndPortfolio() throws Exception
+    public void fifoLossesSelectConsecutiveOldestLossesPerSecurityAndPortfolio() throws Exception
     {
         var client = new Client();
         var security = new SecurityBuilder().addPrice("2024-12-31", quoteOf(100)).addTo(client);
@@ -208,18 +208,21 @@ public class TradesReportingPeriodTest
                         .buy(otherSecurity, "2024-02-01", sharesOf(1), amountOf(150)).addTo(client);
         var eligible = new PortfolioBuilder(new Account("Eligible"))
                         .buy(security, "2024-02-01", sharesOf(1), amountOf(140))
-                        .buy(security, "2024-03-01", sharesOf(1), amountOf(160)).addTo(client);
+                        .buy(security, "2024-03-01", sharesOf(1), amountOf(160))
+                        .buy(security, "2024-04-01", sharesOf(1), amountOf(100))
+                        .buy(security, "2024-05-01", sharesOf(1), amountOf(180)).addTo(client);
         var shortPosition = new PortfolioBuilder(new Account("Short"))
                         .sell(security, "2024-02-01", sharesOf(1), amountOf(80)).addTo(client);
 
         var trades = collectOpenLots(client, security);
         trades.addAll(collectOpenLots(client, otherSecurity));
-        assertEquals(4, trades.stream().filter(t -> t.isLong() && t.isLoss()).count());
+        assertEquals(5, trades.stream().filter(t -> t.isLong() && t.isLoss()).count());
         var losses = TradeDetailsView.selectFifoLosses(trades, Set.of(blocked, eligible, shortPosition));
-        assertEquals(2, losses.size());
+        assertEquals(3, losses.size());
         assertTrue(losses.stream().anyMatch(t -> t.getPortfolio() == blocked && t.getSecurity() == otherSecurity));
-        assertTrue(losses.stream().anyMatch(t -> t.getPortfolio() == eligible && t.getSecurity() == security
-                        && t.getStart().toLocalDate().equals(LocalDate.of(2024, 2, 1))));
+        assertEquals(List.of(LocalDate.of(2024, 2, 1), LocalDate.of(2024, 3, 1)),
+                        losses.stream().filter(t -> t.getPortfolio() == eligible && t.getSecurity() == security)
+                                        .map(t -> t.getStart().toLocalDate()).toList());
 
         var filtered = TradeDetailsView.filterTrades(losses, year, START, false, false, false, false,
                         NO_HOLDING_PERIOD_FILTER, null);
@@ -227,19 +230,22 @@ public class TradesReportingPeriodTest
     }
 
     @Test
-    public void fifoLossesApplyPeriodAndHoldingFiltersOnlyAfterSelectingTheOldestLot() throws Exception
+    public void fifoLossesDoNotBypassAProfitableLotHiddenByPeriodOrHoldingFilters() throws Exception
     {
         var client = new Client();
         var security = new SecurityBuilder().addPrice("2024-12-31", quoteOf(100)).addTo(client);
         var portfolio = new PortfolioBuilder(new Account("Portfolio"))
-                        .buy(security, "2023-12-20", sharesOf(1), amountOf(140))
+                        .buy(security, "2023-11-20", sharesOf(1), amountOf(140))
+                        .buy(security, "2023-12-20", sharesOf(1), amountOf(80))
                         .buy(security, "2024-01-02", sharesOf(1), amountOf(150)).addTo(client);
-        var selected = TradeDetailsView.selectFifoLosses(collectOpenLots(client, security), Set.of(portfolio));
+        var lots = collectOpenLots(client, security);
+        var selected = TradeDetailsView.selectFifoLosses(lots, Set.of(portfolio));
         assertEquals(1, selected.size());
-        assertEquals(LocalDate.of(2023, 12, 20), selected.getFirst().getStart().toLocalDate());
+        assertEquals(LocalDate.of(2023, 11, 20), selected.getFirst().getStart().toLocalDate());
         assertEquals(List.of(), TradeDetailsView.filterTrades(selected, year, START, false, false, false, false,
                         NO_HOLDING_PERIOD_FILTER, null));
-        int holdingThreshold = Math.toIntExact(selected.getFirst().getHoldingPeriod());
+        int holdingThreshold = Math.toIntExact(lots.stream().filter(t -> !t.isLoss())
+                        .findFirst().orElseThrow().getHoldingPeriod());
         assertEquals(List.of(), TradeDetailsView.filterTrades(selected, null, START, false, false, false, false,
                         holdingThreshold, null));
     }
