@@ -1,8 +1,11 @@
 package name.abuchen.portfolio.ui.views.panes;
 
+import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -93,6 +96,20 @@ import name.abuchen.portfolio.ui.views.columns.WknColumn;
 
 public class AccountTransactionsPane implements InformationPanePage, ModificationListener
 {
+    static final Comparator<AccountTransaction> BY_BALANCE_ORDER = Comparator
+                    .comparing(AccountTransactionsPane::balanceOrderTime)
+                    .thenComparing(t -> t.getType().isDebit())
+                    .thenComparing(AccountTransaction::getUUID);
+
+    private static LocalDateTime balanceOrderTime(AccountTransaction transaction)
+    {
+        LocalDateTime dateTime = transaction.getDateTime();
+        // A date without a time is stored at midnight. Place untimed credits
+        // before timed transactions and untimed debits after them.
+        if (dateTime.toLocalTime().equals(LocalTime.MIDNIGHT) && transaction.getType().isDebit())
+            return dateTime.toLocalDate().atTime(LocalTime.MAX);
+        return dateTime;
+    }
     @Inject
     private Client client;
 
@@ -114,7 +131,7 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
      * applied. See {@link #updateBalance(Account)}. Do not store transient
      * balance in persistent AccountTransaction object.
      */
-    private Map<AccountTransaction, Money> transaction2balance = new HashMap<>();
+    private Map<AccountTransaction, Money> transaction2balance = Map.of();
 
     @Inject
     public AccountTransactionsPane(IPreferenceStore preferenceStore)
@@ -173,7 +190,7 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
                 return colorFor((AccountTransaction) element);
             }
         });
-        ColumnViewerSorter.create(Transaction.BY_DATE).attachTo(column, SWT.DOWN);
+        ColumnViewerSorter.create(BY_BALANCE_ORDER).attachTo(column, SWT.DOWN);
         new DateTimeEditingSupport(AccountTransaction.class, "dateTime").addListener(this).attachTo(column); //$NON-NLS-1$
         transactionsColumns.addColumn(column);
 
@@ -734,22 +751,25 @@ public class AccountTransactionsPane implements InformationPanePage, Modificatio
 
     private void updateBalance(Account account)
     {
-        transaction2balance.clear();
-        if (account == null)
-            return;
+        transaction2balance = account == null ? Map.of() : calculateBalances(account);
+    }
 
-        List<AccountTransaction> tx = new ArrayList<>(account.getTransactions());
-        Collections.sort(tx, Transaction.BY_DATE);
+    static Map<AccountTransaction, Money> calculateBalances(Account account)
+    {
+        var balances = new HashMap<AccountTransaction, Money>();
+        var ordered = new ArrayList<>(account.getTransactions());
+        ordered.sort(BY_BALANCE_ORDER);
 
         MutableMoney balance = MutableMoney.of(account.getCurrencyCode());
-        for (AccountTransaction t : tx)
+        for (AccountTransaction t : ordered)
         {
             if (t.getType().isCredit())
                 balance.add(t.getMonetaryAmount());
             else
                 balance.subtract(t.getMonetaryAmount());
 
-            transaction2balance.put(t, balance.toMoney());
+            balances.put(t, balance.toMoney());
         }
+        return balances;
     }
 }
