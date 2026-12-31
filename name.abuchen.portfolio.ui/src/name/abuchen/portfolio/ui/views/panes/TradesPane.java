@@ -59,7 +59,7 @@ public class TradesPane implements InformationPanePage
     @Override
     public Control createViewControl(Composite parent)
     {
-        trades = new TradesTableViewer(view);
+        trades = new TradesTableViewer(view, false);
         return trades.createViewControl(parent, TradesTableViewer.ViewMode.SINGLE_SECURITY);
     }
 

@@ -90,6 +90,53 @@ public class SecuritySelectionViewersTest
     }
 
     @Test
+    public void detailTablesLeaveRowsUnselectedWhileReportRestoresSelection()
+    {
+        var client = new Client();
+        var service = new SelectionService();
+        var instrument = new Security("Selected", "EUR");
+        var firstTrade = new Trade(instrument, new Portfolio(), 1);
+        var secondTrade = new Trade(instrument, new Portfolio(), 1);
+        var rows = List.of(firstTrade, secondTrade);
+        service.rememberSelection(client, instrument);
+
+        var display = Display.getDefault();
+        var shell = new Shell(display);
+        shell.setLocation(-2000, -2000);
+        shell.setVisible(true);
+        try
+        {
+            for (int style : new int[] { SWT.MULTI, SWT.MULTI | SWT.VIRTUAL })
+            {
+                var detail = SecuritySelectionViewers.createTable(shell, style, client, service, false);
+                detail.setContentProvider(ArrayContentProvider.getInstance());
+                detail.setInput(rows);
+                detail.getTable().notifyListeners(SWT.Show, new Event());
+                detail.getTable().notifyListeners(SWT.FocusIn, new Event());
+                detail.refresh();
+                drain(display);
+                assertThat(detail.getTable().getItemCount(), is(2));
+                assertThat(detail.getSelection().isEmpty(), is(true));
+
+                detail.setSelection(new StructuredSelection(secondTrade));
+                detail.getTable().notifyListeners(SWT.Selection, new Event());
+                assertThat(detail.getStructuredSelection().toList(), is(List.of(secondTrade)));
+                detail.getTable().dispose();
+            }
+
+            var report = SecuritySelectionViewers.createTable(shell, SWT.MULTI | SWT.VIRTUAL, client, service);
+            report.setContentProvider(ArrayContentProvider.getInstance());
+            report.setInput(rows);
+            drain(display);
+            assertThat(report.getStructuredSelection().toList(), is(rows));
+        }
+        finally
+        {
+            shell.dispose();
+        }
+    }
+
+    @Test
     public void revealsRememberedInstrumentInCollapsedTree()
     {
         var client = new Client();

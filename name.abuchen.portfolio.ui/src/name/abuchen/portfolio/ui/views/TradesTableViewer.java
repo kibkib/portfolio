@@ -68,6 +68,7 @@ public class TradesTableViewer
     }
 
     private AbstractFinanceView view;
+    private final boolean restoreRememberedSelection;
 
     private TableViewer trades;
     private ShowHideColumnHelper support;
@@ -75,7 +76,13 @@ public class TradesTableViewer
 
     public TradesTableViewer(AbstractFinanceView view)
     {
+        this(view, true);
+    }
+
+    public TradesTableViewer(AbstractFinanceView view, boolean restoreRememberedSelection)
+    {
         this.view = view;
+        this.restoreRememberedSelection = restoreRememberedSelection;
     }
 
     /**
@@ -243,7 +250,7 @@ public class TradesTableViewer
         container.setLayout(layout);
 
         trades = SecuritySelectionViewers.createTable(container, SWT.FULL_SELECTION | SWT.MULTI,
-                        view.getClient(), view.getSelectionService());
+                        view.getClient(), view.getSelectionService(), restoreRememberedSelection);
         view.getStylingEngine().style(trades.getTable());
 
         var resources = new LocalResourceManager(JFaceResources.getResources(), trades.getTable());

@@ -148,6 +148,12 @@ public final class TransactionsViewer implements ModificationListener
 
     public TransactionsViewer(String identifier, Composite parent, AbstractFinanceView owner)
     {
+        this(identifier, parent, owner, true);
+    }
+
+    public TransactionsViewer(String identifier, Composite parent, AbstractFinanceView owner,
+                    boolean restoreRememberedSelection)
+    {
         this.owner = owner;
 
         Composite container = new Composite(parent, SWT.NONE);
@@ -155,7 +161,7 @@ public final class TransactionsViewer implements ModificationListener
         container.setLayout(layout);
 
         tableViewer = SecuritySelectionViewers.createTable(container, SWT.FULL_SELECTION | SWT.MULTI | SWT.VIRTUAL,
-                        owner.getClient(), owner.getSelectionService());
+                        owner.getClient(), owner.getSelectionService(), restoreRememberedSelection);
         ColumnViewerToolTipSupport.enableFor(tableViewer, ToolTip.NO_RECREATE);
         ColumnEditingSupport.prepare(owner.getEditorActivationState(), tableViewer);
         CopyPasteSupport.enableFor(tableViewer);

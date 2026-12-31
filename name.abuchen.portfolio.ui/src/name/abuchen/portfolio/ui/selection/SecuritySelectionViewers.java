@@ -32,10 +32,16 @@ public final class SecuritySelectionViewers
 
     public static TableViewer createTable(Composite parent, int style, Client client, SelectionService service)
     {
+        return createTable(parent, style, client, service, true);
+    }
+
+    public static TableViewer createTable(Composite parent, int style, Client client, SelectionService service,
+                    boolean restoreRememberedSelection)
+    {
         return new TableViewer(parent, style)
         {
             private final Binding binding = new Binding(this, client, service,
-                            () -> Arrays.stream(getSortedChildren(getInput())));
+                            () -> Arrays.stream(getSortedChildren(getInput())), restoreRememberedSelection);
 
             @Override
             protected void internalRefresh(Object element, boolean updateLabels)
@@ -80,7 +86,7 @@ public final class SecuritySelectionViewers
     {
         return new TreeViewer(parent, style)
         {
-            private final Binding binding = new Binding(this, client, service, () -> descendants(getInput()));
+            private final Binding binding = new Binding(this, client, service, () -> descendants(getInput()), true);
 
             private Stream<Object> descendants(Object parentElement)
             {
@@ -113,20 +119,26 @@ public final class SecuritySelectionViewers
         private final Client client;
         private final SelectionService service;
         private final Supplier<Stream<Object>> visibleRows;
+        private final boolean restoreRememberedSelection;
         private boolean restorePending;
 
-        Binding(StructuredViewer viewer, Client client, SelectionService service, Supplier<Stream<Object>> visibleRows)
+        Binding(StructuredViewer viewer, Client client, SelectionService service, Supplier<Stream<Object>> visibleRows,
+                        boolean restoreRememberedSelection)
         {
             this.viewer = viewer;
             this.client = client;
             this.service = service;
             this.visibleRows = visibleRows;
+            this.restoreRememberedSelection = restoreRememberedSelection;
 
             Control control = viewer.getControl();
             // The SWT event denotes a user selection. Viewer refreshes can also
             // emit selection changes, including empty selections when filtered.
             control.addListener(SWT.Selection,
                             e -> service.rememberSelection(SecuritySelection.from(client, viewer.getStructuredSelection())));
+            if (!restoreRememberedSelection)
+                return;
+
             control.addListener(SWT.Show, e -> restoreAfterRefresh());
             control.addListener(SWT.FocusIn, e -> restoreAfterRefresh());
 
@@ -148,7 +160,7 @@ public final class SecuritySelectionViewers
 
         void restoreAfterRefresh()
         {
-            if (restorePending || service.getRememberedSecurityIds(client).isEmpty())
+            if (!restoreRememberedSelection || restorePending || service.getRememberedSecurityIds(client).isEmpty())
                 return;
 
             // Let JFace finish restoring its own selection and let the view
