@@ -1,0 +1,9 @@
+# r3 source language audit
+
+The final manually approved dev25 source was reviewed against the exact upstream bases and dependencies for the new historical quote backfill, exchange calendar assignment and Custom application-model refresh. All new Java identifiers, comments, Javadoc, test names and diagnostics are English. User-facing menu and job labels, calendar assignment reasons, summary and column label use the standard translation mechanism. The English default bundles provide the referenced values and every new translation key also has its Czech localization. No Czech literals occur in the added Java code. The application-model refresh reuses the release metadata and logs an English diagnostic. The read-only calendar column uses the existing localized calendar names. No source changes were necessary for this audit.
+
+The cumulative diff from stable r2 to dev25 added 3,380 Java lines in 69 files. The audit reviewed their comments, Javadoc, test data, diagnostic and user-facing literals, and all 39 referenced `Messages` keys in the default bundles. No missing or empty English translation or non-ASCII Java line was found. The earlier language audit findings for widget reset, reporting-period notes and NSIS installer localization remain closed.
+
+The FULL Checkstyle gate required explicit JUnit assertion imports in `TradingCalendarAssignmentTest.java`. The correction is confined to imports; the approved application source is byte-for-byte unchanged. The user explicitly transferred their dev25 approval and authorized FULL without a new development candidate.
+
+The full UI suite also exposed a legacy Calculation Items test fixture without dependency injection. Its setup now supplies the standard client, exchange-rate factory and preferences via the Eclipse context. All original assertions remain; all six tests passed. The two test files and registry are the only differences between the FULL source and the manually approved dev25 source.

@@ -24,6 +24,9 @@ patch links for larger context and usage instructions.
 | Statement of Assets | [Search](../patches/statement-of-assets-search.md#screenshots) | A live search for iShares positions within their existing categories. |
 | Security transactions | [Transaction value in report currency](../patches/transaction-value-currency.md#screenshots) | The optional Amount (EUR) column beside the original USD transaction amount. |
 
+| Online | [Fill missing historical quotes](../patches/fill-missing-historical-quotes.md#screenshots) | Two menu actions retrieve missing history for all or selected securities. |
+| Online and Securities | [Trading calendar assignment](../patches/assign-trading-calendar.md#screenshots) | Bulk command, assignment summary and optional calendar column. |
+
 For a future update, capture the same security before and after a period change
 to illustrate [the panel refresh](../patches/security-performance-info-period.md).
 

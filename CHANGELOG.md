@@ -2,10 +2,8 @@
 
 Custom revisions are based on the corresponding official Portfolio Performance release. Tags
 identify immutable source versions; asset availability and qualification
-scope are recorded separately. No upstream PR has been submitted for the
-five functional patches. Their author is **kibkib, with AI assistance**,
-confirmed by the user. No original PR URLs exist in the supplied records.
-Add verified author names and original PR links when importing external patches.
+scope are recorded separately. Patch authorship and upstream references are
+recorded in the patch registry.
 
 ## Unreleased documentation maintenance
 
@@ -25,48 +23,73 @@ Add verified author names and original PR links when importing external patches.
 
 ## kibkib-v0.91.0-r4
 
+### New feature
+
+- **[Remember the selected instrument](distribution/patches/remember-security-selection.md)**.
+  Restore the instrument selection when switching reports or clearing a filter.
+  The Transactions and Trades detail tabs show matching rows without selecting them.
+- **[Instrument attributes in transaction tables](distribution/patches/transaction-security-attributes.md)**.
+  Add optional attribute columns in Transactions and through the instrument submenu in Trades.
+
 ### Enhancement
 
 - **[Dashboard data series](distribution/patches/dashboard-all-widget-data-series.md)**.
   Apply one series to supported widgets across the current dashboard.
-- **[Trades date filter](distribution/patches/trades-shared-period.md)**.
-  Filter trades by start or end date and see the selected mode in the period tooltip.
+- **[Trades filters and details](distribution/patches/trades-shared-period.md)**.
+  Filter trades by start or end date, holding period or consecutive FIFO losses.
+  See the active date rule in the period tooltip and open Transactions or Trades
+  for the selected instrument in the information pane.
+- **[Trade amounts, execution costs and returns](distribution/patches/transaction-value-currency.md)**.
+  Show entry and exit values in the instrument currency, returns and IRR
+  excluding FX, and optional buy and sell FX rates, prices per share and fees.
 - **[Currency-neutral drawdowns](distribution/patches/currency-neutral-drawdown-overview.md)**.
   Enable **Exclude FX** independently in the Drawdown overview and Drawdown chart.
 - **[Drawdown overview](distribution/patches/drawdown-overview-widget.md)**.
-  See the closing asset value on the displayed performance peak date next to the elapsed days and in the tooltip.
+  See the closing asset value at the performance peak next to the elapsed days and in the tooltip.
 - **Currency-neutral IRR**. Add the annualized indicator to
   [Statement of Assets](distribution/patches/statement-of-assets-currency-effects.md)
   and the [dashboard](distribution/patches/currency-performance-widgets.md).
-- **[Trade amounts and returns in the security currency](distribution/patches/transaction-value-currency.md)**.
-  Enable the security-currency entry and exit values, **Return excl. FX**, and
-  **IRR excl. FX** in the Trades report.
-  Optional columns also show buy and sell FX rates, prices per share and fees.
 - **[Currency performance charts](distribution/patches/currency-performance-charts.md)**
   and **[dashboard widgets](distribution/patches/currency-performance-widgets.md)**.
   Use the label **Net Performance excl. FX** for the neutral net performance series and indicator.
-
 - **[Money display precision](distribution/patches/money-display-precision.md)**.
   Keep cents on nonzero amounts below a configurable threshold.
 
-### Fix
+### Bug fix
 
-- **[Inactive custom exchange rates](distribution/patches/inactive-exchange-rates.md)**.
-  Currency conversions ignore inactive exchange-rate instruments and refresh when their activity changes.
+- **[Cash account transaction order](distribution/patches/account-transaction-order.md)**.
+  Use the same order in the date-sorted table and the running balance. Credits
+  precede debits at equal timestamps.
+- **[Inactive and duplicate exchange rates](distribution/patches/inactive-exchange-rates.md)**.
+  Ignore inactive custom rates, refresh conversions when activity changes, and
+  prevent saving a second active instrument for the same currency pair.
 
 ## kibkib-v0.91.0-r3
+
+### New feature
+
+- **[Fill missing historical quotes](distribution/patches/fill-missing-historical-quotes.md)**. Retrieve provider history for all or selected securities and add only missing dates.
+- **[Assign trading calendars by exchange](distribution/patches/assign-trading-calendar.md)**. Assign existing exchange calendars in bulk with a result summary and an optional read-only Calendar column.
 
 ### Enhancement
 
 - **[Currency effects in Statement of Assets](distribution/patches/statement-of-assets-currency-effects.md)**. Compare actual returns with performance excluding currency effects using four optional reporting-period columns.
+- **[Shared currency performance series](distribution/patches/currency-performance-series.md)**. Use the same selected-series calculation for currency-neutral performance and currency effects, including cash and internal currency transfers as applicable.
+- **[Currency performance dashboard widgets](distribution/patches/currency-performance-widgets.md)** and **[chart series](distribution/patches/currency-performance-charts.md)**. Display the four performance and currency-effect metrics for standard selected data series.
 - **[Search in Statement of Assets](distribution/patches/statement-of-assets-search.md)**. Filter visible securities and accounts while retaining the existing report values.
 - **[Transaction value in report currency](distribution/patches/transaction-value-currency.md)**. Display historical transaction values in the currency selected in Statement of Assets.
+- **[Security chart currency](distribution/patches/security-chart-currency.md)**. Compare a security in multiple currencies with normalized additional curves and actual quote values in tooltips.
+- **[Latest quote line](distribution/patches/latest-quote-line.md)**. Preserve the reference line for the main chart currency alongside additional curves.
 
 ### Bug fix
 
-- **[Drawdown chart highlights](distribution/patches/drawdown-chart-highlights.md)**.
-  Focus the chart from the last zero drawdown through the end of the selected
-  reporting period, including historical periods.
+- **[Drawdown chart highlights](distribution/patches/drawdown-chart-highlights.md)**. Focus the chart from the beginning of the last continuous zero-drawdown segment through the selected period end and render a single terminal zero as a line.
+- **Custom application model**. Refresh the stored menu model when the Custom release changes while preserving the previous layout through the standard PP migration. The main window title shows the exact Custom release.
+
+### Localization
+
+- **[Reporting period notes](distribution/patches/reporting-period-notes.md)** and **[Reset dashboard widget label](distribution/patches/widget-reset-label.md)**. Retain the approved changes and the corrected English source language conventions in the cumulative revision.
+- Localize the installer through the standard NSIS language mechanism.
 
 ## kibkib-v0.91.0-r2
 
