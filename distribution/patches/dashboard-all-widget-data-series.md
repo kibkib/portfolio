@@ -4,6 +4,12 @@ Open **Performance** and use **Select data series for all widgets** in the menu 
 
 The selection is saved in each supported widget. Its reporting period, position and other settings are retained. The other dashboards keep their own selections. Individual widget and column actions can still change their data series. Widgets skipped by the column action are also skipped by the dashboard action.
 
+## Screenshots
+
+![Dashboard tab menu with Select data series for all widgets highlighted](../screenshots/dashboard-widget-data-series.png)
+
+*Open the dashboard tab menu to apply one data series to the supported widgets on the current dashboard.*
+
 ## Verification
 
 - Duplicate a dashboard with several columns. Include widgets with a standard data-series selector, a widget without one, and widgets with different reporting periods and titles.

@@ -28,6 +28,12 @@ amount beside the day count show the actual closing asset value on the
 displayed TTWROR peak date. The amounts use the reporting currency and the
 configured monetary precision.
 
+## Screenshots
+
+![Two drawdown charts for 2020 with Exclude FX enabled in the lower chart](../screenshots/drawdown-exclude-fx.png)
+
+*The lower chart excludes currency effects. Both instances use the entire portfolio and the same reporting period.*
+
 ## Verification
 
 Run the standard and FX-exclusion drawdown widget tests, the currency

@@ -23,9 +23,13 @@ patch links for larger context and usage instructions.
 | Performance Chart | [Currency performance chart series](../patches/currency-performance-charts.md#screenshots) | Neutral TTWROR and currency effect in percentage points in the data-series picker. |
 | Statement of Assets | [Search](../patches/statement-of-assets-search.md#screenshots) | A live search for iShares positions within their existing categories. |
 | Security transactions | [Transaction value in report currency](../patches/transaction-value-currency.md#screenshots) | The optional Amount (EUR) column beside the original USD transaction amount. |
-
 | Online | [Fill missing historical quotes](../patches/fill-missing-historical-quotes.md#screenshots) | Two menu actions retrieve missing history for all or selected securities. |
 | Online and Securities | [Trading calendar assignment](../patches/assign-trading-calendar.md#screenshots) | Bulk command, assignment summary and optional calendar column. |
+| Performance → Trades | [Trade filters](../patches/trades-shared-period.md#screenshots) | The funnel menu contains the FIFO loss filter, the holding period limit and the start or end date rule. |
+| Performance → Trades | [Trade execution columns](../patches/transaction-value-currency.md#screenshots) | Enable the buy and sell execution columns from the Trades column menu. IRR excluding FX is available under IRR. |
+| Dashboard | [Data series for all widgets](../patches/dashboard-all-widget-data-series.md#screenshots) | Open the dashboard tab menu to apply one data series to the supported widgets on the current dashboard. |
+| Settings → Formatting and All Transactions | [Small monetary amounts](../patches/money-display-precision.md#screenshots) | With zero standard monetary decimal places, eligible small amounts such as fees still show two decimals. |
+| Dashboard | [Drawdown excluding FX](../patches/currency-neutral-drawdown-overview.md#screenshots) | The lower chart excludes currency effects. Both instances use the entire portfolio and the same reporting period. |
 
 For a future update, capture the same security before and after a period change
 to illustrate [the panel refresh](../patches/security-performance-info-period.md).

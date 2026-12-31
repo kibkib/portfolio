@@ -68,6 +68,10 @@ First included in [Custom 0.90.0-r4](https://github.com/kibkib/portfolio/tree/ki
 
 *The Trades report shows trades that started in the selected Performance period. This example includes open and closed trades, with totals grouped by category.*
 
+![Trades filter menu with FIFO losses, maximum holding period and trade date mode highlighted](../screenshots/trades-filters.png)
+
+*The funnel menu contains the FIFO loss filter, the holding period limit and the start or end date rule.*
+
 ## Technical details
 
 Introduced in **kibkib-v0.90.0-r4**. This independent patch starts at PP 0.90.0.

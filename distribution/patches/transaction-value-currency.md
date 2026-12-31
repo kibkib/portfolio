@@ -48,6 +48,10 @@ produce a much larger percentage than the trade's return.
 
 *The optional Amount (EUR) column displays the historical conversion of the USD purchase and follows the report currency.*
 
+![Trades column menu highlighting buy and sell FX rates, prices, fees and IRR excluding FX](../screenshots/trades-execution-columns.png)
+
+*Enable the buy and sell execution columns from the Trades column menu. IRR excluding FX is available under IRR.*
+
 ## Regression plan
 
 - Check the historical rates on distinct dates, same-currency amounts, debit

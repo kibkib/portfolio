@@ -42,6 +42,10 @@ First included in [Custom 0.90.0-r6](https://github.com/kibkib/portfolio/tree/ki
 
 *Purchase Value and Market Value show two decimals here. Compare the same values rounded to whole units in the [Last Purchase screenshot](last-purchase-columns.md#screenshots).*
 
+![Formatting settings with zero monetary decimal places and two decimals retained for amounts below 100](../screenshots/money-display-small-amounts.png)
+
+*With zero standard monetary decimal places, eligible small amounts such as fees still show two decimals.*
+
 ## Technical details
 
 Introduced in **kibkib-v0.90.0-r6**, based on official PP 0.90.0.
